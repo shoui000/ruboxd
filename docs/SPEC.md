@@ -136,14 +136,21 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Licença **AGPL-3.0**. Toda página tem no rodapé um link "Código-fonte" para o repositório (configurável em `RUBOXD_SOURCE_URL`), cumprindo o §13 da licença.
 - O rodapé também mostra o aviso "Projeto independente, sem vínculo com a UFES".
 
-## 8. Esquema do banco (rascunho)
+## 8. Esquema do banco
+
+A versão em vigor é a das migrations em `internal/db/migrations/`. Resumo:
+
+- Tokens de convite e de redefinição de senha **não são guardados**: só o SHA-256 deles (`token_hash`).
+  O link vai para o usuário uma vez; um vazamento do banco não entrega convites válidos.
+- O app abre o SQLite com WAL, `foreign_keys`, `busy_timeout` e transações `IMMEDIATE`, e aplica as migrations ao subir (`ruboxd serve`) ou com `ruboxd migrate`.
+
 
 ```sql
 users(id, username UNIQUE COLLATE NOCASE, password_hash, role, invited_by -> users,
       banned_at, created_at)
-invites(id, token UNIQUE, created_by -> users, created_at, expires_at,
+invites(id, token_hash UNIQUE, created_by -> users, created_at, expires_at,
         used_by -> users, used_at, revoked_at)
-password_resets(id, token UNIQUE, user_id, created_by, expires_at, used_at)
+password_resets(id, token_hash UNIQUE, user_id, created_by, created_at, expires_at, used_at)
 sessions(token PK, data, expiry)                       -- scs
 
 meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), UNIQUE(date, kind))

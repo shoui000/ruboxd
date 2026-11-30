@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -10,11 +11,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 	_ "time/tzdata" // meal dates always use America/Sao_Paulo, even on distroless
 
 	"github.com/shoui000/ruboxd/internal/config"
+	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/web"
 )
 
@@ -43,13 +46,21 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		cmd = args[0]
 	}
 	switch cmd {
-	case "serve":
+	case "serve", "migrate":
 		cfg, err := config.Load(getenv)
 		if err != nil {
 			return err
 		}
+		conn, err := openDB(ctx, cfg, log)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		if cmd == "migrate" {
+			return nil
+		}
 		return serve(ctx, cfg, log)
-	case "migrate", "createadmin", "scrape-once":
+	case "createadmin", "scrape-once":
 		return fmt.Errorf("command %q is not implemented yet", cmd)
 	case "help", "-h", "--help":
 		_, _ = io.WriteString(stderr, usage)
@@ -58,6 +69,25 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		_, _ = io.WriteString(stderr, usage)
 		return fmt.Errorf("unknown command %q", cmd)
 	}
+}
+
+// openDB opens the database inside the data directory and applies pending
+// migrations, so a fresh container is ready without a separate step.
+func openDB(ctx context.Context, cfg config.Config, log *slog.Logger) (*sql.DB, error) {
+	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
+		return nil, fmt.Errorf("create data dir: %w", err)
+	}
+	conn, err := db.Open(ctx, filepath.Join(cfg.DataDir, "ruboxd.db"))
+	if err != nil {
+		return nil, err
+	}
+	n, err := db.Migrate(ctx, conn)
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+	log.Info("database ready", slog.Int("migrations_applied", n))
+	return conn, nil
 }
 
 func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
