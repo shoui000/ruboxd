@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cantina — Avaliar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&amp;family=Work+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1700px; box-sizing: border-box; background: {{ t.paper }}; color: {{ t.ink }}; font-family: 'Work Sans', system-ui, sans-serif; display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px">
+  <header style="display: flex; align-items: center; gap: 10px; padding: 16px 16px 0">
+    <a href="B-hoje.dc.html" aria-label="Voltar" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid {{ t.line }}; background: #FFFFFF; color: {{ t.ink }}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></a>
+    <div>
+      <div style="font-size: 12px; color: {{ t.muted }}; text-transform: uppercase; letter-spacing: 1.5px">almoço · seg, 30 nov.</div>
+      <h1 style="margin: 0; font-family: Fraunces, serif; font-weight: 700; font-size: 26px">Como foi?</h1>
+    </div>
+  </header>
+
+  <fieldset style="margin: 0 16px; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px">
+    <legend style="padding: 0 0 6px; font-family: Fraunces, serif; font-size: 18px">Qual cardápio você comeu?</legend>
+    <sc-for list="{{ versions }}" as="v" hint-placeholder-count="2">
+      <button onClick="{{ v.pick }}" aria-pressed="{{ v.selected }}" style="{{ v.style }}">
+        <span style="{{ v.dot }}"></span>
+        <span style="flex: 1; text-align: left"><span style="display: block; font-weight: 600; font-size: 14px">{{ v.title }}</span><span style="display: block; font-size: 12px; color: {{ v.t.muted }}">{{ v.meta }}</span></span>
+      </button>
+    </sc-for>
+    <button onClick="{{ toggleDiff }}" aria-expanded="{{ different }}" style="align-self: flex-start; min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: {{ t.muted }}; font: 14px 'Work Sans', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">{{ diffLabel }}</button>
+    <sc-if value="{{ different }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-left: 2px solid {{ t.line }}">
+        <div style="font-size: 12px; color: {{ t.muted }}">Preencha só o que mudou. A avaliação fica pendente até um admin revisar.</div>
+        <sc-for list="{{ comps }}" as="c" hint-placeholder-count="7">
+          <label style="display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12px; color: {{ c.t.muted }}">{{ c.label }}
+            <input type="text" placeholder="{{ c.dish }}" style="height: 40px; box-sizing: border-box; padding: 0 10px; border-radius: 4px; border: 1px solid {{ c.t.line }}; background: #FFFFFF; color: {{ c.t.ink }}; font: 14px 'Work Sans', sans-serif">
+          </label>
+        </sc-for>
+      </div>
+    </sc-if>
+  </fieldset>
+
+  <section style="margin: 0 16px; padding: 20px 16px; background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+    <div style="font-family: Fraunces, serif; font-weight: 700; font-size: 56px; line-height: 1; color: {{ t.accent }}">{{ overallText }}</div>
+    <div style="display: flex; gap: 4px">
+      <sc-for list="{{ overallStars }}" as="s" hint-placeholder-count="5">
+        <div style="position: relative; width: 44px; height: 44px">
+          <sc-if value="{{ s.full }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></sc-if>
+          <sc-if value="{{ s.half }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.dot }}" stroke-width="1.5"></path><svg x="0" y="0" width="12" height="24" viewBox="0 0 12 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></svg></sc-if>
+          <sc-if value="{{ s.empty }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.dot }}" stroke-width="1.5"></path></svg></sc-if>
+          <button aria-label="{{ s.leftLabel }}" onClick="{{ s.left }}" style="position: absolute; left: 0; top: 0; width: 50%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
+          <button aria-label="{{ s.rightLabel }}" onClick="{{ s.right }}" style="position: absolute; right: 0; top: 0; width: 50%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
+        </div>
+      </sc-for>
+    </div>
+    <div style="font-size: 13px; color: {{ t.muted }}">nota geral · obrigatória</div>
+  </section>
+
+  <section style="margin: 0 16px; padding: 4px 16px; background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px">
+    <h2 style="margin: 12px 0 4px; font-family: Fraunces, serif; font-weight: 500; font-size: 18px">Prato a prato <span style="font-family: 'Work Sans', sans-serif; font-size: 13px; color: {{ t.muted }}">(opcional)</span></h2>
+    <sc-for list="{{ comps }}" as="c" hint-placeholder-count="7">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px dotted {{ c.t.dot }}">
+        <div style="flex: 1; min-width: 0">
+          <div style="font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: {{ c.t.muted }}">{{ c.label }}</div>
+          <div style="font-family: Fraunces, serif; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ c.dish }}</div>
+        </div>
+        <div style="display: flex">
+          <sc-for list="{{ c.stars }}" as="s" hint-placeholder-count="5">
+            <div style="position: relative; width: 24px; height: 44px; display: flex; align-items: center">
+              <sc-if value="{{ s.full }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></sc-if>
+              <sc-if value="{{ s.half }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.dot }}" stroke-width="1.5"></path><svg x="0" y="0" width="12" height="24" viewBox="0 0 12 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></svg></sc-if>
+              <sc-if value="{{ s.empty }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.dot }}" stroke-width="1.5"></path></svg></sc-if>
+              <button aria-label="{{ s.leftLabel }}" onClick="{{ s.left }}" style="position: absolute; left: 0; top: 0; width: 50%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
+              <button aria-label="{{ s.rightLabel }}" onClick="{{ s.right }}" style="position: absolute; right: 0; top: 0; width: 50%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
+            </div>
+          </sc-for>
+        </div>
+        <span style="width: 28px; text-align: right; font-size: 13px; font-weight: 600; color: {{ c.t.accent }}">{{ c.value }}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <section style="margin: 0 16px; display: flex; flex-direction: column; gap: 10px">
+    <h2 style="margin: 0; font-family: Fraunces, serif; font-weight: 500; font-size: 18px">Almoçou com</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{ companions }}" as="p" hint-placeholder-count="2">
+        <span style="display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px 0 12px; border-radius: 18px; background: #FFFFFF; border: 1px solid {{ p.t.line }}; font-size: 14px">@{{ p.name }}<button aria-label="{{ p.removeLabel }}" onClick="{{ p.remove }}" style="width: 28px; height: 28px; border: 0; border-radius: 14px; background: transparent; color: {{ p.t.muted }}; font-size: 16px; cursor: pointer">×</button></span>
+      </sc-for>
+      <button onClick="{{ addBack }}" style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1px dashed {{ t.accent }}; background: transparent; color: {{ t.accent }}; font: 500 14px 'Work Sans', sans-serif; cursor: pointer">+ marcar pessoa</button>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 14px">e mais pessoas sem conta</span>
+      <div style="display: flex; align-items: center; gap: 4px">
+        <button aria-label="Menos uma pessoa" onClick="{{ dec }}" style="width: 44px; height: 44px; border: 1px solid {{ t.line }}; border-radius: 22px; background: #FFFFFF; color: {{ t.ink }}; font-size: 20px; cursor: pointer">−</button>
+        <span style="width: 32px; text-align: center; font-weight: 600">+{{ extra }}</span>
+        <button aria-label="Mais uma pessoa" onClick="{{ inc }}" style="width: 44px; height: 44px; border: 1px solid {{ t.line }}; border-radius: 22px; background: #FFFFFF; color: {{ t.ink }}; font-size: 20px; cursor: pointer">+</button>
+      </div>
+    </div>
+  </section>
+
+  <section style="margin: 0 16px; display: flex; flex-direction: column; gap: 10px">
+    <label for="coment-b" style="font-family: Fraunces, serif; font-size: 18px">Comentário</label>
+    <textarea id="coment-b" rows="3" placeholder="Conta pra gente…" style="box-sizing: border-box; width: 100%; padding: 12px; border-radius: 4px; border: 1px solid {{ t.line }}; background: #FFFFFF; color: {{ t.ink }}; font: 15px 'Work Sans', sans-serif; resize: vertical"></textarea>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="height: 96px; border-radius: 4px; background: {{ t.photo }}; color: {{ t.muted }}; font-size: 12px; display: flex; align-items: center; justify-content: center">[foto]</div>
+      <button style="height: 96px; border-radius: 4px; border: 1px dashed {{ t.accent }}; background: transparent; color: {{ t.accent }}; font: 500 13px 'Work Sans', sans-serif; cursor: pointer">+ foto</button>
+      <div style="height: 96px; border-radius: 4px; border: 1px dashed {{ t.line }}"></div>
+    </div>
+    <div style="font-size: 12px; color: {{ t.muted }}">Até 3 fotos de 8 MB. A localização da foto é removida.</div>
+  </section>
+
+  <div style="margin: 4px 16px 0">
+    <button style="width: 100%; height: 52px; border: 0; border-radius: 26px; background: {{ t.accent }}; color: #FFFFFF; font: 600 16px 'Work Sans', sans-serif; cursor: pointer">{{ submitLabel }}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"palette":{"editor":"enum","options":["azulejo","oliva","garrafa","berinjela","tomate"],"default":"berinjela"},"$preview":{"width":390,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { overall: 7, version: 'v2', r: { salada: 0, principal: 6, opcao: 9, acomp: 0, guarn: 8, sobremesa: 0, suco: 0 }, different: false, extra: 1, people: ['ana.l', 'leo_ec'] };
+  }
+  stars(v, set, name, t) {
+    const out = [];
+    for (let i = 1; i <= 5; i++) {
+      out.push({
+        t, full: v >= 2 * i, half: v === 2 * i - 1, empty: v < 2 * i - 1,
+        left: () => set(2 * i - 1), right: () => set(2 * i),
+        leftLabel: name + ': ' + (i - 1) + ',5 estrelas', rightLabel: name + ': ' + i + ' estrelas'
+      });
+    }
+    return out;
+  }
+  fmt(v) { return v ? (v / 2).toFixed(1).replace('.', ',') : '—'; }
+  renderVals() {
+    const P = {
+      azulejo: { accent: '#1F4E8C', accentDark: '#163A69', soft: '#E6EDF7', paper: '#F7F5F0', line: '#DCD6CB', dot: '#C9C1B4', muted: '#6A5F55', ink: '#1E1A17', photo: '#E9E3D8' },
+      oliva: { accent: '#4F6B2A', accentDark: '#3B521E', soft: '#EBF0E0', paper: '#F8F6EE', line: '#E0DCCB', dot: '#CCC6AE', muted: '#66604E', ink: '#23211A', photo: '#E8E4D2' },
+      garrafa: { accent: '#1E5C4A', accentDark: '#154436', soft: '#E2EFEA', paper: '#F6F6F1', line: '#DADBD0', dot: '#C3C6B8', muted: '#5E6359', ink: '#1A1F1C', photo: '#E3E5DC' },
+      berinjela: { accent: '#6B2D5C', accentDark: '#521F46', soft: '#F2E6EF', paper: '#FAF6F3', line: '#E6DAD6', dot: '#D2C2BF', muted: '#6B5A60', ink: '#26191F', photo: '#EEE2E0' },
+      tomate: { accent: '#B23A27', accentDark: '#8E2C1C', soft: '#F8E7E2', paper: '#FBF6EE', line: '#E3D5C2', dot: '#CDBFAE', muted: '#6E5D50', ink: '#2A1E16', photo: '#EDE2D2' }
+    };
+    const t = P[this.props.palette] || P.berinjela;
+    const s = this.state;
+    const principal = s.version === 'v2' ? 'Frango grelhado à mostarda' : 'Peixe empanado';
+    const defs = [
+      ['salada', 'Salada', 'Alface com laranja'],
+      ['principal', 'Prato principal', principal],
+      ['opcao', 'Opção', 'Grão-de-bico ao curry'],
+      ['acomp', 'Acompanhamento', 'Arroz e feijão preto'],
+      ['guarn', 'Guarnição', 'Farofa de cenoura'],
+      ['sobremesa', 'Sobremesa', 'Banana'],
+      ['suco', 'Suco', 'Maracujá']
+    ];
+    const base = 'display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border-radius: 4px; background: #FFFFFF; color: ' + t.ink + '; font-family: \'Work Sans\', sans-serif; cursor: pointer; ';
+    const versions = [
+      { id: 'v2', title: 'Versão 2 · atual', meta: 'alterada às 11:20 · Frango grelhado' },
+      { id: 'v1', title: 'Versão 1', meta: 'publicada às 09:02 · Peixe empanado' }
+    ].map((v) => {
+      const on = s.version === v.id;
+      return {
+        ...v, t,
+        selected: on,
+        style: base + (on ? 'border: 2px solid ' + t.accent + ';' : 'border: 1px solid ' + t.line + ';'),
+        dot: 'flex: none; width: 18px; height: 18px; border-radius: 9px; box-sizing: border-box; ' + (on ? 'border: 6px solid ' + t.accent + ';' : 'border: 2px solid ' + t.dot + ';'),
+        pick: () => this.setState({ version: v.id })
+      };
+    });
+    return {
+      t,
+      versions,
+      overallText: this.fmt(s.overall),
+      overallStars: this.stars(s.overall, (v) => this.setState({ overall: v }), 'Nota geral', t),
+      comps: defs.map(([k, label, dish]) => ({
+        t, label, dish, value: this.fmt(s.r[k]),
+        stars: this.stars(s.r[k], (v) => this.setState((st) => ({ r: { ...st.r, [k]: st.r[k] === v ? 0 : v } })), label, t)
+      })),
+      companions: s.people.map((name) => ({ t, name, removeLabel: 'Remover ' + name, remove: () => this.setState((st) => ({ people: st.people.filter((p) => p !== name) })) })),
+      addBack: () => this.setState({ people: ['ana.l', 'leo_ec', 'bia.s'] }),
+      extra: s.extra,
+      inc: () => this.setState((st) => ({ extra: Math.min(st.extra + 1, 20) })),
+      dec: () => this.setState((st) => ({ extra: Math.max(st.extra - 1, 0) })),
+      different: s.different,
+      diffLabel: s.different ? 'Cancelar — comi o que estava no cardápio' : 'Comeu algo diferente das versões acima?',
+      toggleDiff: () => this.setState((st) => ({ different: !st.different })),
+      submitLabel: s.different ? 'Enviar para revisão' : 'Publicar avaliação'
+    };
+  }
+}
+</script>
+</body>
+</html>

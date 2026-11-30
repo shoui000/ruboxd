@@ -82,6 +82,7 @@ Stack: Go + `net/http` + `html/template` + HTMX + SQLite (`modernc.org/sqlite`) 
 
 - HTML renderizado no servidor, com HTMX para interações parciais. JavaScript à mão só quando não houver alternativa.
 - CSS escrito à mão em `internal/web/static/`, com variáveis em `:root` e modo claro/escuro.
+- **Siga o design aprovado** (`docs/SPEC.md` §11 e os mockups em `docs/design/`). Cores, fontes e medidas vêm só de `docs/design/tokens.css`: nada de hex solto no CSS.
 - **Mobile first**: a maioria dos usuários vai usar no celular, na fila do RU.
 - Bibliotecas externas (HTMX, Chart.js) com versão fixa e SRI.
 - Acessibilidade: labels nos campos, contraste AA e o input de nota (meia estrela) acessível por teclado.
