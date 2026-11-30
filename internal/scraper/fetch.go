@@ -42,7 +42,7 @@ func NewClient() *Client {
 		HTTP:     &http.Client{Timeout: 20 * time.Second},
 		Interval: time.Second,
 		Clock:    clock.Real{},
-		Sleep:    sleepCtx,
+		Sleep:    SleepContext,
 	}
 }
 
@@ -110,7 +110,8 @@ func (c *Client) wait(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func sleepCtx(ctx context.Context, d time.Duration) error {
+// SleepContext waits for d or until ctx ends.
+func SleepContext(ctx context.Context, d time.Duration) error {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {

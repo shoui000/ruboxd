@@ -93,6 +93,8 @@ func TestServeStopsOnCancel(t *testing.T) {
 			return addr
 		case "RUBOXD_DATA_DIR":
 			return dir
+		case "RUBOXD_SCRAPE_ENABLED":
+			return "false" // tests never reach ru.ufes.br
 		}
 		return ""
 	}

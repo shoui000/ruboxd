@@ -104,7 +104,19 @@ func newImporter(conn *sql.DB, log *slog.Logger) (*importer.Importer, error) {
 	return importer.New(scraper.NewClient(), conn, clock.Real{}, log)
 }
 
-func serve(ctx context.Context, cfg config.Config, _ *sql.DB, log *slog.Logger) error {
+func serve(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.Logger) error {
+	if cfg.ScrapeEnabled {
+		im, err := newImporter(conn, log)
+		if err != nil {
+			return err
+		}
+		done := make(chan struct{})
+		defer func() { <-done }() // let an in-flight import finish recording its run
+		go func() {
+			defer close(done)
+			_ = importer.NewScheduler(im).Run(ctx, scraper.SleepContext)
+		}()
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

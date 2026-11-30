@@ -64,8 +64,9 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 ### 3.3 Agenda do scraper (goroutine dentro do app)
 - A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
 - A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
+  As janelas valem no horário de Brasília e incluem o início, mas não o fim (09:00 já está fora).
 - Toda busca vira uma linha em `scrape_runs` (`ok`/`error`, versões criadas). Falhas não param o agendador.
-- `ruboxd scrape-once` roda uma passada completa e sai.
+- `ruboxd scrape-once` roda uma passada completa e sai; `RUBOXD_SCRAPE_ENABLED=false` desliga o agendador do `serve`.
 - Requisições com timeout (20 s), User-Agent genérico, corpo de no máximo 4 MB e no máximo 1 req/s ao site do RU.
 - O RSS mistura cardápios e avisos; itens cujo título não é uma refeição são ignorados.
 
