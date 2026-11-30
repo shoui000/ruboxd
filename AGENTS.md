@@ -8,6 +8,17 @@ A especificação do produto está em [`docs/SPEC.md`](docs/SPEC.md). Leia antes
 **ruboxd**: site fechado (só por convite) para avaliar as refeições do RU da UFES Goiabeiras.
 Stack: Go + `net/http` + `html/template` + HTMX + SQLite (`modernc.org/sqlite`) + `sqlc` + `goose`, em um único container Docker.
 
+## Repositório público
+
+Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, commits, mensagens, issues, PRs e comentários) fica visível para qualquer pessoa, e o histórico do git não se apaga.
+
+- **Nunca commite segredos**: tokens, senhas, chaves, `.env` ou cookies, nem em teste, nem "só por um commit". Se vazar, considere o segredo comprometido e troque-o; apagar o commit não resolve.
+- **Nunca commite dados de usuários reais**: dumps do banco, reviews, usernames, fotos enviadas, logs de produção ou IPs. Fixtures e exemplos usam dados inventados (`ana.l`, `leo_ec`…).
+- Fixtures do scraper só com páginas públicas do site do RU.
+- Não cole em issues ou PRs saídas de log, stack traces ou configurações sem antes conferir que não há dado sensível.
+- **Vulnerabilidades de segurança** não vão para issue pública. Reporte em privado pelo "Report a vulnerability" do GitHub (aba Security).
+- O que roda no servidor (variáveis de ambiente, endereço de produção, credenciais) fica fora do repositório. Documente só os nomes das variáveis, com valores de exemplo em `.env.example`.
+
 ## Fluxo de trabalho (obrigatório)
 
 1. **Nunca commite direto na `main`.** Toda mudança vai por branch + pull request.
