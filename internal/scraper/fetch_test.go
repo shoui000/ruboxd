@@ -1,0 +1,187 @@
+package scraper
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/shoui000/ruboxd/internal/clock"
+)
+
+// fakeSite serves the fixtures and records the requests it receives.
+type fakeSite struct {
+	mu       sync.Mutex
+	paths    []string
+	agents   []string
+	handlers map[string]http.HandlerFunc
+}
+
+func newFakeSite(t *testing.T) (*fakeSite, *httptest.Server) {
+	t.Helper()
+	fs := &fakeSite{handlers: map[string]http.HandlerFunc{}}
+	serve := func(file, ctype string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			b, err := os.ReadFile("testdata/" + file)
+			if err != nil {
+				t.Error(err)
+			}
+			w.Header().Set("Content-Type", ctype)
+			_, _ = w.Write(b)
+		}
+	}
+	fs.handlers["/rss.xml"] = serve("rss-2026-11-30.xml", "application/rss+xml")
+	fs.handlers["/cardapio/2026-11-30"] = serve("cardapio-2026-11-30.html", "text/html")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fs.mu.Lock()
+		fs.paths = append(fs.paths, r.URL.Path)
+		fs.agents = append(fs.agents, r.UserAgent())
+		h := fs.handlers[r.URL.Path]
+		fs.mu.Unlock()
+		if h == nil {
+			http.NotFound(w, r)
+			return
+		}
+		h(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	return fs, srv
+}
+
+// testClient uses a fake clock; Sleep advances it and records each wait.
+func testClient(baseURL string) (*Client, *[]time.Duration) {
+	fc := clock.NewFake(time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
+	var waits []time.Duration
+	c := NewClient()
+	c.BaseURL = baseURL
+	c.Clock = fc
+	c.Sleep = func(ctx context.Context, d time.Duration) error {
+		waits = append(waits, d)
+		fc.Advance(d)
+		return ctx.Err()
+	}
+	return c, &waits
+}
+
+func TestClientDayAndRSS(t *testing.T) {
+	site, srv := newFakeSite(t)
+	c, _ := testClient(srv.URL)
+	ctx := context.Background()
+
+	day, err := c.Day(ctx, "2026-11-30")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(day) != 3 || day[1].Kind != Almoco || len(day[1].Items) != 8 {
+		t.Errorf("unexpected day page result: %+v", day)
+	}
+	feed, err := c.RSS(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(feed) != 9 {
+		t.Errorf("RSS returned %d menus, want 9 (the 10th item is a notice)", len(feed))
+	}
+
+	if diff := cmp.Diff([]string{"/cardapio/2026-11-30", "/rss.xml"}, site.paths); diff != "" {
+		t.Errorf("requested paths (-want +got):\n%s", diff)
+	}
+	for _, ua := range site.agents {
+		if ua != userAgent {
+			t.Errorf("User-Agent = %q, want the generic %q", ua, userAgent)
+		}
+	}
+}
+
+func TestClientRateLimit(t *testing.T) {
+	_, srv := newFakeSite(t)
+	c, waits := testClient(srv.URL)
+	for range 3 {
+		if _, err := c.RSS(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// First request goes out at once; the next two wait one interval each.
+	if diff := cmp.Diff([]time.Duration{time.Second, time.Second}, *waits); diff != "" {
+		t.Errorf("waits (-want +got):\n%s", diff)
+	}
+	// After a long pause there is nothing to wait for.
+	c.Clock.(*clock.Fake).Advance(time.Minute)
+	if _, err := c.RSS(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(*waits) != 2 {
+		t.Errorf("waited after an idle minute: %v", *waits)
+	}
+}
+
+func TestClientErrors(t *testing.T) {
+	site, srv := newFakeSite(t)
+	site.handlers["/cardapio/2026-12-01"] = func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}
+	site.handlers["/cardapio/2026-12-02"] = func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("a", maxBodyBytes+10)))
+	}
+	slow := make(chan struct{})
+	t.Cleanup(func() { close(slow) })
+	site.handlers["/cardapio/2026-12-03"] = func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-slow:
+		case <-r.Context().Done():
+		}
+	}
+
+	tests := []struct {
+		name    string
+		date    string
+		ctx     func() context.Context
+		timeout time.Duration
+		wantErr string
+	}{
+		{name: "invalid date", date: "30/11/2026", wantErr: "invalid date"},
+		{name: "not found", date: "2026-11-29", wantErr: "status 404"},
+		{name: "server error", date: "2026-12-01", wantErr: "status 500"},
+		{name: "oversized page", date: "2026-12-02", wantErr: "larger than"},
+		{name: "timeout", date: "2026-12-03", timeout: 50 * time.Millisecond, wantErr: "Timeout"},
+		{name: "cancelled context", date: "2026-11-30", wantErr: "context canceled", ctx: func() context.Context {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			return ctx
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := testClient(srv.URL)
+			if tt.timeout > 0 {
+				c.HTTP.Timeout = tt.timeout
+			}
+			ctx := context.Background()
+			if tt.ctx != nil {
+				ctx = tt.ctx()
+			}
+			_, err := c.Day(ctx, tt.date)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("err = %v, want it to contain %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestSleepCtx(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := sleepCtx(ctx, time.Hour); !errors.Is(err, context.Canceled) {
+		t.Errorf("sleepCtx on cancelled ctx = %v", err)
+	}
+	if err := sleepCtx(context.Background(), time.Millisecond); err != nil {
+		t.Errorf("sleepCtx = %v", err)
+	}
+}
