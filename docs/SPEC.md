@@ -1,0 +1,184 @@
+# ruboxd — Especificação
+
+Site fechado (só membros) para avaliar as refeições do RU da UFES Goiabeiras.
+O cardápio é importado automaticamente de https://ru.ufes.br.
+
+## 1. Stack
+
+| Parte | Escolha |
+|---|---|
+| Linguagem | Go 1.27 |
+| HTTP | `net/http` (stdlib, roteamento com método e parâmetros) |
+| UI | `html/template` + HTMX (sem build de frontend) |
+| Gráficos | Chart.js (CDN, versão fixa) |
+| Banco | SQLite via `modernc.org/sqlite` (Go puro, sem CGO), modo WAL |
+| Queries | `sqlc` |
+| Migrations | `goose`, embutidas no binário (`embed`) |
+| Sessões | `alexedwards/scs` com store no SQLite |
+| Senhas | `bcrypt` |
+| RSS | `mmcdole/gofeed` |
+| HTML | `PuerkitoBio/goquery` |
+| Imagens | `image/jpeg`, `image/png` + `golang.org/x/image` (webp decode, resize) |
+| Container | 1 serviço; imagem `distroless/static:nonroot`; named volume em `/data` |
+
+Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
+
+## 2. Usuários, login e convites
+
+- Login por **username** + senha. Sem e-mail.
+- Papéis: `admin` e `user`. O primeiro admin é criado por comando: `ruboxd createadmin <username>`.
+- Esqueci a senha: o admin gera um link de redefinição de uso único (expira em 24h).
+- **Convites**
+  - Um link `/cadastro?convite=<token>`, de uso único. O token tem 32 bytes aleatórios em base64url.
+  - Admin: ilimitados. Usuário: **2 no total** (convites revogados não devolvem a cota).
+  - Expiram em 14 dias (configurável).
+  - Registra-se quem convidou quem (árvore de convites visível ao admin).
+- **Moderação (admin)**: revogar convites, apagar comentários/fotos/reviews, banir usuários.
+  - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados**.
+  - Usuários já cadastrados pelos convites do banido não são afetados.
+- Toda ação de moderação vai para o `audit_log`.
+
+## 3. Cardápio
+
+### 3.1 Fontes
+1. **RSS** `https://ru.ufes.br/rss.xml`: almoço e jantar da semana publicada.
+2. **HTML** `https://ru.ufes.br/cardapio/YYYY-MM-DD`: dia completo, incluindo o desjejum.
+   Usado para o desjejum, para os dias que não estão no RSS e como verificação.
+
+O site é Drupal 7. Cada refeição tem seções em `<p><strong>Seção</strong></p>`,
+seguidas de um `<p>` por prato. Cardápio compartilhado "Goiabeiras e Maruípe".
+
+### 3.2 Componentes
+- Desjejum: `pao`, `complemento`, `bebida`, `suco`, `fruta`
+- Almoço/Jantar: `salada`, `prato_principal`, `opcao`, `acompanhamento`, `guarnicao`, `sobremesa`, `suco`
+
+Seção desconhecida → salva como `outro` com o título original e gera um aviso no log.
+
+### 3.3 Agenda do scraper (goroutine dentro do app)
+- A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
+- A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
+- Requisições com timeout, User-Agent genérico e no máximo 1 req/s ao site do RU.
+
+### 3.4 Versionamento
+- Cada importação gera o conjunto normalizado de itens da refeição e calcula um hash (SHA-256).
+- Hash igual ao da versão atual: só atualiza `last_seen_at`.
+- Hash diferente: cria uma **nova versão** (a anterior continua guardada), marcada como atual.
+  A página da refeição mostra "cardápio alterado às HH:MM".
+- Fontes de versão: `rss`, `html`, `admin` (edição manual), `report` (relato de usuário promovido pelo admin).
+
+### 3.5 Normalização de pratos
+- O texto do prato é separado em nome e tags. Tags vêm de parênteses (ex.: "não contém glúten")
+  e de asteriscos (`***` = vegano, `****` = vegetariano).
+- Chave normalizada: minúsculas, sem acentos, espaços colapsados, sem tags.
+- `dishes` guarda um prato por chave. `dish_aliases` permite que o admin junte duplicatas
+  ("Frango grelhado" + "Filé de frango grelhado").
+
+## 4. Reviews
+
+- **Uma review por usuário por refeição**, editável. Ela abre a partir do início da refeição
+  (padrões configuráveis: desjejum 06:30, almoço 10:30, jantar 17:00) e não tem prazo para fechar.
+- **Nota geral obrigatória**: 0,5 a 5 em passos de 0,5 (guardada como inteiro 1–10).
+- **Avaliação rápida opcional por componente**: mesma escala, um valor por prato servido.
+- **Comentário** opcional (até 2000 caracteres).
+- **Fotos**: até 3 por review (ver §6).
+- **Curtidas** em reviews.
+- **Versão do cardápio**: vem selecionada a versão atual, e o usuário pode escolher uma anterior
+  (por exemplo, o cardápio trocou no meio do almoço). Não precisa de aprovação.
+- **"Foi servido algo diferente"**
+  - O usuário marca a opção e informa o que foi servido em cada componente (texto livre com sugestões de pratos já conhecidos).
+  - A review fica com status `pending` e **não entra nas estatísticas**.
+  - O admin pode:
+    - `valid`: conta nas estatísticas usando os itens relatados;
+    - `invalid`: continua visível, mas fica fora das estatísticas;
+    - promover o relato a uma nova versão oficial (fonte `report`) e validar.
+- **Companhia**
+  - O usuário marca outros usuários. O rótulo depende da refeição: "tomou café com", "almoçou com", "jantou com".
+  - Também pode informar `+N pessoas sem conta`.
+  - A pessoa marcada vê a marcação no perfil e pode se desmarcar.
+
+Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invalid` (admin).
+
+## 5. Estatísticas (só reviews `valid`)
+
+- Ranking de pratos: média da avaliação por componente; mínimo de N avaliações para entrar (padrão 3).
+- Ranking por média da nota geral das refeições em que o prato apareceu.
+- Nota média por dia da semana e por tipo de refeição.
+- Evolução da nota média (semanal) ao longo do tempo.
+- Página de cada prato: histórico de quando foi servido, notas e distribuição.
+- Social: nota média sozinho vs. acompanhado; "com quem mais comeu" (no próprio perfil).
+
+## 6. Fotos e armazenamento
+
+- Upload via `multipart` limitado com `http.MaxBytesReader`: **8 MB por foto**, 3 fotos por review,
+  **30 fotos/dia por usuário**.
+- Validação:
+  - `image.DecodeConfig` antes de decodificar, rejeitando acima de 40 MP;
+  - só JPEG, PNG e WebP;
+  - qualquer falha de decodificação → rejeitar.
+- Processamento:
+  - redimensiona para no máximo 1600 px no lado maior;
+  - **recodifica para JPEG** com qualidade 82 (o EXIF/GPS some, junto com qualquer conteúdo embutido);
+  - gera uma miniatura de 400 px.
+- Nome do arquivo: chave aleatória gerada pelo servidor, nunca o nome original. Caminho: `/data/uploads/ab/cd/<chave>.jpg`.
+- Servido só para usuários logados, com `Content-Type: image/jpeg`, `X-Content-Type-Options: nosniff`
+  e cache privado.
+- O armazenamento fica atrás da interface `Storage` (`Put/Open/Delete`), para trocar por S3/R2 no futuro.
+
+## 7. Segurança
+
+- Cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` (configurável para desenvolvimento local).
+- CSRF: token por sessão em todo POST (também no HTMX via `hx-headers`).
+- Rate limit no login e no cadastro (por IP e por username).
+- Cabeçalhos: CSP restritiva (self + CDN do Chart.js/HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
+- Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
+
+## 8. Esquema do banco (rascunho)
+
+```sql
+users(id, username UNIQUE COLLATE NOCASE, password_hash, role, invited_by -> users,
+      banned_at, created_at)
+invites(id, token UNIQUE, created_by -> users, created_at, expires_at,
+        used_by -> users, used_at, revoked_at)
+password_resets(id, token UNIQUE, user_id, created_by, expires_at, used_at)
+sessions(token PK, data, expiry)                       -- scs
+
+meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), UNIQUE(date, kind))
+menu_versions(id, meal_id, version_no, content_hash, source, created_at, last_seen_at,
+              created_by NULL, is_current, UNIQUE(meal_id, version_no))
+menu_items(id, menu_version_id, component, dish_id, position, tags)
+dishes(id, norm_key UNIQUE, display_name, tags, created_at)
+dish_aliases(norm_key UNIQUE, dish_id)
+
+reviews(id, user_id, meal_id, menu_version_id, rating_x2 CHECK 1..10, comment,
+        served_different, status, moderated_by, moderated_at, extra_companions,
+        created_at, updated_at, UNIQUE(user_id, meal_id))
+review_served_items(id, review_id, component, dish_id NULL, raw_text, position)
+review_item_ratings(review_id, component, dish_id, rating_x2, PK(review_id, component, dish_id))
+review_companions(review_id, user_id, PK(review_id, user_id))
+review_photos(id, review_id, storage_key, thumb_key, width, height, bytes, created_at)
+review_likes(review_id, user_id, created_at, PK(review_id, user_id))
+
+audit_log(id, actor_id, action, target_type, target_id, data JSON, created_at)
+scrape_runs(id, started_at, finished_at, source, url, status, error, versions_created)
+```
+
+## 9. Estrutura do projeto
+
+```
+cmd/ruboxd/            main: serve, migrate, createadmin, scrape-once
+internal/config/       variáveis de ambiente
+internal/db/           migrations/*.sql, queries/*.sql, código gerado pelo sqlc
+internal/scraper/      rss, html, parse, normalize, scheduler
+internal/auth/         sessões, senhas, CSRF, rate limit
+internal/storage/      interface Storage + implementação em disco
+internal/photos/       validação e processamento
+internal/web/          handlers, templates/, static/
+docs/
+Dockerfile
+docker-compose.yml
+```
+
+## 10. Configuração (env)
+
+`RUBOXD_ADDR` (:8080), `RUBOXD_DATA_DIR` (/data), `RUBOXD_SECURE_COOKIES` (true),
+`RUBOXD_BASE_URL`, `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true).
