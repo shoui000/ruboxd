@@ -74,6 +74,9 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - Hash diferente: cria uma **nova versão** (a anterior continua guardada), marcada como atual.
   A página da refeição mostra "cardápio alterado às HH:MM".
 - Fontes de versão: `rss`, `html`, `admin` (edição manual), `report` (relato de usuário promovido pelo admin).
+- Página sem pratos (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e não cria versão.
+  Se já havia uma versão, ela continua atual, para as avaliações seguirem apontando para o que foi publicado.
+- O prato é resolvido primeiro por `dish_aliases` (junções feitas pelo admin), depois pela chave normalizada; se não existir, é criado.
 
 ### 3.5 Normalização de pratos
 - O texto do prato é separado em nome e tags. Tags vêm de parênteses (ex.: "não contém glúten")
