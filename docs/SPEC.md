@@ -132,6 +132,10 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Cabeçalhos: CSP restritiva (self + CDN do Chart.js/HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
 - Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
 
+### 7.1 Licença e código-fonte
+- Licença **AGPL-3.0**. Toda página tem no rodapé um link "Código-fonte" para o repositório (configurável em `RUBOXD_SOURCE_URL`), cumprindo o §13 da licença.
+- O rodapé também mostra o aviso "Projeto independente, sem vínculo com a UFES".
+
 ## 8. Esquema do banco (rascunho)
 
 ```sql
@@ -181,7 +185,7 @@ docker-compose.yml
 ## 10. Configuração (env)
 
 `RUBOXD_ADDR` (:8080), `RUBOXD_DATA_DIR` (/data), `RUBOXD_SECURE_COOKIES` (true),
-`RUBOXD_BASE_URL`, `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true).
+`RUBOXD_BASE_URL`, `RUBOXD_SOURCE_URL` (https://github.com/shoui000/ruboxd), `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true).
 
 ## 11. Design
 

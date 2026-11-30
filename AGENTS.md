@@ -85,6 +85,7 @@ Stack: Go + `net/http` + `html/template` + HTMX + SQLite (`modernc.org/sqlite`) 
 - **Siga o design aprovado** (`docs/SPEC.md` §11 e os mockups em `docs/design/`). Cores, fontes e medidas vêm só de `docs/design/tokens.css`: nada de hex solto no CSS.
 - **Mobile first**: a maioria dos usuários vai usar no celular, na fila do RU.
 - Bibliotecas externas (HTMX, Chart.js) com versão fixa e SRI.
+- Todo layout tem um rodapé com o link "Código-fonte" para o repositório. A licença AGPL-3.0 (§13) exige que os usuários do site tenham acesso ao código.
 - Acessibilidade: labels nos campos, contraste AA e o input de nota (meia estrela) acessível por teclado.
 
 ## Docker
@@ -92,6 +93,10 @@ Stack: Go + `net/http` + `html/template` + HTMX + SQLite (`modernc.org/sqlite`) 
 - Imagem multi-stage, imagem final `gcr.io/distroless/static:nonroot` e `CGO_ENABLED=0`.
 - O container roda sem root, com o sistema de arquivos somente leitura. Só `/data` aceita escrita (named volume).
 - `docker compose up --build` precisa funcionar com o repositório recém-clonado.
+
+## Licença
+
+- O projeto é AGPL-3.0. Toda dependência nova precisa ter licença compatível (MIT, BSD, Apache-2.0, MPL-2.0, LGPL, GPL-3.0 e AGPL-3.0 servem). Na dúvida, pergunte no PR.
 
 ## Documentação
 
