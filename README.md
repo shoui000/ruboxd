@@ -8,7 +8,7 @@ O cardápio é importado automaticamente do site do RU, e as trocas de última h
 > **Projeto independente, sem vínculo com a UFES.** O cardápio é lido do site público do RU (https://ru.ufes.br).
 > As avaliações são opiniões dos usuários.
 
-**Status:** em desenvolvimento. Ainda não há código executável.
+**Status:** em desenvolvimento. Por enquanto o servidor só responde em `/healthz`.
 
 ## Stack
 
@@ -22,11 +22,24 @@ Go (`net/http` + `html/template` + HTMX), SQLite, em um único container Docker.
 
 ## Rodando
 
+Com Docker (plugin `compose`):
+
 ```sh
 docker compose up --build
+curl localhost:8080/healthz
 ```
 
-(disponível quando a primeira versão do app chegar)
+Sem Docker, com Go 1.27:
+
+```sh
+make run     # compila e sobe em :8080, dados em ./data
+make check   # gofmt, go vet, staticcheck, sqlc diff, testes com -race
+```
+
+Se o seu Go for mais antigo (ex.: o do Fedora), rode `go env -w GOTOOLCHAIN=auto` uma vez:
+o Go baixa sozinho a versão pedida no `go.mod`.
+
+A configuração é por variáveis de ambiente (veja [`.env.example`](.env.example) e o SPEC §10).
 
 ## Licença
 
