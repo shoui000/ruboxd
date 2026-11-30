@@ -8,6 +8,17 @@ A especificação do produto está em [`docs/SPEC.md`](docs/SPEC.md). Leia antes
 **ruboxd**: site fechado (só por convite) para avaliar as refeições do RU da UFES Goiabeiras.
 Stack: Go + `net/http` + `html/template` + HTMX + SQLite (`modernc.org/sqlite`) + `sqlc` + `goose`, em um único container Docker.
 
+## Repositório público
+
+Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, commits, mensagens, issues, PRs e comentários) fica visível para qualquer pessoa, e o histórico do git não se apaga.
+
+- **Nunca commite segredos**: tokens, senhas, chaves, `.env` ou cookies, nem em teste, nem "só por um commit". Se vazar, considere o segredo comprometido e troque-o; apagar o commit não resolve.
+- **Nunca commite dados de usuários reais**: dumps do banco, reviews, usernames, fotos enviadas, logs de produção ou IPs. Fixtures e exemplos usam dados inventados (`ana.l`, `leo_ec`…).
+- Fixtures do scraper só com páginas públicas do site do RU.
+- Não cole em issues ou PRs saídas de log, stack traces ou configurações sem antes conferir que não há dado sensível.
+- **Vulnerabilidades de segurança** não vão para issue pública. Reporte em privado pelo "Report a vulnerability" do GitHub (aba Security).
+- O que roda no servidor (variáveis de ambiente, endereço de produção, credenciais) fica fora do repositório. Documente só os nomes das variáveis, com valores de exemplo em `.env.example`.
+
 ## Fluxo de trabalho (obrigatório)
 
 1. **Nunca commite direto na `main`.** Toda mudança vai por branch + pull request.
@@ -85,6 +96,7 @@ Stack: Go + `net/http` + `html/template` + HTMX + SQLite (`modernc.org/sqlite`) 
 - **Siga o design aprovado** (`docs/SPEC.md` §11 e os mockups em `docs/design/`). Cores, fontes e medidas vêm só de `docs/design/tokens.css`: nada de hex solto no CSS.
 - **Mobile first**: a maioria dos usuários vai usar no celular, na fila do RU.
 - Bibliotecas externas (HTMX, Chart.js) com versão fixa e SRI.
+- Todo layout tem um rodapé com o link "Código-fonte" para o repositório. A licença AGPL-3.0 (§13) exige que os usuários do site tenham acesso ao código.
 - Acessibilidade: labels nos campos, contraste AA e o input de nota (meia estrela) acessível por teclado.
 
 ## Docker
@@ -92,6 +104,10 @@ Stack: Go + `net/http` + `html/template` + HTMX + SQLite (`modernc.org/sqlite`) 
 - Imagem multi-stage, imagem final `gcr.io/distroless/static:nonroot` e `CGO_ENABLED=0`.
 - O container roda sem root, com o sistema de arquivos somente leitura. Só `/data` aceita escrita (named volume).
 - `docker compose up --build` precisa funcionar com o repositório recém-clonado.
+
+## Licença
+
+- O projeto é AGPL-3.0. Toda dependência nova precisa ter licença compatível (MIT, BSD, Apache-2.0, MPL-2.0, LGPL, GPL-3.0 e AGPL-3.0 servem). Na dúvida, pergunte no PR.
 
 ## Documentação
 
