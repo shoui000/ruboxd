@@ -165,7 +165,7 @@ invites(id, token_hash UNIQUE, created_by -> users, created_at, expires_at,
 password_resets(id, token_hash UNIQUE, user_id, created_by, created_at, expires_at, used_at)
 sessions(token PK, data, expiry)                       -- scs
 
-meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), UNIQUE(date, kind))
+meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), notice, UNIQUE(date, kind))
 menu_versions(id, meal_id, version_no, content_hash, source, created_at, last_seen_at,
               created_by NULL, is_current, UNIQUE(meal_id, version_no))
 menu_items(id, menu_version_id, component, section_title NULL, dish_id, position, tags)
