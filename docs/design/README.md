@@ -26,3 +26,18 @@ Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 Versão interativa (privada, do dono do projeto): https://claude.ai/artifact/JQ3pwLJBPoy9krwAEuTDbC
 
 Ao mudar o design no canvas, atualize `mockups/src/`, gere de novo as prévias e ajuste o SPEC §11 e o `tokens.css` no mesmo PR.
+
+## Gerando as prévias
+
+`render.mjs` transforma uma fonte do canvas em prévia estática (só Node 18+, sem dependências):
+
+```sh
+cd docs/design
+for f in B-hoje B-avaliar B-desktop-hoje B-desktop-avaliar; do
+  node render.mjs mockups/src/$f.dc.html mockups/$f.html
+done
+node render.mjs mockups/src/B-avaliar.dc.html mockups/B-avaliar-diferente.html '{"different":true}'
+node render.mjs mockups/src/B-desktop-avaliar.dc.html mockups/B-desktop-avaliar-diferente.html '{"different":true}'
+```
+
+O terceiro argumento sobrescreve o estado inicial da tela (JSON) e o quarto, as props.
