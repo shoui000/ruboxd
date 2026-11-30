@@ -144,20 +144,30 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Licença **AGPL-3.0**. Toda página tem no rodapé um link "Código-fonte" para o repositório (configurável em `RUBOXD_SOURCE_URL`), cumprindo o §13 da licença.
 - O rodapé também mostra o aviso "Projeto independente, sem vínculo com a UFES".
 
-## 8. Esquema do banco (rascunho)
+## 8. Esquema do banco
+
+A versão em vigor é a das migrations em `internal/db/migrations/`. Resumo:
+
+- Tokens de convite e de redefinição de senha **não são guardados**: só o SHA-256 deles (`token_hash`).
+  O link vai para o usuário uma vez; um vazamento do banco não entrega convites válidos.
+- No máximo uma versão atual por refeição (índice único parcial em `menu_versions`).
+- `section_title` guarda o título original quando `component = 'outro'` (§3.2).
+- Apagar uma review apaga em cascata curtidas, fotos, companhia e notas por prato.
+- O app abre o SQLite com WAL, `foreign_keys`, `busy_timeout` e transações `IMMEDIATE`, e aplica as migrations ao subir (`ruboxd serve`) ou com `ruboxd migrate`.
+
 
 ```sql
 users(id, username UNIQUE COLLATE NOCASE, password_hash, role, invited_by -> users,
       banned_at, created_at)
-invites(id, token UNIQUE, created_by -> users, created_at, expires_at,
+invites(id, token_hash UNIQUE, created_by -> users, created_at, expires_at,
         used_by -> users, used_at, revoked_at)
-password_resets(id, token UNIQUE, user_id, created_by, expires_at, used_at)
+password_resets(id, token_hash UNIQUE, user_id, created_by, created_at, expires_at, used_at)
 sessions(token PK, data, expiry)                       -- scs
 
 meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), UNIQUE(date, kind))
 menu_versions(id, meal_id, version_no, content_hash, source, created_at, last_seen_at,
               created_by NULL, is_current, UNIQUE(meal_id, version_no))
-menu_items(id, menu_version_id, component, dish_id, position, tags)
+menu_items(id, menu_version_id, component, section_title NULL, dish_id, position, tags)
 dishes(id, norm_key UNIQUE, display_name, tags, created_at)
 dish_aliases(norm_key UNIQUE, dish_id)
 
@@ -241,6 +251,9 @@ O modo escuro está definido no `tokens.css` como **provisório** e ainda precis
 - **Companhia**: chips `@usuario` removíveis, um botão "+ marcar pessoa" tracejado em `--accent` e um contador "+N pessoas sem conta".
 - **Fotos**: grade de 3 espaços quadrados, sendo o de adicionar tracejado em `--accent`.
 - **Botão principal**: pílula em `--accent`, texto branco e 52px de altura no celular.
+- **Rodapé**: em toda página, depois do conteúdo, separado por uma linha `--line`, texto 12–13px em `--muted`:
+  "Projeto independente, sem vínculo com a UFES." e o link sublinhado "Código-fonte" com "AGPL-3.0" (§7.1).
+  No celular fica acima da navegação inferior; no desktop, alinhado à largura do conteúdo.
 - **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
 
 ### 11.3 Layout
