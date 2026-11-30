@@ -142,6 +142,9 @@ A versão em vigor é a das migrations em `internal/db/migrations/`. Resumo:
 
 - Tokens de convite e de redefinição de senha **não são guardados**: só o SHA-256 deles (`token_hash`).
   O link vai para o usuário uma vez; um vazamento do banco não entrega convites válidos.
+- No máximo uma versão atual por refeição (índice único parcial em `menu_versions`).
+- `section_title` guarda o título original quando `component = 'outro'` (§3.2).
+- Apagar uma review apaga em cascata curtidas, fotos, companhia e notas por prato.
 - O app abre o SQLite com WAL, `foreign_keys`, `busy_timeout` e transações `IMMEDIATE`, e aplica as migrations ao subir (`ruboxd serve`) ou com `ruboxd migrate`.
 
 
@@ -156,7 +159,7 @@ sessions(token PK, data, expiry)                       -- scs
 meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), UNIQUE(date, kind))
 menu_versions(id, meal_id, version_no, content_hash, source, created_at, last_seen_at,
               created_by NULL, is_current, UNIQUE(meal_id, version_no))
-menu_items(id, menu_version_id, component, dish_id, position, tags)
+menu_items(id, menu_version_id, component, section_title NULL, dish_id, position, tags)
 dishes(id, norm_key UNIQUE, display_name, tags, created_at)
 dish_aliases(norm_key UNIQUE, dish_id)
 
