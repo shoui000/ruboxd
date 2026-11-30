@@ -1,0 +1,98 @@
+package config
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+)
+
+func env(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func TestLoad(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want func(c *Config)
+	}{
+		{
+			name: "no variables keeps the documented defaults",
+			env:  nil,
+			want: func(*Config) {},
+		},
+		{
+			name: "empty values are treated as unset",
+			env:  map[string]string{"RUBOXD_ADDR": "", "RUBOXD_SECURE_COOKIES": ""},
+			want: func(*Config) {},
+		},
+		{
+			name: "every variable overrides its default",
+			env: map[string]string{
+				"RUBOXD_ADDR":           "127.0.0.1:9000",
+				"RUBOXD_DATA_DIR":       "/tmp/ruboxd",
+				"RUBOXD_SECURE_COOKIES": "false",
+				"RUBOXD_BASE_URL":       "https://ru.example.org",
+				"RUBOXD_SOURCE_URL":     "https://git.example.org/fork",
+				"RUBOXD_INVITE_TTL":     "48h",
+				"RUBOXD_SCRAPE_ENABLED": "0",
+			},
+			want: func(c *Config) {
+				c.Addr = "127.0.0.1:9000"
+				c.DataDir = "/tmp/ruboxd"
+				c.SecureCookies = false
+				c.BaseURL = "https://ru.example.org"
+				c.SourceURL = "https://git.example.org/fork"
+				c.InviteTTL = 48 * time.Hour
+				c.ScrapeEnabled = false
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Load(env(tt.env))
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			want := Defaults()
+			tt.want(&want)
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("config mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr []string
+	}{
+		{"invalid boolean", map[string]string{"RUBOXD_SECURE_COOKIES": "talvez"}, []string{"RUBOXD_SECURE_COOKIES"}},
+		{"invalid duration", map[string]string{"RUBOXD_INVITE_TTL": "14 dias"}, []string{"RUBOXD_INVITE_TTL"}},
+		{"non-positive duration", map[string]string{"RUBOXD_INVITE_TTL": "-1h"}, []string{"must be positive"}},
+		{"base URL without scheme", map[string]string{"RUBOXD_BASE_URL": "ru.example.org"}, []string{"RUBOXD_BASE_URL"}},
+		{"source URL with other scheme", map[string]string{"RUBOXD_SOURCE_URL": "ftp://example.org/x"}, []string{"RUBOXD_SOURCE_URL"}},
+		{
+			name:    "reports every problem at once",
+			env:     map[string]string{"RUBOXD_SCRAPE_ENABLED": "sim", "RUBOXD_INVITE_TTL": "x"},
+			wantErr: []string{"RUBOXD_SCRAPE_ENABLED", "RUBOXD_INVITE_TTL"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Load(env(tt.env))
+			if err == nil {
+				t.Fatal("Load: expected an error, got nil")
+			}
+			for _, w := range tt.wantErr {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not mention %q", err, w)
+				}
+			}
+		})
+	}
+}
