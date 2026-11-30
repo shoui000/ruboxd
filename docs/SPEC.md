@@ -182,3 +182,65 @@ docker-compose.yml
 
 `RUBOXD_ADDR` (:8080), `RUBOXD_DATA_DIR` (/data), `RUBOXD_SECURE_COOKIES` (true),
 `RUBOXD_BASE_URL`, `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true).
+
+## 11. Design
+
+Direção aprovada: **"Cantina"**, paleta **Berinjela**.
+Mockups em [`docs/design/`](design/README.md). Os tokens estão em [`docs/design/tokens.css`](design/tokens.css), que é a fonte da verdade:
+o CSS da aplicação usa só esses tokens, nunca cores soltas.
+
+### 11.1 Identidade
+- Visual de cardápio impresso: papel claro, cards brancos com borda fina, cantos quase retos (4px).
+- Cor de destaque: berinjela `#6B2D5C`. Ela é usada em ações principais, notas, estrelas e no item ativo da navegação, e em nenhum outro lugar.
+- Tipografia:
+  - **Fraunces** (serifa) para títulos, nomes de pratos e números de nota;
+  - **Work Sans** para o resto;
+  - as duas pelo Google Fonts.
+- Rótulos de componente ("SALADA", "PRATO PRINCIPAL") em maiúsculas, 11px, `letter-spacing: 1.5px`, cor `--muted`.
+- Sem gradientes, sem emoji e sem sombras pesadas. Ícones em traço (stroke 2px).
+
+| Token | Claro | Uso |
+|---|---|---|
+| `--accent` | `#6B2D5C` | ações, notas, estrelas cheias |
+| `--accent-strong` | `#521F46` | hover/pressed |
+| `--accent-soft` | `#F2E6EF` | fundo do item ativo, trilho de barras |
+| `--paper` | `#FAF6F3` | fundo da página |
+| `--surface` | `#FFFFFF` | cards, inputs |
+| `--ink` | `#26191F` | texto |
+| `--muted` | `#6B5A60` | texto secundário |
+| `--line` | `#E6DAD6` | bordas |
+| `--dot` | `#D2C2BF` | pontilhado do cardápio, estrela vazia |
+| `--tag-veg` | `#3E5520` | tags de restrição alimentar |
+
+O modo escuro está definido no `tokens.css` como **provisório** e ainda precisa ser validado em mockup.
+
+### 11.2 Componentes
+- **Item do cardápio**: rótulo do componente em cima; embaixo, nome do prato (Fraunces 17px), um pontilhado
+  que preenche a linha e a média do prato em `--accent`. As tags dietéticas ficam numa linha abaixo, em itálico, com `--tag-veg`.
+- **Nota (entrada)**: 5 estrelas, cada uma com duas áreas de toque (metade esquerda = x,5 e metade direita = x,0).
+  - Nota geral: estrelas de 44px com o número grande ao lado ou em cima.
+  - Avaliação rápida: estrelas de 22–24px numa linha por componente, com área de toque de 44px de altura. Tocar de novo na mesma nota limpa.
+  - No HTML real, use um grupo de `radio` (10 valores) estilizado como estrelas, acessível por teclado e funcionando sem JavaScript.
+- **Escolha da versão do cardápio**: cards de rádio em lista (desktop: lado a lado), com a versão atual primeiro.
+- **"Comeu algo diferente das versões acima?"**:
+  - É um **link discreto** (texto `--muted` sublinhado) logo abaixo da escolha de versão. Nunca um card ou checkbox em destaque.
+  - Ao abrir, mostra os campos por componente numa lista compacta com borda à esquerda e um aviso pequeno de que a avaliação fica pendente.
+  - O botão de enviar passa a dizer "Enviar para revisão".
+- **Companhia**: chips `@usuario` removíveis, um botão "+ marcar pessoa" tracejado em `--accent` e um contador "+N pessoas sem conta".
+- **Fotos**: grade de 3 espaços quadrados, sendo o de adicionar tracejado em `--accent`.
+- **Botão principal**: pílula em `--accent`, texto branco e 52px de altura no celular.
+- **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
+
+### 11.3 Layout
+- **Celular (padrão, mobile first)**:
+  - margem lateral de 16px e alvos de toque de pelo menos 44px;
+  - navegação inferior fixa com Hoje, Pratos, Estatísticas e Perfil;
+  - na tela "Hoje", as refeições são abas (Desjejum, Almoço, Jantar).
+- **Desktop (≥ 960px)**:
+  - barra superior com o logo, a navegação (Hoje, Pratos, Estatísticas, Convites) e o avatar; conteúdo com no máximo 1200px;
+  - **Hoje**:
+    - os dias da semana viram botões no topo;
+    - as 3 refeições aparecem lado a lado como cardápios, com média, contagem e o botão "Avaliar". Se a refeição ainda não abriu, aparece "abre às HH:MM";
+    - embaixo, as avaliações recentes e, ao lado, "Destaques da semana".
+  - **Avaliar**: duas colunas. À esquerda, versão, nota geral e prato a prato. À direita, companhia, comentário, fotos e o botão de enviar.
+- Entre os dois tamanhos, o layout quebra para uma coluna com `flex-wrap`/`auto-fit`, sem scroll horizontal.
