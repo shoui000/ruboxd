@@ -1,0 +1,22 @@
+services:
+  ruboxd:
+    build: .
+    image: ruboxd:local
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Local development over plain HTTP. In production, keep the default (true).
+      RUBOXD_SECURE_COOKIES: "false"
+    env_file:
+      - path: .env
+        required: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ruboxd-data:/data
+
+volumes:
+  ruboxd-data:
