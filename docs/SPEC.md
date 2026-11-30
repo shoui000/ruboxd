@@ -64,6 +64,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 ### 3.3 Agenda do scraper (goroutine dentro do app)
 - A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
 - A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
+- Toda busca vira uma linha em `scrape_runs` (`ok`/`error`, versões criadas). Falhas não param o agendador.
+- `ruboxd scrape-once` roda uma passada completa e sai.
 - Requisições com timeout (20 s), User-Agent genérico, corpo de no máximo 4 MB e no máximo 1 req/s ao site do RU.
 - O RSS mistura cardápios e avisos; itens cujo título não é uma refeição são ignorados.
 
@@ -194,7 +196,9 @@ scrape_runs(id, started_at, finished_at, source, url, status, error, versions_cr
 cmd/ruboxd/            main: serve, migrate, createadmin, scrape-once
 internal/config/       variáveis de ambiente
 internal/db/           migrations/*.sql, queries/*.sql, código gerado pelo sqlc
-internal/scraper/      rss, html, parse, normalize, scheduler
+internal/scraper/      rss, html, parse, normalize, cliente HTTP
+internal/menus/        versionamento do cardápio no banco
+internal/importer/     agendador: scraper → menus, registra scrape_runs
 internal/auth/         sessões, senhas, CSRF, rate limit
 internal/storage/      interface Storage + implementação em disco
 internal/photos/       validação e processamento

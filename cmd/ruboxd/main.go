@@ -16,8 +16,11 @@ import (
 	"time"
 	_ "time/tzdata" // meal dates always use America/Sao_Paulo, even on distroless
 
+	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
+	"github.com/shoui000/ruboxd/internal/importer"
+	"github.com/shoui000/ruboxd/internal/scraper"
 	"github.com/shoui000/ruboxd/internal/web"
 )
 
@@ -27,7 +30,7 @@ comandos:
   serve                  inicia o servidor web (padrão)
   migrate                aplica as migrations do banco
   createadmin <usuario>  cria o primeiro administrador
-  scrape-once            importa o cardápio uma vez e sai
+  scrape-once            importa o cardápio (RSS + 7 dias) uma vez e sai
 `
 
 func main() {
@@ -46,7 +49,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		cmd = args[0]
 	}
 	switch cmd {
-	case "serve", "migrate":
+	case "serve", "migrate", "scrape-once":
 		cfg, err := config.Load(getenv)
 		if err != nil {
 			return err
@@ -56,11 +59,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 			return err
 		}
 		defer conn.Close()
-		if cmd == "migrate" {
+		switch cmd {
+		case "migrate":
 			return nil
+		case "scrape-once":
+			im, err := newImporter(conn, log)
+			if err != nil {
+				return err
+			}
+			return im.RunFull(ctx)
 		}
-		return serve(ctx, cfg, log)
-	case "createadmin", "scrape-once":
+		return serve(ctx, cfg, conn, log)
+	case "createadmin":
 		return fmt.Errorf("command %q is not implemented yet", cmd)
 	case "help", "-h", "--help":
 		_, _ = io.WriteString(stderr, usage)
@@ -90,7 +100,12 @@ func openDB(ctx context.Context, cfg config.Config, log *slog.Logger) (*sql.DB, 
 	return conn, nil
 }
 
-func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+func newImporter(conn *sql.DB, log *slog.Logger) (*importer.Importer, error) {
+	return importer.New(scraper.NewClient(), conn, clock.Real{}, log)
+}
+
+func serve(ctx context.Context, cfg config.Config, _ *sql.DB, log *slog.Logger) error {
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           web.NewServer(log),
