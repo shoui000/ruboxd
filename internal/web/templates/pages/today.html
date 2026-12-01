@@ -71,9 +71,13 @@
   </div>
   {{- end}}
 </div>
-<form class="logout" method="post" action="/sair">
-  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-  <button class="link-button" type="submit">Sair da conta</button>
-</form>
+<div class="account-links">
+  {{- /* TODO(#84): the mobile path to the invites is the Perfil screen; until it exists, this link. The top bar has it on desktop. */}}
+  <a class="invites-link" href="/convites">Convidar alguém</a>
+  <form method="post" action="/sair">
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+    <button class="link-button" type="submit">Sair da conta</button>
+  </form>
+</div>
 {{- end}}
 {{end}}

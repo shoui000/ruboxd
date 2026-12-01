@@ -405,7 +405,8 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   white-space: nowrap;
 }
 .score-action.is-closed { background: transparent; color: var(--on-accent); border: 1px solid var(--on-accent); font-weight: 400; }
-.logout { margin-top: 24px; }
+.account-links { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; margin-top: 24px; }
+.invites-link { color: var(--muted); text-underline-offset: 3px; }
 .link-button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Avaliar (mockup B-avaliar). */
@@ -456,6 +457,7 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   }
   .nav-top a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .nav-bottom { display: none; }
+  .invites-link { display: none; } /* in the top bar */
   .content { padding: 32px 24px 48px; }
   .footer { padding: 0 24px; }
   .date-short { display: none; }

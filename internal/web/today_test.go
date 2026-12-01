@@ -45,6 +45,7 @@ func TestTodayPage(t *testing.T) {
 		"Não haverá jantar hoje.", "abre às 17:00",
 		`<a href="/" aria-current="page">Hoje</a>`,
 		`action="/sair"`,
+		`<a class="invites-link" href="/convites">Convidar alguém</a>`, // #84: the bottom nav has no Convites
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
