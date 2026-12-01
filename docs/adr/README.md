@@ -11,6 +11,8 @@ Uma ADR aceita não é editada para mudar de ideia: escreva uma nova que a subst
 
 **Quem muda o status:** o PR que completa a implementação de uma ADR troca o status dela de `Proposta` para `Aceita`
 no mesmo PR. O status fica só no arquivo da ADR, não neste índice, para haver um lugar só para editar.
+Esse mesmo PR **remove as notas de estado** da ADR (PRs abertos, "ainda não existe na `main`", itens pendentes), que
+deixam de valer quando ela é aceita. Depois disso a ADR não é mais editada.
 
 | ADR | Título |
 |---|---|

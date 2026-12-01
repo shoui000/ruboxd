@@ -3,14 +3,18 @@ module github.com/shoui000/ruboxd
 go 1.27.0
 
 require (
+	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/google/go-cmp v0.7.0
 	github.com/pressly/goose/v3 v3.30.2
 	golang.org/x/crypto v0.58.0
+	golang.org/x/net v0.62.0
+	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.63.0
 )
 
 require (
 	github.com/BurntSushi/toml v1.4.1-0.20240526193622-a339e1f7089c // indirect
+	github.com/andybalholm/cascadia v1.3.5 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect

@@ -16,7 +16,7 @@ O cardápio é importado automaticamente de https://ru.ufes.br.
 | Migrations | `goose`, embutidas no binário (`embed`) |
 | Sessões | `alexedwards/scs` com store no SQLite |
 | Senhas | `bcrypt` |
-| RSS | `mmcdole/gofeed` |
+| RSS | `encoding/xml` (stdlib; o feed é RSS 2.0 simples) |
 | HTML | `PuerkitoBio/goquery` |
 | Imagens | `image/jpeg`, `image/png` + `golang.org/x/image` (webp decode, resize) |
 | Container | 1 serviço; imagem `distroless/static:nonroot`; named volume em `/data` |
@@ -54,21 +54,54 @@ seguidas de um `<p>` por prato. Cardápio compartilhado "Goiabeiras e Maruípe".
 
 Seção desconhecida → salva como `outro` com o título original e gera um aviso no log.
 
+Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`):
+- Títulos de seção com espaço não separável (NBSP), espaço ou `:` sobrando ("Opção ", "Salada:"),
+  ou divididos em vários `<strong>`/`<b>`.
+- Vários pratos na mesma seção, um `<p>` cada ("Café" e "Café com Leite") ou separados por `<br>` no mesmo `<p>`.
+- Linhas por campus ("Goiabeiras: Melancia", "Maruípe - Pé de Moleque"): fica só a de Goiabeiras.
+  Um prefixo que cita os dois campi ("Goiabeiras e Maruípe: …") é removido e o prato fica.
+- Notas de rodapé têm o formato "asteriscos, espaço, texto" (`*** Preparação vegana.`) e vêm depois de um `<p>` vazio
+  ou têm o texto de uma legenda conhecida ("Cardápio sujeito a alterações", "Informamos…", "Preparação…"). Elas encerram
+  o cardápio: tudo depois delas é ignorado, inclusive títulos em negrito. Fora disso, uma linha que começa com `*`
+  ("*Lasanha", "* Lasanha", "***Lasanha") é prato.
+- Refeição cancelada: o corpo não tem nenhum título de seção conhecido (pode ter texto em negrito). Ele é guardado como
+  aviso da refeição, sem pratos. Por isso um corpo só com seções desconhecidas também vira aviso.
+  Texto antes das seções de um cardápio completo ("Cardápio especial de Natal") não é aviso.
+- Aviso da refeição (`meals.notice`, até 2000 caracteres):
+  - **gravado** quando a importação traz um aviso;
+  - **exibido** na tela Hoje no lugar do cardápio, ou acima dele se ainda houver uma versão atual;
+  - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele.
+- Posts que não são cardápio (avisos de funcionamento) e cardápios só de Maruípe são ignorados e registrados no log.
+- Data: a do atributo `content` da página, convertida para America/Sao_Paulo; se faltar ou for inválida, a do título
+  (`d/m/aa` ou `dd/mm/aaaa`).
+
 ### 3.3 Agenda do scraper (goroutine dentro do app)
 - A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
 - A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
-- Requisições com timeout, User-Agent genérico e no máximo 1 req/s ao site do RU.
+- Requisições com timeout (20 s por busca, corpo incluído), User-Agent genérico, corpo de no máximo 4 MB e no máximo
+  1 req/s ao site do RU. Redirecionamentos contam como requisições (passam pelo mesmo limite), até 5 por busca; a espera
+  do limite não conta nos 20 s. A página do dia é lida no charset que o servidor declarar.
+- O RSS mistura cardápios e avisos; itens cujo título não é uma refeição (ou que são só de Maruípe), sem data, ou sem
+  pratos nem aviso são ignorados e registrados no log, sem atrapalhar os outros itens. Refeição cancelada é lida da
+  página do dia, onde aparece como aviso da refeição.
 
 ### 3.4 Versionamento
-- Cada importação gera o conjunto normalizado de itens da refeição e calcula um hash (SHA-256).
+- Cada importação gera o conjunto normalizado de itens da refeição e calcula um hash (SHA-256)
+  sobre componente, chave do prato, tags e ordem. Diferenças só de maiúsculas, acentos ou espaços (no nome ou nas tags)
+  não geram versão nova. O aviso da refeição não entra no hash: ele só existe em refeição sem pratos, que não gera
+  versão, e é gravado direto em `meals.notice` a cada leitura (um aviso novo substitui o anterior).
 - Hash igual ao da versão atual: só atualiza `last_seen_at`.
 - Hash diferente: cria uma **nova versão** (a anterior continua guardada), marcada como atual.
   A página da refeição mostra "cardápio alterado às HH:MM".
 - Fontes de versão: `rss`, `html`, `admin` (edição manual), `report` (relato de usuário promovido pelo admin).
 
 ### 3.5 Normalização de pratos
-- O texto do prato é separado em nome e tags. Tags vêm de parênteses (ex.: "não contém glúten")
-  e de asteriscos (`***` = vegano, `****` = vegetariano).
+- O texto do prato é separado em nome e tags. Tags vêm de parênteses com restrição alimentar (ex.: "não contém glúten",
+  "sem lactose", "vegana") e de asteriscos em qualquer posição (`***` = vegano, `****` = vegetariano). Outros asteriscos
+  saem do nome e vão para o log.
+- Parênteses que não são restrição alimentar fazem parte do nome: "Suco (Caju)" e "Suco (Goiaba)" são pratos diferentes,
+  assim como "Café" e "Café (sem açúcar)". Num parêntese misto ("contém glúten / Caju"), só a restrição vira tag.
+- Tags com grafias diferentes ("nao contem gluten", "vegetariana") viram uma só, na forma canônica.
 - Chave normalizada: minúsculas, sem acentos, espaços colapsados, sem tags.
 - `dishes` guarda um prato por chave. `dish_aliases` permite que o admin junte duplicatas
   ("Frango grelhado" + "Filé de frango grelhado").
@@ -159,7 +192,7 @@ invites(id, token_hash UNIQUE, created_by -> users, created_at, expires_at,
 password_resets(id, token_hash UNIQUE, user_id, created_by, created_at, expires_at, used_at)
 sessions(token PK, data, expiry)                       -- scs
 
-meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), UNIQUE(date, kind))
+meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), notice, UNIQUE(date, kind))
 menu_versions(id, meal_id, version_no, content_hash, source, created_at, last_seen_at,
               created_by NULL, is_current, UNIQUE(meal_id, version_no))
 menu_items(id, menu_version_id, component, section_title NULL, dish_id, position, tags)
