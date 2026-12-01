@@ -23,6 +23,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/importer"
+	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/scraper"
 	"github.com/shoui000/ruboxd/internal/today"
@@ -175,6 +176,7 @@ func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) we
 		Sessions:       auth.NewSessionManager(sessions, cfg.SecureCookies),
 		Accounts:       users,
 		Today:          today.NewReader(conn, cfg.MealOpens),
+		Profiles:       profile.NewReader(conn),
 		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens),
 		// SPEC §7. Kept in memory: a restart clears the counts.
 		LoginPerIP:       auth.LoginPerIP.New(clock.Real{}),

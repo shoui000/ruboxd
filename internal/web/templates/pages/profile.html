@@ -1,0 +1,42 @@
+{{define "main"}}
+<div class="profile">
+{{- with .Data}}
+<div class="profile-head">
+  <span class="avatar-big" aria-hidden="true">{{initials .Username}}</span>
+  <div>
+    <h1 class="username">{{.Username}}</h1>
+    <p class="muted small">desde {{.Since}}{{with .InvitedBy}} · convite de {{.}}{{end}}</p>
+  </div>
+</div>
+<dl class="numbers">
+  <div><dt>avaliações</dt><dd>{{.ReviewCount}}</dd></div>
+  <div><dt>sua média</dt><dd>{{if .ReviewCount}}{{avgStars .AvgX2}}{{else}}–{{end}}</dd></div>
+</dl>
+<a class="card link-card" href="/convites">
+  <span><span class="link-card-title">Meus convites</span><span class="muted small">{{.InvitesText}}</span></span>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+</a>
+<h2 class="reviews-title">Minhas avaliações</h2>
+{{- if .Reviews}}
+{{- range .Reviews}}
+<article class="review">
+  <div class="review-head"><strong>{{.Title}}</strong><span class="review-rating" aria-label="nota {{stars .RatingX2}}">★ {{stars .RatingX2}}</span></div>
+  {{- with .Comment}}
+  <p>“{{.}}”</p>
+  {{- end}}
+  <div class="review-foot"><span>{{.Status}}</span><a href="/avaliar/{{.MealID}}">Editar</a></div>
+</article>
+{{- end}}
+{{- if .Truncated}}
+<p class="muted small">Mostrando as {{len .Reviews}} avaliações mais recentes.</p>
+{{- end}}
+{{- else}}
+<p class="muted">Você ainda não avaliou nenhuma refeição. Comece pela <a href="/">tela Hoje</a>.</p>
+{{- end}}
+{{- end}}
+<form class="logout" method="post" action="/sair">
+  <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+  <button class="link-button" type="submit">Sair da conta</button>
+</form>
+</div>
+{{end}}

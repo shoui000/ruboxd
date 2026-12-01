@@ -20,6 +20,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/today"
 )
@@ -89,6 +90,7 @@ func newLoginFixture(t *testing.T) loginFixture {
 		Clock:            fc,
 		Today:            today.NewReader(conn, meals.DefaultSchedule()),
 		Reviews:          f.reviews,
+		Profiles:         profile.NewReader(conn),
 	})
 	if err != nil {
 		t.Fatal(err)
