@@ -213,20 +213,25 @@ o CSS da aplicação usa só esses tokens, nunca cores soltas.
 - Rótulos de componente ("SALADA", "PRATO PRINCIPAL") em maiúsculas, 11px, `letter-spacing: 1.5px`, cor `--muted`.
 - Sem gradientes, sem emoji e sem sombras pesadas. Ícones em traço (stroke 2px).
 
-| Token | Claro | Uso |
-|---|---|---|
-| `--accent` | `#6B2D5C` | ações, notas, estrelas cheias |
-| `--accent-strong` | `#521F46` | hover/pressed |
-| `--accent-soft` | `#F2E6EF` | fundo do item ativo, trilho de barras |
-| `--paper` | `#FAF6F3` | fundo da página |
-| `--surface` | `#FFFFFF` | cards, inputs |
-| `--ink` | `#26191F` | texto |
-| `--muted` | `#6B5A60` | texto secundário |
-| `--line` | `#E6DAD6` | bordas |
-| `--dot` | `#D2C2BF` | pontilhado do cardápio, estrela vazia |
-| `--tag-veg` | `#3E5520` | tags de restrição alimentar |
+| Token | Claro | Escuro | Uso |
+|---|---|---|---|
+| `--accent` | `#6B2D5C` | `#D9A2CB` | ações, notas, estrelas cheias |
+| `--accent-strong` | `#521F46` | `#E8C1DD` | hover/pressed |
+| `--accent-soft` | `#F2E6EF` | `#3A2734` | fundo do item ativo, trilho de barras |
+| `--on-accent` | `#FFFFFF` | `#22161D` | texto sobre `--accent` |
+| `--paper` | `#FAF6F3` | `#1C1619` | fundo da página |
+| `--surface` | `#FFFFFF` | `#261E22` | cards, inputs |
+| `--ink` | `#26191F` | `#F3ECEF` | texto |
+| `--muted` | `#6B5A60` | `#B9A9B1` | texto secundário |
+| `--line` | `#E6DAD6` | `#3A2E34` | bordas |
+| `--dot` | `#D2C2BF` | `#4E3F46` | pontilhado do cardápio (decorativo) |
+| `--star-empty` | `#9A858D` | `#7D6A73` | estrela vazia, radio desmarcado (≥ 3:1 sobre o fundo) |
+| `--tag-veg` | `#3E5520` | `#A9C88A` | tags de restrição alimentar |
 
-O modo escuro está definido no `tokens.css` como **provisório** e ainda precisa ser validado em mockup.
+O modo escuro segue `prefers-color-scheme` e pode ser forçado com `data-theme` no `<html>`. Ele foi validado em
+[`docs/design/mockups/B-temas.html`](design/mockups/B-temas.html): todos os pares de texto passam no AA (≥ 4,5:1) nos
+dois temas, e a estrela vazia e o radio desmarcado passam nos 3:1 de componentes (WCAG 1.4.11). Por isso o `--dot`
+ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty`.
 
 ### 11.2 Componentes
 - **Item do cardápio**: rótulo do componente em cima; embaixo, nome do prato (Fraunces 17px), um pontilhado

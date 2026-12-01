@@ -19,6 +19,9 @@ Prévias:
 - `mockups/B-desktop-avaliar.html`: avaliação no desktop.
 - `mockups/B-desktop-avaliar-diferente.html`: avaliação no desktop, com "comeu algo diferente" aberto.
 
+- `mockups/B-temas.html`: os componentes do SPEC §11.2 desenhados só com os tokens, nos temas claro e escuro
+  (`B-temas.html#escuro`, ou os dois juntos em `B-temas-lado-a-lado.html`). Escrita à mão, sem fonte no canvas.
+
 Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 
 ## Canvas
