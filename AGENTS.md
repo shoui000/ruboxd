@@ -109,6 +109,10 @@ As [issues](https://github.com/shoui000/ruboxd/issues) são o backlog do projeto
   **Nunca edite uma migration que já está na `main`.**
 - Queries SQL em `internal/db/queries/` e código gerado com `make generate` (o sqlc fica no módulo à parte `tools/go.mod`). Commite o código gerado.
   Nunca edite à mão os arquivos gerados.
+- Arquivos em `internal/db/queries/` só com ASCII, inclusive nos comentários (nada de `§`, acento ou travessão).
+  O sqlc 1.31 corta o fim da query gerada quando acha um caractere de mais de um byte, e o `sqlc diff` não percebe
+  ([sqlc-dev/sqlc#4523](https://github.com/sqlc-dev/sqlc/issues/4523)). Um teste em `internal/db` confere.
+  Quando sair uma versão do sqlc com a correção, atualize o `tools/go.mod` e tire esta regra.
 - Use sempre queries parametrizadas. Nunca monte SQL concatenando strings.
 - Notas são inteiros de 1 a 10 (`rating_x2`). A conversão para 0,5–5 acontece só na camada de apresentação.
 
