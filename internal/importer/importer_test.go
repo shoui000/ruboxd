@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -34,25 +35,42 @@ func mustLoc(name string) *time.Location {
 
 func at(hh, mm int) time.Time { return time.Date(2026, 11, 30, hh, mm, 0, 0, sp) }
 
-// fakeFetcher records calls and returns one lunch per day page.
+func dish(raw string) scraper.Dish {
+	d, ok := scraper.ParseDish(raw)
+	if !ok {
+		panic("test dish with empty name: " + raw)
+	}
+	return d
+}
+
+// fakeFetcher records calls and returns one lunch per day page. Days in
+// missing answer 404; cancel, if set, is called on the first day page.
 type fakeFetcher struct {
-	calls []string
-	fail  bool
+	calls   []string
+	fail    bool
+	missing map[string]bool
+	cancel  context.CancelFunc
 }
 
-func (f *fakeFetcher) RSS(context.Context) ([]scraper.Menu, error) {
+func (f *fakeFetcher) RSS(context.Context) ([]scraper.Menu, []string, error) {
 	f.calls = append(f.calls, "rss")
-	return nil, nil
+	return nil, nil, nil
 }
 
-func (f *fakeFetcher) Day(_ context.Context, date string) ([]scraper.Menu, error) {
+func (f *fakeFetcher) Day(_ context.Context, date string) ([]scraper.Menu, []string, error) {
 	f.calls = append(f.calls, date)
+	if f.cancel != nil {
+		f.cancel()
+	}
 	if f.fail {
-		return nil, errors.New("ru.ufes.br is down")
+		return nil, nil, errors.New("ru.ufes.br is down")
+	}
+	if f.missing[date] {
+		return nil, nil, fmt.Errorf("fetch /cardapio/%s: status 404: %w", date, scraper.ErrNotFound)
 	}
 	return []scraper.Menu{{Date: date, Kind: scraper.Almoco, Items: []scraper.Item{
-		{Component: "salada", Dish: scraper.ParseDish("Alface")},
-	}}}, nil
+		{Component: "salada", Dish: dish("Alface")},
+	}}}, nil, nil
 }
 
 func newImporter(t *testing.T, f Fetcher, start time.Time) (*Importer, *clock.Fake, *sql.DB) {
@@ -131,16 +149,17 @@ func TestRunFullWithFixtures(t *testing.T) {
 	c.Sleep = func(ctx context.Context, _ time.Duration) error { return ctx.Err() }
 	im, _, conn := newImporter(t, c, at(12, 0))
 
-	err := im.RunFull(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "status 404") {
-		t.Errorf("RunFull = %v, want the 404s of the missing days", err)
+	// The other six days answer 404: not published yet, not an error.
+	if err := im.RunFull(context.Background()); err != nil {
+		t.Errorf("RunFull = %v, want nil", err)
 	}
 
 	var versions, cancelled int
 	if err := conn.QueryRow(`SELECT count(*) FROM menu_versions`).Scan(&versions); err != nil {
 		t.Fatal(err)
 	}
-	// RSS: 9 menus. Day page 30/11: lunch (new), dinner (same as RSS), breakfast cancelled.
+	// Day page 30/11: lunch and dinner (new), breakfast cancelled.
+	// RSS: 9 menus, and the dinner of 30/11 is the same as the page's.
 	if versions != 10 {
 		t.Errorf("menu versions = %d, want 10", versions)
 	}
@@ -154,19 +173,21 @@ func TestRunFullWithFixtures(t *testing.T) {
 	if err := conn.QueryRow(`SELECT count(*) FILTER (WHERE status = 'ok'), count(*) FILTER (WHERE status = 'error') FROM scrape_runs`).Scan(&ok, &failed); err != nil {
 		t.Fatal(err)
 	}
-	if ok != 2 || failed != 6 {
-		t.Errorf("runs ok=%d error=%d, want 2 and 6", ok, failed)
+	if ok != 8 || failed != 0 {
+		t.Errorf("runs ok=%d error=%d, want 8 and 0", ok, failed)
 	}
 }
 
 // cancelFetcher simulates shutdown arriving while a page is being fetched.
 type cancelFetcher struct{ cancel context.CancelFunc }
 
-func (f cancelFetcher) RSS(ctx context.Context) ([]scraper.Menu, error) { return nil, nil }
+func (f cancelFetcher) RSS(ctx context.Context) ([]scraper.Menu, []string, error) {
+	return nil, nil, nil
+}
 
-func (f cancelFetcher) Day(ctx context.Context, _ string) ([]scraper.Menu, error) {
+func (f cancelFetcher) Day(ctx context.Context, _ string) ([]scraper.Menu, []string, error) {
 	f.cancel()
-	return nil, ctx.Err()
+	return nil, nil, ctx.Err()
 }
 
 func TestRunIsRecordedWhenCancelledMidway(t *testing.T) {
@@ -182,5 +203,59 @@ func TestRunIsRecordedWhenCancelledMidway(t *testing.T) {
 	}
 	if status != "error" || !finished {
 		t.Errorf("run left as status=%q finished=%v, want a finished error run", status, finished)
+	}
+}
+
+func TestRunFullOrderAndNotPublished(t *testing.T) {
+	tests := []struct {
+		name      string
+		missing   []string
+		wantErr   bool
+		wantOK    int
+		wantError int
+	}{
+		{name: "future days not published yet are ok", missing: []string{"2026-12-03", "2026-12-06"}, wantOK: 8},
+		{name: "today missing is an error", missing: []string{"2026-11-30"}, wantErr: true, wantOK: 7, wantError: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakeFetcher{missing: map[string]bool{}}
+			for _, d := range tt.missing {
+				f.missing[d] = true
+			}
+			im, _, conn := newImporter(t, f, at(12, 0))
+			err := im.RunFull(context.Background())
+			if (err != nil) != tt.wantErr {
+				t.Errorf("RunFull = %v, wantErr %v", err, tt.wantErr)
+			}
+			want := []string{"2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "rss"}
+			if diff := cmp.Diff(want, f.calls); diff != "" {
+				t.Errorf("fetch order (-want +got):\n%s", diff)
+			}
+			var ok, failed int
+			if err := conn.QueryRow(`SELECT count(*) FILTER (WHERE status = 'ok'), count(*) FILTER (WHERE status = 'error') FROM scrape_runs`).Scan(&ok, &failed); err != nil {
+				t.Fatal(err)
+			}
+			if ok != tt.wantOK || failed != tt.wantError {
+				t.Errorf("runs ok=%d error=%d, want %d and %d", ok, failed, tt.wantOK, tt.wantError)
+			}
+		})
+	}
+}
+
+func TestRunFullStopsWhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	f := &fakeFetcher{cancel: cancel}
+	im, _, _ := newImporter(t, f, at(12, 0))
+	err := im.RunFull(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("RunFull = %v, want context.Canceled", err)
+	}
+	// The remaining days are not attempted, so no "start scrape run" errors.
+	if err != nil && strings.Contains(err.Error(), "start scrape run") {
+		t.Errorf("RunFull kept going after cancel: %v", err)
+	}
+	if diff := cmp.Diff([]string{"2026-11-30"}, f.calls); diff != "" {
+		t.Errorf("fetches after cancel (-want +got):\n%s", diff)
 	}
 }

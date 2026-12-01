@@ -270,11 +270,16 @@ func (q *Queries) ListMenuVersions(ctx context.Context, mealID int64) ([]ListMen
 }
 
 const nextVersionNo = `-- name: NextVersionNo :one
+
 SELECT CAST(COALESCE(MAX(version_no), 0) + 1 AS INTEGER) AS next
 FROM menu_versions
 WHERE meal_id = ?
 `
 
+// NextVersionNo, ClearCurrentVersion and InsertMenuVersion create a new
+// version together and must run in one transaction (Queries.WithTx).
+// A concurrent writer that computes the same number fails on
+// UNIQUE (meal_id, version_no) instead of duplicating the version.
 func (q *Queries) NextVersionNo(ctx context.Context, mealID int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, nextVersionNo, mealID)
 	var next int64
@@ -297,6 +302,7 @@ func (q *Queries) SetMealNotice(ctx context.Context, arg SetMealNoticeParams) er
 }
 
 const touchMenuVersion = `-- name: TouchMenuVersion :exec
+
 UPDATE menu_versions SET last_seen_at = ? WHERE id = ?
 `
 
@@ -305,8 +311,23 @@ type TouchMenuVersionParams struct {
 	ID         int64
 }
 
+// Timestamps are stored as given: callers pass them in UTC (AGENTS.md).
 func (q *Queries) TouchMenuVersion(ctx context.Context, arg TouchMenuVersionParams) error {
 	_, err := q.db.ExecContext(ctx, touchMenuVersion, arg.LastSeenAt, arg.ID)
+	return err
+}
+
+const updateDishTags = `-- name: UpdateDishTags :exec
+UPDATE dishes SET tags = ? WHERE id = ?
+`
+
+type UpdateDishTagsParams struct {
+	Tags string
+	ID   int64
+}
+
+func (q *Queries) UpdateDishTags(ctx context.Context, arg UpdateDishTagsParams) error {
+	_, err := q.db.ExecContext(ctx, updateDishTags, arg.Tags, arg.ID)
 	return err
 }
 

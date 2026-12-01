@@ -30,6 +30,8 @@ func TestRunCommands(t *testing.T) {
 		{name: "planned command is not implemented yet", args: []string{"createadmin"}, wantErr: "not implemented"},
 		{name: "serve rejects invalid config", args: []string{"serve"}, wantErr: "RUBOXD_INVITE_TTL",
 			envOverlay: map[string]string{"RUBOXD_INVITE_TTL": "x"}},
+		{name: "scrape-once rejects invalid config", args: []string{"scrape-once"}, wantErr: "RUBOXD_INVITE_TTL",
+			envOverlay: map[string]string{"RUBOXD_INVITE_TTL": "x"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
