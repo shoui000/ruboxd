@@ -1,10 +1,10 @@
 # 0002 · Versionamento do cardápio por hash do conteúdo
 
-**Status:** Proposta
+**Status:** Aceita
 
 Implementada pelo #10 (hash), #14 (queries e a coluna `meals.notice`) e #15 (gravação das versões e `meals.notice_source`).
-O SPEC §3.4 é atualizado no #15. **As colunas `meals.notice` e `meals.notice_source` ainda não existem na `main`:** elas vêm
-das migrations `00003_meal_notice.sql` (#14) e `00004_meal_notice_source.sql` (#15).
+O SPEC §3.4 foi atualizado no #15. As colunas `meals.notice` e `meals.notice_source` vêm das migrations
+`00003_meal_notice.sql` (#14) e `00004_meal_notice_source.sql` (#15).
 
 ## Contexto
 
