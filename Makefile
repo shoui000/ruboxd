@@ -1,4 +1,8 @@
-.PHONY: check fmt vet staticcheck sqlc-diff test build run
+.PHONY: check fmt vet staticcheck sqlc-diff generate test build run
+
+# sqlc lives in its own module (tools/go.mod) so its large dependency tree
+# does not touch the versions the ruboxd binary is built with.
+SQLC := go tool -modfile=tools/go.mod sqlc
 
 # Everything CI runs. See AGENTS.md.
 check: fmt vet staticcheck sqlc-diff test
@@ -12,9 +16,13 @@ vet:
 staticcheck:
 	go tool staticcheck ./...
 
-# Runs once sqlc is configured (internal/db). Until then there is nothing to diff.
+# Fails if the generated code in internal/db/dbq is out of date.
 sqlc-diff:
-	@if [ -f sqlc.yaml ]; then go tool sqlc diff; else echo "sqlc: ainda sem sqlc.yaml, pulando"; fi
+	$(SQLC) diff
+
+# Regenerates internal/db/dbq from internal/db/queries.
+generate:
+	$(SQLC) generate
 
 test:
 	go test -race ./...

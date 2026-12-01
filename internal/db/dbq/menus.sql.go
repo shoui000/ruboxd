@@ -105,6 +105,7 @@ type InsertDishParams struct {
 	CreatedAt   time.Time
 }
 
+// Timestamps are stored as given: callers pass them in UTC (AGENTS.md).
 func (q *Queries) InsertDish(ctx context.Context, arg InsertDishParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, insertDish,
 		arg.NormKey,
@@ -159,6 +160,7 @@ type InsertMenuVersionParams struct {
 	CreatedBy   sql.NullInt64
 }
 
+// Timestamps are stored as given: callers pass them in UTC (AGENTS.md).
 func (q *Queries) InsertMenuVersion(ctx context.Context, arg InsertMenuVersionParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, insertMenuVersion,
 		arg.MealID,
@@ -278,8 +280,9 @@ WHERE meal_id = ?
 
 // NextVersionNo, ClearCurrentVersion and InsertMenuVersion create a new
 // version together and must run in one transaction (Queries.WithTx).
-// A concurrent writer that computes the same number fails on
-// UNIQUE (meal_id, version_no) instead of duplicating the version.
+// Concurrent writers are serialized by _txlock=immediate in the DSN
+// (internal/db/db.go): keep it. UNIQUE (meal_id, version_no) is only a
+// last guard, turning a missed lock into an error instead of a duplicate.
 func (q *Queries) NextVersionNo(ctx context.Context, mealID int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, nextVersionNo, mealID)
 	var next int64
@@ -287,8 +290,8 @@ func (q *Queries) NextVersionNo(ctx context.Context, mealID int64) (int64, error
 	return next, err
 }
 
-const setMealNotice = `-- name: SetMealNotice :exec
-UPDATE meals SET notice = ? WHERE id = ?
+const setMealNotice = `-- name: SetMealNotice :execrows
+UPDATE meals SET notice = substr(CAST(?1 AS TEXT), 1, 2000) WHERE id = ?2
 `
 
 type SetMealNoticeParams struct {
@@ -296,9 +299,14 @@ type SetMealNoticeParams struct {
 	ID     int64
 }
 
-func (q *Queries) SetMealNotice(ctx context.Context, arg SetMealNoticeParams) error {
-	_, err := q.db.ExecContext(ctx, setMealNotice, arg.Notice, arg.ID)
-	return err
+// The notice is cut to the 2000 characters the CHECK allows, so a misparsed
+// page cannot abort the import. Returns the rows changed: 0 means a bad id.
+func (q *Queries) SetMealNotice(ctx context.Context, arg SetMealNoticeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setMealNotice, arg.Notice, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const touchMenuVersion = `-- name: TouchMenuVersion :exec
