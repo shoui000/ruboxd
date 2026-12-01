@@ -22,7 +22,10 @@ type Page struct {
 	Nav   string // active navigation item: hoje, pratos, estatisticas, convites, perfil
 	Plain bool   // no navigation (login, sign-up, errors)
 	User  *User  // signed-in user; nil hides the avatar
-	Data  any
+	// CSRF is the session's token. The layout sends it in the X-CSRF-Token
+	// header of every HTMX request; forms also carry it in csrf_token.
+	CSRF string
+	Data any
 }
 
 // User is what the layout shows of the signed-in user.
@@ -46,6 +49,8 @@ func newRenderer(a *assets, sourceURL string) (*renderer, error) {
 		"initials":  initials,
 		"stars":     formatStars,
 		"avgStars":  formatAvgStars,
+		"htmxSrc":   func() string { return htmxSrc },
+		"htmxSRI":   func() string { return htmxIntegrity },
 	}
 	var err error
 	r.base, err = template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/partials/*.html")
