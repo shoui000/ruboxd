@@ -2,6 +2,7 @@
 package web
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -11,14 +12,38 @@ import (
 type Server struct {
 	log *slog.Logger
 	mux *http.ServeMux
+	tpl *renderer
 }
 
-// NewServer wires every route.
-func NewServer(log *slog.Logger) *Server {
-	s := &Server{log: log, mux: http.NewServeMux()}
+// NewServer wires every route. sourceURL is the "Código-fonte" link in the
+// footer of every page (AGPL-3.0 §13).
+func NewServer(log *slog.Logger, sourceURL string) (*Server, error) {
+	a, err := newAssets()
+	if err != nil {
+		return nil, err
+	}
+	tpl, err := newRenderer(a, sourceURL)
+	if err != nil {
+		return nil, fmt.Errorf("load templates: %w", err)
+	}
+	s := &Server{log: log, mux: http.NewServeMux(), tpl: tpl}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.Handle("GET /static/", staticHandler())
-	return s
+	// GET only, so a wrong method on a known path stays 405.
+	s.mux.HandleFunc("GET /", s.handleNotFound)
+	return s, nil
+}
+
+// page renders a page, logging a failure and answering a bare 500.
+func (s *Server) page(w http.ResponseWriter, r *http.Request, status int, name string, p Page) {
+	if err := s.tpl.render(w, status, name, p); err != nil {
+		s.log.ErrorContext(r.Context(), "render page", slog.String("page", name), slog.Any("error", err))
+		http.Error(w, "Erro interno.", http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) handleNotFound(w http.ResponseWriter, r *http.Request) {
+	s.page(w, r, http.StatusNotFound, "notfound", Page{Title: "Página não encontrada", Plain: true})
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {

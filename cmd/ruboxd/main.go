@@ -192,9 +192,14 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background 
 		}()
 	}
 
+	handler, err := web.NewServer(log, cfg.SourceURL)
+	if err != nil {
+		l.Close()
+		return err
+	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           web.NewServer(log),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second, // photo uploads on slow mobile links
 		WriteTimeout:      60 * time.Second,
