@@ -76,6 +76,9 @@ func (q Quota) Left() int {
 	return max(0, q.Limit-q.Used)
 }
 
+// InviteLifetime is how long new invites last.
+func (s *Store) InviteLifetime() time.Duration { return s.inviteTTL() }
+
 func (s *Store) inviteTTL() time.Duration {
 	if s.InviteTTL > 0 {
 		return s.InviteTTL

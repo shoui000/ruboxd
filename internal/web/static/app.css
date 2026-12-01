@@ -293,6 +293,48 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .field-error { font-size: var(--fs-small); color: var(--danger); }
 .field input[aria-invalid="true"] { border-color: var(--danger); }
 
+/* Convites (mockup B-convites): cota, lista e pílulas de estado (SPEC §11.2). */
+.section-label {
+  margin: 24px 0 8px;
+  font: 400 var(--fs-label) var(--font-body);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.quota { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.quota-count { display: flex; align-items: baseline; gap: 8px; }
+.quota-number { font: 700 28px var(--font-display); color: var(--accent); }
+.quota-dots { display: flex; gap: 8px; }
+.quota-dots span { width: 14px; height: 14px; border-radius: var(--radius-pill); border: 2px solid var(--star-empty); }
+.quota-dots span.used { border-color: var(--accent); background: var(--accent); }
+.quota p { margin: 0; }
+.invite-list { list-style: none; margin: 0; padding: 0; }
+.invite-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.invite-list li:last-child { border-bottom: 0; }
+.invite-text { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); }
+.invite-title { font-size: var(--fs-body); font-weight: 500; }
+.pill {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pill.off { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+.small { font-size: 12px; }
+
 @media (min-width: 960px) {
   h1 { font-size: var(--fs-h1-desktop); }
   .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
