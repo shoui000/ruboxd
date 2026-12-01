@@ -64,3 +64,6 @@ FROM menu_items mi
 JOIN dishes d ON d.id = mi.dish_id
 WHERE mi.menu_version_id = ?
 ORDER BY mi.position;
+
+-- name: UpdateDishTags :exec
+UPDATE dishes SET tags = ? WHERE id = ?;

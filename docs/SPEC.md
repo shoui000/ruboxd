@@ -87,9 +87,15 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - Hash diferente: cria uma **nova versão** (a anterior continua guardada), marcada como atual.
   A página da refeição mostra "cardápio alterado às HH:MM".
 - Fontes de versão: `rss`, `html`, `admin` (edição manual), `report` (relato de usuário promovido pelo admin).
+  Versões `admin` e `report` guardam quem as criou (`created_by`).
+- **Prioridade das fontes:** `rss` < `html` < `admin` = `report`. Uma fonte nunca substitui a versão atual de uma fonte
+  de prioridade maior: o scraper não desfaz a correção do admin, e um RSS atrasado não fica alternando com a página do dia.
+  Se o conteúdo for igual, só atualiza `last_seen_at`; se for diferente, a importação é descartada.
 - Página sem pratos (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e não cria versão.
   Se já havia uma versão, ela continua atual, para as avaliações seguirem apontando para o que foi publicado.
+  Página sem pratos e sem aviso não muda nada. O RSS não mexe no aviso quando a versão atual não veio dele.
 - O prato é resolvido primeiro por `dish_aliases` (junções feitas pelo admin), depois pela chave normalizada; se não existir, é criado.
+  As tags do prato (`dishes.tags`) acompanham a última publicação dele.
 
 ### 3.5 Normalização de pratos
 - O texto do prato é separado em nome e tags. Tags vêm de parênteses (ex.: "não contém glúten")

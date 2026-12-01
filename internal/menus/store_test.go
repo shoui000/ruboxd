@@ -3,7 +3,9 @@ package menus
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,17 +34,38 @@ func newStore(t *testing.T) (*Store, *sql.DB, *clock.Fake) {
 	return NewStore(conn, fc), conn, fc
 }
 
+func dish(raw string) scraper.Dish {
+	d, ok := scraper.ParseDish(raw)
+	if !ok {
+		panic("test dish with empty name: " + raw)
+	}
+	return d
+}
+
 func lunch(dishes ...string) scraper.Menu {
 	m := scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco}
 	for _, d := range dishes {
-		m.Items = append(m.Items, scraper.Item{Component: "prato_principal", Dish: scraper.ParseDish(d)})
+		m.Items = append(m.Items, scraper.Item{Component: "prato_principal", Dish: dish(d)})
 	}
 	return m
 }
 
+// noAuthor is the author of scraper versions; admin is user 1.
+var (
+	noAuthor = sql.NullInt64{}
+	admin    = sql.NullInt64{Int64: 1, Valid: true}
+)
+
+func author(src Source) sql.NullInt64 {
+	if src == SourceAdmin || src == SourceReport {
+		return admin
+	}
+	return noAuthor
+}
+
 func mustSave(t *testing.T, s *Store, m scraper.Menu, src Source, want Result) {
 	t.Helper()
-	got, err := s.Save(context.Background(), m, src)
+	got, err := s.Save(context.Background(), m, src, author(src))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,8 +129,8 @@ func TestSaveItemsAndDishes(t *testing.T) {
 	q := dbq.New(conn)
 
 	m := scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco, Items: []scraper.Item{
-		{Component: "opcao", Dish: scraper.ParseDish("Grão-de-bico ao Curry (não contém glúten)***")},
-		{Component: "outro", SectionTitle: "Ceia de Natal", Dish: scraper.ParseDish("Rabanada")},
+		{Component: "opcao", Dish: dish("Grão-de-bico ao Curry (não contém glúten)***")},
+		{Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Rabanada")},
 	}}
 	mustSave(t, s, m, SourceHTML, NewVersion)
 
@@ -133,7 +156,7 @@ func TestSaveItemsAndDishes(t *testing.T) {
 
 	// The dinner reuses the same dish row instead of creating a duplicate.
 	dinner := scraper.Menu{Date: "2026-11-30", Kind: scraper.Jantar, Items: []scraper.Item{
-		{Component: "opcao", Dish: scraper.ParseDish("GRAO-DE-BICO AO CURRY")},
+		{Component: "opcao", Dish: dish("GRAO-DE-BICO AO CURRY")},
 	}}
 	mustSave(t, s, dinner, SourceHTML, NewVersion)
 	var dishes int
@@ -153,7 +176,7 @@ func TestSaveUsesDishAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustSave(t, s, scraper.Menu{Date: "2026-12-01", Kind: scraper.Almoco, Items: []scraper.Item{
-		{Component: "prato_principal", Dish: scraper.ParseDish("Filé de Frango Grelhado")},
+		{Component: "prato_principal", Dish: dish("Filé de Frango Grelhado")},
 	}}, SourceRSS, NewVersion)
 
 	var dishID int64
@@ -183,15 +206,184 @@ func TestSaveNotice(t *testing.T) {
 		t.Errorf("a version was created for a meal without dishes: %v", err)
 	}
 
+	// An empty page (blank body for a moment) keeps the notice.
+	mustSave(t, s, scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco}, SourceHTML, Empty)
+	if got := notice(t, q); got != cancelled.Notice {
+		t.Errorf("notice after an empty page = %q, want it kept", got)
+	}
+
 	// A menu published later clears the notice; a later empty page keeps the version.
 	mustSave(t, s, lunch("Lasanha"), SourceHTML, NewVersion)
-	mustSave(t, s, scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco}, SourceHTML, NoticeOnly)
+	mustSave(t, s, scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco}, SourceHTML, Empty)
 	if got := versions(t, conn); len(got) != 1 || !got[0].Current {
 		t.Errorf("versions after an empty page: %+v", got)
 	}
-	meal, _ = q.GetMeal(ctx, dbq.GetMealParams{Date: "2026-11-30", Kind: "almoco"})
-	if meal.Notice != "" {
-		t.Errorf("notice not cleared: %q", meal.Notice)
+	if got := notice(t, q); got != "" {
+		t.Errorf("notice not cleared: %q", got)
+	}
+
+	// The page cancels the meal again; a stale RSS item with the menu must not clear it.
+	mustSave(t, s, scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco, Notice: "Cancelado."}, SourceHTML, NoticeOnly)
+	mustSave(t, s, lunch("Lasanha"), SourceRSS, Unchanged)
+	if got := notice(t, q); got != "Cancelado." {
+		t.Errorf("RSS changed the notice to %q", got)
+	}
+}
+
+func notice(t *testing.T, q *dbq.Queries) string {
+	t.Helper()
+	meal, err := q.GetMeal(context.Background(), dbq.GetMealParams{Date: "2026-11-30", Kind: "almoco"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return meal.Notice
+}
+
+// TestSaveSourcePriority: rss < html < admin/report (SPEC §3.4).
+func TestSaveSourcePriority(t *testing.T) {
+	type step struct {
+		dish string
+		src  Source
+		want Result
+	}
+	tests := []struct {
+		name  string
+		steps []step
+		want  []version // Seen is ignored
+	}{
+		{
+			name: "scraper does not undo an admin correction",
+			steps: []step{
+				{"Peixe", SourceHTML, NewVersion},
+				{"Frango", SourceAdmin, NewVersion},
+				{"Peixe", SourceHTML, Superseded},
+				{"Peixe", SourceRSS, Superseded},
+			},
+			want: []version{{No: 1, Source: "html"}, {No: 2, Source: "admin", Current: true}},
+		},
+		{
+			name: "scraper does not undo a promoted report",
+			steps: []step{
+				{"Peixe", SourceHTML, NewVersion},
+				{"Frango", SourceReport, NewVersion},
+				{"Peixe", SourceHTML, Superseded},
+			},
+			want: []version{{No: 1, Source: "html"}, {No: 2, Source: "report", Current: true}},
+		},
+		{
+			name: "stale RSS and fresh HTML do not flip-flop",
+			steps: []step{
+				{"Peixe", SourceRSS, NewVersion},
+				{"Frango", SourceHTML, NewVersion},
+				{"Peixe", SourceRSS, Superseded},
+				{"Frango", SourceHTML, Unchanged},
+				{"Peixe", SourceRSS, Superseded},
+			},
+			want: []version{{No: 1, Source: "rss"}, {No: 2, Source: "html", Current: true}},
+		},
+		{
+			name: "RSS replaces RSS and HTML replaces HTML",
+			steps: []step{
+				{"Peixe", SourceRSS, NewVersion},
+				{"Frango", SourceRSS, NewVersion},
+				{"Carne", SourceHTML, NewVersion},
+				{"Ovo", SourceHTML, NewVersion},
+			},
+			want: []version{{No: 1, Source: "rss"}, {No: 2, Source: "rss"}, {No: 3, Source: "html"}, {No: 4, Source: "html", Current: true}},
+		},
+		{
+			name: "same content from a lower source only touches",
+			steps: []step{
+				{"Frango", SourceAdmin, NewVersion},
+				{"frango", SourceHTML, Unchanged},
+			},
+			want: []version{{No: 1, Source: "admin", Current: true}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, conn, _ := newStore(t)
+			seedAdmin(t, conn)
+			for i, st := range tt.steps {
+				got, err := s.Save(context.Background(), lunch(st.dish), st.src, author(st.src))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got != st.want {
+					t.Errorf("step %d (%s %s): Save = %d, want %d", i, st.src, st.dish, got, st.want)
+				}
+			}
+			got := versions(t, conn)
+			for i := range got {
+				got[i].Seen = time.Time{}
+			}
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("versions (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func seedAdmin(t *testing.T, conn *sql.DB) {
+	t.Helper()
+	if _, err := conn.Exec(`INSERT INTO users (id, username, password_hash, role, created_at) VALUES (1, 'ana.l', 'x', 'admin', ?)`, t0); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSaveRecordsAuthor(t *testing.T) {
+	s, conn, _ := newStore(t)
+	seedAdmin(t, conn)
+	mustSave(t, s, lunch("Peixe"), SourceHTML, NewVersion)
+	mustSave(t, s, lunch("Frango"), SourceAdmin, NewVersion)
+	rows, err := conn.Query(`SELECT source, created_by FROM menu_versions ORDER BY version_no`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var src string
+		var by sql.NullInt64
+		if err := rows.Scan(&src, &by); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, fmt.Sprintf("%s:%v", src, by))
+	}
+	if diff := cmp.Diff([]string{"html:{0 false}", "admin:{1 true}"}, got); diff != "" {
+		t.Errorf("created_by (-want +got):\n%s", diff)
+	}
+}
+
+func TestSaveUpdatesDishTags(t *testing.T) {
+	s, conn, _ := newStore(t)
+	mustSave(t, s, lunch("Rabanada"), SourceHTML, NewVersion)
+	mustSave(t, s, lunch("Rabanada (contém glúten)"), SourceHTML, NewVersion)
+	var tags string
+	if err := conn.QueryRow(`SELECT tags FROM dishes WHERE norm_key = 'rabanada'`).Scan(&tags); err != nil {
+		t.Fatal(err)
+	}
+	if tags != `["contém glúten"]` {
+		t.Errorf("dishes.tags = %s, want the latest tags", tags)
+	}
+}
+
+func TestSaveStoresUTC(t *testing.T) {
+	s, conn, fc := newStore(t)
+	sp, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fc.Set(t0.In(sp))
+	mustSave(t, s, lunch("Peixe"), SourceHTML, NewVersion)
+	var created, seen string
+	if err := conn.QueryRow(`SELECT CAST(created_at AS TEXT), CAST(last_seen_at AS TEXT) FROM menu_versions`).Scan(&created, &seen); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{created, seen} {
+		if strings.Contains(v, "-03") || strings.Contains(v, "-0300") {
+			t.Errorf("timestamp %q stored with the Brasília offset, want UTC", v)
+		}
 	}
 }
 
@@ -203,11 +395,28 @@ func TestSaveRejectsInvalidInput(t *testing.T) {
 	}{
 		{"bad date", scraper.Menu{Date: "30/11/2026", Kind: scraper.Almoco, Items: lunch("Arroz").Items}},
 		{"bad kind", scraper.Menu{Date: "2026-11-30", Kind: "lanche", Items: lunch("Arroz").Items}},
-		{"bad component", scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco, Items: []scraper.Item{{Component: "lasanha", Dish: scraper.ParseDish("Arroz")}}}},
+		{"bad component", scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco, Items: []scraper.Item{{Component: "lasanha", Dish: dish("Arroz")}}}},
+		{"empty dish key", scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco, Items: []scraper.Item{{Component: "opcao", Dish: scraper.Dish{Name: "***"}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := s.Save(context.Background(), tt.menu, SourceHTML); err == nil {
+			if _, err := s.Save(context.Background(), tt.menu, SourceHTML, noAuthor); err == nil {
+				t.Fatal("Save: expected an error")
+			}
+		})
+	}
+	for _, tt := range []struct {
+		name string
+		src  Source
+		by   sql.NullInt64
+	}{
+		{"admin without author", SourceAdmin, noAuthor},
+		{"report without author", SourceReport, noAuthor},
+		{"scraper with author", SourceHTML, admin},
+		{"unknown source", "email", noAuthor},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := s.Save(context.Background(), lunch("Arroz"), tt.src, tt.by); err == nil {
 				t.Fatal("Save: expected an error")
 			}
 		})

@@ -317,6 +317,20 @@ func (q *Queries) TouchMenuVersion(ctx context.Context, arg TouchMenuVersionPara
 	return err
 }
 
+const updateDishTags = `-- name: UpdateDishTags :exec
+UPDATE dishes SET tags = ? WHERE id = ?
+`
+
+type UpdateDishTagsParams struct {
+	Tags string
+	ID   int64
+}
+
+func (q *Queries) UpdateDishTags(ctx context.Context, arg UpdateDishTagsParams) error {
+	_, err := q.db.ExecContext(ctx, updateDishTags, arg.Tags, arg.ID)
+	return err
+}
+
 const upsertMeal = `-- name: UpsertMeal :one
 INSERT INTO meals (date, kind) VALUES (?, ?)
 ON CONFLICT (date, kind) DO UPDATE SET kind = excluded.kind
