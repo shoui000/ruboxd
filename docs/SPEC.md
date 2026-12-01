@@ -64,6 +64,10 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   o cardápio: o texto depois delas é ignorado. Um prato que começa com `*` colado ("*Lasanha") continua prato.
 - Refeição cancelada: o corpo traz só um aviso, sem seções. Ele é guardado como aviso da refeição, sem pratos.
   Texto antes das seções de um cardápio completo ("Cardápio especial de Natal") não é aviso.
+- Aviso da refeição (`meals.notice`, até 2000 caracteres):
+  - **gravado** quando a importação traz um aviso;
+  - **exibido** na tela Hoje no lugar do cardápio, ou acima dele se ainda houver uma versão atual;
+  - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele.
 - Posts que não são cardápio (avisos de funcionamento) e cardápios só de Maruípe são ignorados e registrados no log.
 - Data: a do atributo `content` da página; se faltar ou for inválida, a do título (`d/m/aa` ou `dd/mm/aaaa`).
 
