@@ -2,10 +2,12 @@
 
 FROM golang:1.27 AS build
 WORKDIR /src
-COPY go.mod go.sum ./
-RUN go mod download
+# No "go mod download": it would fetch the dev tools' modules (staticcheck)
+# too. The build fetches only what the binary imports, and the
+# cache mounts keep those modules between builds.
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ruboxd ./cmd/ruboxd
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ruboxd ./cmd/ruboxd
 # distroless has no shell: create /data here so the named volume starts owned by nonroot.
 RUN mkdir -p /out/data
 

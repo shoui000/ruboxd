@@ -1,0 +1,402 @@
+package scraper
+
+import (
+	"errors"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/PuerkitoBio/goquery"
+	"github.com/google/go-cmp/cmp"
+)
+
+func loadPage(t *testing.T, name string) *goquery.Document {
+	t.Helper()
+	f, err := os.Open("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	doc, err := goquery.NewDocumentFromReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func dish(raw string) Dish {
+	d, ok := ParseDish(raw)
+	if !ok {
+		panic("test dish with empty name: " + raw)
+	}
+	return d
+}
+
+func item(component, raw string) Item { return Item{Component: component, Dish: dish(raw)} }
+
+func TestParseDayPage(t *testing.T) {
+	const arroz = "Arroz Branco, Arroz Integral e Feijão"
+	tests := []struct {
+		file string
+		want []Menu
+	}{
+		{
+			// Breakfast cancelled (strike) and a dessert that differs per campus.
+			file: "cardapio-2026-11-30.html",
+			want: []Menu{
+				{Date: "2026-11-30", Kind: Desjejum, Notice: "Não será servido desjejum em Goiabeiras e Maruípe no dia de hoje (30/11/2026, segunda feira), devido à paralisação dos rodoviários."},
+				{Date: "2026-11-30", Kind: Almoco, Items: []Item{
+					item("salada", "Alface"),
+					item("salada", "Chuchu Cozido"),
+					item("prato_principal", "Sassami Acebolado (não contém glúten / não contém lactose)"),
+					item("opcao", "Torta de Canjiquinha (não contém glúten / contém lactose)****"),
+					item("acompanhamento", arroz),
+					item("guarnicao", "Farofa Crocante (não contém glúten / não contém lactose)***"),
+					item("sobremesa", "Laranja"),
+					item("suco", "Acerola"),
+				}},
+				{Date: "2026-11-30", Kind: Jantar, Items: []Item{
+					item("salada", "Pepino"),
+					item("salada", "Repolho Roxo"),
+					item("prato_principal", "Almôndegas ao Sugo (contém glúten / não contém lactose)"),
+					item("opcao", "Proteína de Soja com Milho e Ervilha (contém glúten / não contém lactose)***"),
+					item("acompanhamento", arroz),
+					item("guarnicao", "Legumes ao Molho Branco (contém glúten / contém lactose)"),
+					item("sobremesa", "Melancia ou Doce de Goiabada"),
+					item("suco", "Manga"),
+				}},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.file, func(t *testing.T) {
+			got, skipped, err := ParseDayPage(loadPage(t, tt.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(skipped) != 0 {
+				t.Errorf("skipped = %q, want none", skipped)
+			}
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("menus mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestParseDayPageBreakfast(t *testing.T) {
+	menus, _, err := ParseDayPage(loadPage(t, "cardapio-2026-11-27.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(menus) != 3 {
+		t.Fatalf("got %d meals, want 3", len(menus))
+	}
+	want := Menu{Date: "2026-11-27", Kind: Desjejum, Items: []Item{
+		item("pao", "Pão Doce (contém glúten)"),
+		item("complemento", "Margarina com Sal"),
+		item("bebida", "Café"),
+		item("bebida", "Café com Leite Integral (contém lactose)"),
+		item("suco", "Morango"),
+		item("fruta", "Banana Prata"),
+	}}
+	if diff := cmp.Diff(want, menus[0]); diff != "" {
+		t.Errorf("breakfast mismatch (-want +got):\n%s", diff)
+	}
+	for _, m := range menus {
+		if len(m.Unknown) > 0 || m.Notice != "" || len(m.Items) == 0 {
+			t.Errorf("%s: unknown=%v notice=%q items=%d", m.Kind, m.Unknown, m.Notice, len(m.Items))
+		}
+	}
+}
+
+func body(t *testing.T, html string) *goquery.Selection {
+	t.Helper()
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader("<div>" + html + "</div>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc.Selection
+}
+
+func TestParseBody(t *testing.T) {
+	tests := []struct {
+		name        string
+		html        string
+		wantItems   []Item
+		wantNotice  string
+		wantUnknown []string
+	}{
+		{
+			name:      "section titles with NBSP and trailing spaces",
+			html:      "<p><strong>Prato Principal </strong></p><p>Lagarto</p><p><strong>Opção </strong></p><p>Grãos</p>",
+			wantItems: []Item{item("prato_principal", "Lagarto"), item("opcao", "Grãos")},
+		},
+		{
+			name:        "unknown section becomes outro and keeps its title without the colon",
+			html:        "<p><strong>Ceia de Natal:</strong></p><p>Rabanada</p><p><strong>Suco</strong></p><p>Uva</p>",
+			wantItems:   []Item{{Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Rabanada")}, item("suco", "Uva")},
+			wantUnknown: []string{"Ceia de Natal"},
+		},
+		{
+			name:      "only the Goiabeiras line of a per-campus dish",
+			html:      "<p><strong>Sobremesa</strong></p><p>Goiabeiras: Melancia</p><p>Maruípe: Pé de Moleque</p><p>MARUIPE : Paçoca</p><p>Maruípe - Cocada</p><p>GOIABEIRAS – Pera</p>",
+			wantItems: []Item{item("sobremesa", "Melancia"), item("sobremesa", "Pera")},
+		},
+		{
+			name:      "prefix naming both campuses is shared",
+			html:      "<p><strong>Sobremesa</strong></p><p>Goiabeiras e Maruípe: Melancia</p><p>Maruipe e Goiabeiras - Banana</p>",
+			wantItems: []Item{item("sobremesa", "Melancia"), item("sobremesa", "Banana")},
+		},
+		{
+			name:      "dish starting with an asterisk is not a footnote",
+			html:      "<p><strong>Opção</strong></p><p>*Lasanha de Berinjela</p><p>* Quibe de Abóbora</p><p>***Torta de Legumes</p><p>Grão-de-bico</p>",
+			wantItems: []Item{item("opcao", "*Lasanha de Berinjela"), item("opcao", "* Quibe de Abóbora"), item("opcao", "***Torta de Legumes"), item("opcao", "Grão-de-bico")},
+		},
+		{
+			name:      "after the blank paragraph, asterisk lines are the legend",
+			html:      "<p><strong>Suco</strong></p><p>Caju</p><p> </p><p>* Sujeito a mudanças.</p><p>Pedimos desculpas.</p>",
+			wantItems: []Item{item("suco", "Caju")},
+		},
+		{
+			name:      "bold text after the footnotes does not reopen the menu",
+			html:      "<p><strong>Suco</strong></p><p>Caju</p><p>* Cardápio sujeito a alterações.</p><p><strong>Atenção</strong></p><p>Horário de funcionamento: 11h às 14h</p>",
+			wantItems: []Item{item("suco", "Caju")},
+		},
+		{
+			name:       "notice in bold is still a notice",
+			html:       "<p><strong>Não será servido jantar hoje devido à greve.</strong></p>",
+			wantNotice: "Não será servido jantar hoje devido à greve.",
+		},
+		{
+			name:      "dishes split by <br> in one paragraph",
+			html:      "<p><strong>Bebida</strong></p><p>Café<br/>Café com Leite</p>",
+			wantItems: []Item{item("bebida", "Café"), item("bebida", "Café com Leite")},
+		},
+		{
+			name:      "section title in <b>",
+			html:      "<p><b>Sobremesa</b></p><p>Banana</p>",
+			wantItems: []Item{item("sobremesa", "Banana")},
+		},
+		{
+			name:      "text after the footnotes is ignored",
+			html:      "<p><strong>Suco</strong></p><p>Caju</p><p>*** Preparação vegana.</p><p>Bom apetite!</p>",
+			wantItems: []Item{item("suco", "Caju")},
+		},
+		{
+			name:      "heading before a full menu is not a notice",
+			html:      "<p>Cardápio especial de Natal</p><p><strong>Sobremesa</strong></p><p>Rabanada</p>",
+			wantItems: []Item{item("sobremesa", "Rabanada")},
+		},
+		{
+			name:      "section title with a colon",
+			html:      "<p><strong>Salada:</strong></p><p>Alface</p>",
+			wantItems: []Item{item("salada", "Alface")},
+		},
+		{
+			name:      "section title split in two strong tags",
+			html:      "<p><strong>Prato</strong> <strong>Principal</strong></p><p>Lagarto</p>",
+			wantItems: []Item{item("prato_principal", "Lagarto")},
+		},
+		{
+			name:      "lines with no dish name are dropped",
+			html:      "<p><strong>Opção</strong></p><p>(vegano)</p><p>Tofu</p>",
+			wantItems: []Item{item("opcao", "Tofu")},
+		},
+		{
+			name:      "footnotes after a section are ignored",
+			html:      "<p><strong>Suco</strong></p><p>Caju</p><p> </p><p>* Cardápio sujeito a alterações.</p><p>*** Preparação vegana.</p>",
+			wantItems: []Item{item("suco", "Caju")},
+		},
+		{
+			name:       "text before any section is a notice",
+			html:       "<p>* Não haverá jantar hoje.</p><p>Pedimos desculpas.</p>",
+			wantNotice: "Não haverá jantar hoje.\nPedimos desculpas.",
+		},
+		{
+			name: "empty body",
+			html: "<p> </p>",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			items, notice, unknown := ParseBody(body(t, tt.html))
+			if diff := cmp.Diff(tt.wantItems, items); diff != "" {
+				t.Errorf("items (-want +got):\n%s", diff)
+			}
+			if notice != tt.wantNotice {
+				t.Errorf("notice = %q, want %q", notice, tt.wantNotice)
+			}
+			if diff := cmp.Diff(tt.wantUnknown, unknown); diff != "" {
+				t.Errorf("unknown (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestParseTitle(t *testing.T) {
+	tests := []struct {
+		title    string
+		wantKind Kind
+		wantDate string
+		wantErr  bool
+	}{
+		{"Almoço (Goiabeiras e Maruipe) - 05/12/26", Almoco, "2026-12-05", false},
+		{"Jantar (Goiabeiras e Maruipe) - 04/12/26 ", Jantar, "2026-12-04", false},
+		{"Desjejum (Goiabeiras e Maruipe ) - 27/11/26 - sexta-feira", Desjejum, "2026-11-27", false},
+		{"ALMOCO - 01/02/27", Almoco, "2027-02-01", false},
+		{"Almoço (Goiabeiras e Maruipe) - 30/11/2026", Almoco, "2026-11-30", false},
+		{"Jantar - 5/12/26", Jantar, "2026-12-05", false},
+		{"Almoço-30/11/26", Almoco, "2026-11-30", false},
+		{"Almoço (Goiabeiras) - 03/12/26", Almoco, "2026-12-03", false},
+		{"Almoço (Maruípe) - 03/12/26", "", "", true},
+		{"Funcionamento do desjejum dos RUs de Goiabeiras e Maruípe em 30/11/26", "", "", true},
+		{"Jantar - 130/11/26", "", "", true},
+		{"Almoço (Goiabeiras e Maruipe)", "", "", true},
+		{"Jantar - 31/02/26", "", "", true},
+		{"", "", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.title, func(t *testing.T) {
+			kind, date, err := ParseTitle(tt.title)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+			if kind != tt.wantKind || date != tt.wantDate {
+				t.Errorf("got (%q, %q), want (%q, %q)", kind, date, tt.wantKind, tt.wantDate)
+			}
+		})
+	}
+}
+
+func TestHash(t *testing.T) {
+	base := []Item{item("prato_principal", "Frango Grelhado"), item("opcao", "Grão-de-bico***")}
+	same := func(name string, other []Item) {
+		t.Run("same: "+name, func(t *testing.T) {
+			if Hash(base) != Hash(other) {
+				t.Error("hash changed, want equal")
+			}
+		})
+	}
+	differ := func(name string, other []Item) {
+		t.Run("differs: "+name, func(t *testing.T) {
+			if Hash(base) == Hash(other) {
+				t.Error("hash equal, want different")
+			}
+		})
+	}
+	same("case, accents and spacing", []Item{item("prato_principal", "frango  grelhado"), item("opcao", "Grao-de-bico ***")})
+	t.Run("same: colon after an unknown section title", func(t *testing.T) {
+		a, _, _ := ParseBody(body(t, "<p><strong>Ceia de Natal</strong></p><p>Rabanada</p><p><strong>Suco</strong></p><p>Uva</p>"))
+		b, _, _ := ParseBody(body(t, "<p><strong>Ceia de Natal:</strong></p><p>Rabanada</p><p><strong>Suco</strong></p><p>Uva</p>"))
+		if Hash(a) != Hash(b) {
+			t.Error("hash changed, want equal")
+		}
+	})
+	t.Run("same: accents of unknown tags", func(t *testing.T) {
+		a := []Item{item("prato_principal", "Sassami (contém glúten e traços de soja)")}
+		b := []Item{item("prato_principal", "Sassami (contem gluten e tracos de soja)")}
+		if Hash(a) != Hash(b) {
+			t.Error("hash changed, want equal")
+		}
+	})
+	differ("dish swapped", []Item{item("prato_principal", "Peixe Empanado"), item("opcao", "Grão-de-bico***")})
+	differ("order changed", []Item{base[1], base[0]})
+	differ("tag changed", []Item{item("prato_principal", "Frango Grelhado"), item("opcao", "Grão-de-bico****")})
+	differ("component changed", []Item{item("guarnicao", "Frango Grelhado"), item("opcao", "Grão-de-bico***")})
+	differ("dish removed", base[:1])
+	differ("empty menu", nil)
+	// Field separators keep adjacent fields from merging into the same text.
+	if Hash([]Item{item("salada", "a b")}) == Hash([]Item{item("salada", "a"), item("salada", "b")}) {
+		t.Error("one dish and two dishes hash the same")
+	}
+}
+
+func page(t *testing.T, rows ...string) *goquery.Document {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString(`<div id="block-system-main"><div class="view-content">`)
+	for _, r := range rows {
+		b.WriteString(r)
+	}
+	b.WriteString(`</div></div>`)
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(b.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func row(title, content, body string) string {
+	attr := ""
+	if content != "" {
+		attr = ` <span content="` + content + `"></span>`
+	}
+	return `<div><div class="views-field-title"><span class="field-content">` + title + attr +
+		`</span></div><div class="views-field-body"><div class="field-content">` + body + `</div></div></div>`
+}
+
+func TestParseDayPageRows(t *testing.T) {
+	const menu = "<p><strong>Suco</strong></p><p>Caju</p>"
+	caju := []Item{item("suco", "Caju")}
+	tests := []struct {
+		name        string
+		rows        []string
+		want        []Menu
+		wantSkipped []string
+		wantErr     error
+	}{
+		{
+			name: "announcement among menus is skipped, not an error",
+			rows: []string{
+				row("Funcionamento do desjejum dos RUs em 30/11/26", "", "<p>Aviso</p>"),
+				row("Almoço - 30/11/26", "2026-11-30T00:00:00-03:00", menu),
+			},
+			want:        []Menu{{Date: "2026-11-30", Kind: Almoco, Items: caju}},
+			wantSkipped: []string{"Funcionamento do desjejum dos RUs em 30/11/26"},
+		},
+		{
+			name: "content date is used when the title has none",
+			rows: []string{row("Almoço (Goiabeiras e Maruipe)", "2026-11-30T00:00:00-03:00", menu)},
+			want: []Menu{{Date: "2026-11-30", Kind: Almoco, Items: caju}},
+		},
+		{
+			name: "content in UTC is converted to São Paulo",
+			rows: []string{row("Jantar - 29/11/26", "2026-11-30T02:00:00Z", menu)},
+			want: []Menu{{Date: "2026-11-29", Kind: Jantar, Items: caju}},
+		},
+		{
+			name: "malformed content falls back to the title",
+			rows: []string{row("Jantar - 01/12/26", "segunda-feira", menu)},
+			want: []Menu{{Date: "2026-12-01", Kind: Jantar, Items: caju}},
+		},
+		{
+			name:        "Maruípe-only menu is skipped",
+			rows:        []string{row("Almoço (Maruípe) - 03/12/26", "2026-12-03T00:00:00-03:00", menu)},
+			wantSkipped: []string{"Almoço (Maruípe) - 03/12/26"},
+		},
+		{
+			name: "meal without any date is an error, the others are kept",
+			rows: []string{
+				row("Almoço (Goiabeiras e Maruipe)", "", menu),
+				row("Jantar - 30/11/26", "", menu),
+			},
+			want:    []Menu{{Date: "2026-11-30", Kind: Jantar, Items: caju}},
+			wantErr: ErrNoDate,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, skipped, err := ParseDayPage(page(t, tt.rows...))
+			if !errors.Is(err, tt.wantErr) || (err != nil) != (tt.wantErr != nil) {
+				t.Errorf("err = %v, want %v", err, tt.wantErr)
+			}
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("menus (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.wantSkipped, skipped); diff != "" {
+				t.Errorf("skipped (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
