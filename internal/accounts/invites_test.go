@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -105,7 +106,7 @@ func TestInviteQuota(t *testing.T) {
 	if err != nil || q != (Quota{Used: 0, Limit: 2}) || q.Left() != 2 {
 		t.Fatalf("fresh user quota = %+v (left %d), %v", q, q.Left(), err)
 	}
-	f.invite(t, f.user)
+	first := f.invite(t, f.user)
 	f.invite(t, f.user)
 	if _, _, err := f.s.CreateInvite(ctx, f.user); !errors.Is(err, ErrQuotaExhausted) {
 		t.Errorf("third invite: error = %v, want ErrQuotaExhausted", err)
@@ -121,6 +122,9 @@ func TestInviteQuota(t *testing.T) {
 	q, _ = f.s.InviteQuota(ctx, f.user)
 	if q.Used != 2 || q.Left() != 0 {
 		t.Errorf("quota after two = %+v, left %d", q, q.Left())
+	}
+	if _, err := f.s.CheckInvite(ctx, first); !errors.Is(err, ErrInviteRevoked) {
+		t.Errorf("revoked invite check = %v", err)
 	}
 
 	// Admins have no limit.
@@ -138,6 +142,91 @@ func TestBannedUserCannotInvite(t *testing.T) {
 	f.user.BannedAt.Valid, f.user.BannedAt.Time = true, t0
 	if _, _, err := f.s.CreateInvite(context.Background(), f.user); !errors.Is(err, ErrBanned) {
 		t.Errorf("banned user's invite: error = %v, want ErrBanned", err)
+	}
+}
+
+func TestCheckInvite(t *testing.T) {
+	ctx := context.Background()
+	f := newInviteFixture(t)
+	tok := f.invite(t, f.user)
+
+	got, err := f.s.CheckInvite(ctx, tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Inviter != "leo_ec" || got.InviterID != f.user.ID || !got.ExpiresAt.Equal(t0.Add(DefaultInviteTTL)) {
+		t.Errorf("check = %+v", got)
+	}
+
+	// Expires at ExpiresAt exactly.
+	f.clock.Set(t0.Add(DefaultInviteTTL - time.Nanosecond))
+	if _, err := f.s.CheckInvite(ctx, tok); err != nil {
+		t.Errorf("1 ns before expiry: %v", err)
+	}
+	f.clock.Set(t0.Add(DefaultInviteTTL))
+	if _, err := f.s.CheckInvite(ctx, tok); !errors.Is(err, ErrInviteExpired) {
+		t.Errorf("at expiry: error = %v, want ErrInviteExpired", err)
+	}
+
+	wrong := strings.Repeat("A", 43) // valid shape, no such invite
+	for _, bad := range []string{"", "nao-e-base64!", tok[:20], tok + "AA", wrong} {
+		if _, err := f.s.CheckInvite(ctx, bad); !errors.Is(err, ErrInviteInvalid) {
+			t.Errorf("CheckInvite(%q) = %v, want ErrInviteInvalid", bad, err)
+		}
+	}
+}
+
+func TestInviteState(t *testing.T) {
+	exp := t0.Add(time.Hour)
+	tests := []struct {
+		name          string
+		used, revoked bool
+		now           time.Time
+		want          InviteState
+	}{
+		{"pending", false, false, t0, InvitePending},
+		{"expired at the instant", false, false, exp, InviteExpired},
+		{"revoked beats expired", false, true, exp.Add(time.Hour), InviteRevoked},
+		{"used beats everything", true, true, exp.Add(time.Hour), InviteUsed},
+	}
+	for _, tt := range tests {
+		if got := state(tt.used, tt.revoked, exp, tt.now); got != tt.want {
+			t.Errorf("%s: state = %s, want %s", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestListInvites(t *testing.T) {
+	ctx := context.Background()
+	f := newInviteFixture(t)
+	f.invite(t, f.admin) // 1: will expire
+	f.clock.Advance(time.Hour)
+	f.invite(t, f.admin) // 2: will be used by leo_ec
+	f.clock.Advance(time.Hour)
+	f.invite(t, f.admin) // 3: will be revoked
+	f.clock.Advance(time.Hour)
+	f.invite(t, f.admin) // 4: pending
+	f.invite(t, f.user)  // someone else's
+
+	if _, err := f.s.db.Exec(`UPDATE invites SET used_by = ?, used_at = ? WHERE id = 2`, f.user.ID, t0.Add(4*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.db.Exec(`UPDATE invites SET revoked_at = ? WHERE id = 3`, t0.Add(4*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	f.clock.Set(t0.Add(DefaultInviteTTL + 30*time.Minute)) // invite 1 expired; 4 still pending
+
+	got, err := f.s.ListInvites(ctx, f.admin.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var summary []string
+	for _, inv := range got {
+		summary = append(summary, string(inv.State)+":"+inv.UsedBy)
+	}
+	want := []string{"pendente:", "revogado:", "usado:leo_ec", "expirado:"} // newest first
+	if diff := cmp.Diff(want, summary); diff != "" {
+		t.Errorf("ListInvites (-want +got):\n%s", diff)
 	}
 }
 
