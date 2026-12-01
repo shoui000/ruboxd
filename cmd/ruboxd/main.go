@@ -81,7 +81,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		store := auth.NewSessionStore(conn, clock.Real{})
 		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
-		return serve(ctx, cfg, log, webOptions(cfg, conn, store), together(log, background, cleanup))
+		return serve(ctx, cfg, log, webOptions(cfg, conn, store, log), together(log, background, cleanup))
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -165,7 +165,7 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 
 // webOptions assembles what the web server needs from the configuration
 // and the database.
-func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) web.Options {
+func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore, log *slog.Logger) web.Options {
 	users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{})
 	users.InviteTTL = cfg.InviteTTL
 	return web.Options{
@@ -177,10 +177,20 @@ func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) we
 		Today:          today.NewReader(conn, cfg.MealOpens),
 		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens),
 		// SPEC §7. Kept in memory: a restart clears the counts.
-		LoginPerIP:       auth.LoginPerIP.New(clock.Real{}),
-		LoginPerUsername: auth.LoginPerUsername.New(clock.Real{}),
-		SignupPerIP:      auth.SignupPerIP.New(clock.Real{}),
+		LoginPerIP:       limiter(auth.LoginPerIP, "login_per_ip", log),
+		LoginPerUsername: limiter(auth.LoginPerUsername, "login_per_username", log),
+		SignupPerIP:      limiter(auth.SignupPerIP, "signup_per_ip", log),
 	}
+}
+
+// limiter returns a Limiter enforcing l that logs a warning when its map is
+// full: new keys are then blocked, so the site is likely under attack.
+func limiter(l auth.Limit, name string, log *slog.Logger) *auth.Limiter {
+	lim := l.New(clock.Real{})
+	lim.OnFull = func() {
+		log.Warn("rate limiter full: new keys are blocked", slog.String("limiter", name))
+	}
+	return lim
 }
 
 // together runs the non-nil tasks side by side and returns when all have

@@ -54,7 +54,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	username := r.PostFormValue("username")
 	password := r.PostFormValue("password")
-	ipKey := "ip:" + s.clientIP(r)
+	ipKey := s.ipKey(r)
 	// Only a well-formed username is a limiter key: a made-up one cannot
 	// exist, and keying on it would let a script fill the limiter's map with
 	// huge strings. The IP still counts.

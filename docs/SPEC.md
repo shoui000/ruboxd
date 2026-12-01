@@ -257,6 +257,9 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - o IP é o da conexão; atrás de um proxy listado em `RUBOXD_TRUSTED_PROXIES`, é o primeiro endereço do
     `X-Forwarded-For`, lido da direita, que não é um desses proxies (o que o cliente escreve no cabeçalho fica à esquerda
     e é ignorado);
+  - o limite por IP conta o endereço IPv4 inteiro, mas o IPv6 pelo /64: quem tem um /64 inteiro conta como um só;
+  - os contadores guardam no máximo 100 mil chaves. Com o mapa cheio, uma chave nova conta como bloqueada e o app
+    registra um aviso no log (no máximo um por minuto);
   - bloqueado, a resposta diz quanto tempo falta e não confere a senha. Reiniciar o app zera os contadores;
   - custo aceito: 5 senhas erradas de qualquer pessoa bloqueiam o login daquele username por 15 min. Para um site
     fechado e pequeno isso é melhor do que deixar adivinhar senha de vários IPs;
