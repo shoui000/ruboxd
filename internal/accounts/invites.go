@@ -100,9 +100,6 @@ func (s *Store) InviteQuota(ctx context.Context, creator dbq.User) (Quota, error
 // the link can never be shown again (ADR 0001). The quota is checked inside
 // the write transaction, so two clicks at once cannot pass it.
 func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token string, inv Invite, err error) {
-	if creator.BannedAt.Valid {
-		return "", Invite{}, ErrBanned
-	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", Invite{}, fmt.Errorf("new invite token: %w", err)
@@ -115,6 +112,15 @@ func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token strin
 	}
 	defer tx.Rollback()
 	q := dbq.New(tx)
+	// The caller's copy may be stale: a ban or role change that committed
+	// before this transaction must count.
+	creator, err = currentUser(ctx, q, creator.ID)
+	if err != nil {
+		return "", Invite{}, fmt.Errorf("create invite: %w", err)
+	}
+	if creator.BannedAt.Valid {
+		return "", Invite{}, ErrBanned
+	}
 	if creator.Role != RoleAdmin {
 		n, err := q.CountInvitesCreatedBy(ctx, creator.ID)
 		if err != nil {

@@ -139,7 +139,9 @@ func TestInviteQuota(t *testing.T) {
 
 func TestBannedUserCannotInvite(t *testing.T) {
 	f := newInviteFixture(t)
-	f.user.BannedAt.Valid, f.user.BannedAt.Time = true, t0
+	if _, err := f.s.db.Exec(`UPDATE users SET banned_at = ? WHERE id = ?`, t0, f.user.ID); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := f.s.CreateInvite(context.Background(), f.user); !errors.Is(err, ErrBanned) {
 		t.Errorf("banned user's invite: error = %v, want ErrBanned", err)
 	}
