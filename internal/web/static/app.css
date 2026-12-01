@@ -156,6 +156,81 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 
 .muted { color: var(--muted); }
 
+/*
+ * Nota em meia estrela (SPEC §11.2): 10 radios, cada label é meia estrela.
+ * As máscaras SVG só dão a forma; a cor vem dos tokens.
+ * Com :has(), as metades até a nota escolhida ficam cheias; sem :has(),
+ * pelo menos a metade escolhida fica cheia.
+ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.stars { border: 0; margin: 0; padding: 0; min-width: 0; }
+.stars legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: var(--fs-label);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stars-row {
+  --star: 44px;
+  --star-outline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' d='M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z'/%3E%3C/svg%3E");
+  --star-filled: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z'/%3E%3C/svg%3E");
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-card);
+}
+.stars-sm .stars-row { --star: 24px; }
+.stars-row:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+.stars input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.star-half {
+  width: calc(var(--star) / 2);
+  height: max(var(--star), var(--touch));
+  cursor: pointer;
+  background-color: var(--star-empty);
+  -webkit-mask: var(--star-outline) no-repeat left center / var(--star) var(--star);
+  mask: var(--star-outline) no-repeat left center / var(--star) var(--star);
+}
+.star-half:nth-of-type(even) {
+  margin-right: 6px;
+  -webkit-mask-position: right center;
+  mask-position: right center;
+}
+.stars input:checked + .star-half,
+.stars-row:has(input[value="1"]:checked) .star-half:nth-of-type(-n+1),
+.stars-row:has(input[value="2"]:checked) .star-half:nth-of-type(-n+2),
+.stars-row:has(input[value="3"]:checked) .star-half:nth-of-type(-n+3),
+.stars-row:has(input[value="4"]:checked) .star-half:nth-of-type(-n+4),
+.stars-row:has(input[value="5"]:checked) .star-half:nth-of-type(-n+5),
+.stars-row:has(input[value="6"]:checked) .star-half:nth-of-type(-n+6),
+.stars-row:has(input[value="7"]:checked) .star-half:nth-of-type(-n+7),
+.stars-row:has(input[value="8"]:checked) .star-half:nth-of-type(-n+8),
+.stars-row:has(input[value="9"]:checked) .star-half:nth-of-type(-n+9),
+.stars-row:has(input[value="10"]:checked) .star-half:nth-of-type(-n+10) {
+  background-color: var(--accent);
+  -webkit-mask-image: var(--star-filled);
+  mask-image: var(--star-filled);
+}
+.star-clear {
+  min-height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-small);
+  color: var(--muted);
+  cursor: pointer;
+}
+.stars input:checked + .star-clear { color: var(--ink); font-weight: 600; background: var(--accent-soft); }
+
 @media (min-width: 960px) {
   h1 { font-size: var(--fs-h1-desktop); }
   .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
