@@ -169,12 +169,13 @@ func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) we
 	users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{})
 	users.InviteTTL = cfg.InviteTTL
 	return web.Options{
-		SourceURL: cfg.SourceURL,
-		BaseURL:   cfg.BaseURL,
-		Sessions:  auth.NewSessionManager(sessions, cfg.SecureCookies),
-		Accounts:  users,
-		Today:     today.NewReader(conn, cfg.MealOpens),
-		Reviews:   reviews.NewStore(conn, clock.Real{}, cfg.MealOpens),
+		SourceURL:      cfg.SourceURL,
+		BaseURL:        cfg.BaseURL,
+		TrustedProxies: cfg.TrustedProxies,
+		Sessions:       auth.NewSessionManager(sessions, cfg.SecureCookies),
+		Accounts:       users,
+		Today:          today.NewReader(conn, cfg.MealOpens),
+		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens),
 		// SPEC §7. Kept in memory: a restart clears the counts.
 		LoginPerIP:       auth.LoginPerIP.New(clock.Real{}),
 		LoginPerUsername: auth.LoginPerUsername.New(clock.Real{}),

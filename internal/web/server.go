@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -18,13 +19,14 @@ import (
 
 // Server is the application's HTTP handler.
 type Server struct {
-	app       http.Handler // mux wrapped in sessions and CSRF
-	sessions  *scs.SessionManager
-	accounts  *accounts.Store
-	clock     clock.Clock
-	publicURL string
-	today     *today.Reader
-	reviews   *reviews.Store
+	app            http.Handler // mux wrapped in sessions and CSRF
+	sessions       *scs.SessionManager
+	accounts       *accounts.Store
+	clock          clock.Clock
+	publicURL      string
+	today          *today.Reader
+	reviews        *reviews.Store
+	trustedProxies []netip.Prefix
 
 	loginPerIP, loginPerUser, signupPerIP Limiter
 	log                                   *slog.Logger
@@ -43,7 +45,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews,
+		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, trustedProxies: opts.TrustedProxies,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
@@ -102,6 +104,9 @@ type Options struct {
 	Today *today.Reader
 	// Reviews enables the review form.
 	Reviews *reviews.Store
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For is
+	// believed (RUBOXD_TRUSTED_PROXIES).
+	TrustedProxies []netip.Prefix
 	// BaseURL is the public address for links sent outside the site
 	// (invites); empty means the address of the request.
 	BaseURL string

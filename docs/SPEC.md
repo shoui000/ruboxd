@@ -254,6 +254,9 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
     IP (Wi-Fi do campus, NAT da operadora); o por username é o que segura tentativa de senha. Um login certo zera o
     contador do username;
   - cadastro: 10 tentativas por IP por hora;
+  - o IP é o da conexão; atrás de um proxy listado em `RUBOXD_TRUSTED_PROXIES`, é o primeiro endereço do
+    `X-Forwarded-For`, lido da direita, que não é um desses proxies (o que o cliente escreve no cabeçalho fica à esquerda
+    e é ignorado);
   - bloqueado, a resposta diz quanto tempo falta e não confere a senha. Reiniciar o app zera os contadores;
   - custo aceito: 5 senhas erradas de qualquer pessoa bloqueiam o login daquele username por 15 min. Para um site
     fechado e pequeno isso é melhor do que deixar adivinhar senha de vários IPs;
@@ -334,7 +337,8 @@ docker-compose.yml
 
 `RUBOXD_ADDR` (:8080), `RUBOXD_DATA_DIR` (/data), `RUBOXD_SECURE_COOKIES` (true),
 `RUBOXD_BASE_URL`, `RUBOXD_SOURCE_URL` (https://github.com/shoui000/ruboxd), `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true),
-`RUBOXD_MEAL_OPENS` (06:30,10:30,17:00: início do desjejum, do almoço e do jantar, em horário de Brasília e em ordem crescente).
+`RUBOXD_MEAL_OPENS` (06:30,10:30,17:00: início do desjejum, do almoço e do jantar, em horário de Brasília e em ordem crescente),
+`RUBOXD_TRUSTED_PROXIES` (vazio: proxies reversos, IPs ou CIDRs, cujo `X-Forwarded-For` vale para o IP do limite de tentativas).
 
 ## 11. Design
 
