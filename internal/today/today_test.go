@@ -1,0 +1,154 @@
+package today
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/shoui000/ruboxd/internal/db"
+	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/scraper"
+)
+
+// sp is an instant in America/Sao_Paulo.
+func sp(date string, hh, mm int) time.Time {
+	d, err := time.ParseInLocation(meals.DateLayout, date, meals.Location)
+	if err != nil {
+		panic(err)
+	}
+	return time.Date(d.Year(), d.Month(), d.Day(), hh, mm, 0, 0, meals.Location)
+}
+
+var v2At = time.Date(2026, 11, 30, 14, 20, 0, 0, time.UTC) // 11:20 in Brasília
+
+// newReader seeds 2026-11-30: lunch changed (v1 rss, v2 html) with three
+// dishes, one of them in an unknown section; dinner cancelled (notice only);
+// no breakfast at all. Two valid reviews and one pending.
+func newReader(t *testing.T) *Reader {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := db.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	if _, err := db.Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := conn.Exec(q, args...); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	hash := func(b byte) []byte { h := make([]byte, 32); h[0] = b; return h }
+	exec(`INSERT INTO users (id, username, password_hash, role, created_at) VALUES (1, 'ana.l', 'x', 'admin', ?), (2, 'leo_ec', 'x', 'user', ?), (3, 'bia_m', 'x', 'user', ?)`, v2At, v2At, v2At)
+	exec(`INSERT INTO dishes (id, norm_key, display_name, created_at) VALUES (1, 'frango', 'Frango grelhado', ?), (2, 'grao', 'Grão-de-bico ao curry', ?), (3, 'peru', 'Peru assado', ?)`, v2At, v2At, v2At)
+	exec(`INSERT INTO meals (id, date, kind, notice) VALUES (1, '2026-11-30', 'almoco', ''), (2, '2026-11-30', 'jantar', 'Não haverá jantar.')`)
+	exec(`INSERT INTO menu_versions (id, meal_id, version_no, content_hash, source, created_at, last_seen_at, is_current) VALUES
+		(1, 1, 1, ?, 'rss', ?, ?, 0), (2, 1, 2, ?, 'html', ?, ?, 1)`, hash(1), v2At.Add(-3*time.Hour), v2At, hash(2), v2At, v2At)
+	exec(`INSERT INTO menu_items (menu_version_id, component, section_title, dish_id, position, tags) VALUES
+		(2, 'prato_principal', NULL, 1, 0, '["sem lactose"]'),
+		(2, 'opcao', NULL, 2, 1, '["vegano"]'),
+		(2, 'outro', 'Ceia de Natal', 3, 2, '[]')`)
+	exec(`INSERT INTO reviews (id, user_id, meal_id, menu_version_id, rating_x2, status, created_at, updated_at) VALUES
+		(1, 1, 1, 2, 8, 'valid', ?, ?), (2, 2, 1, 2, 5, 'valid', ?, ?), (3, 3, 1, 2, 1, 'pending', ?, ?)`,
+		v2At, v2At, v2At, v2At, v2At, v2At)
+	exec(`INSERT INTO review_item_ratings (review_id, component, dish_id, rating_x2) VALUES (1, 'prato_principal', 1, 6), (2, 'prato_principal', 1, 9)`)
+	return NewReader(conn, meals.DefaultSchedule())
+}
+
+func TestLoad(t *testing.T) {
+	r := newReader(t)
+	now := sp("2026-11-30", 12, 0)
+	day, err := r.Load(context.Background(), "2026-11-30", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if day.Current != scraper.Almoco {
+		t.Errorf("Current = %s, want almoco at noon", day.Current)
+	}
+	if len(day.Meals) != 3 {
+		t.Fatalf("%d meals, want always 3", len(day.Meals))
+	}
+	breakfast, lunch, dinner := day.Meals[0], day.Meals[1], day.Meals[2]
+
+	if breakfast.ID != 0 || breakfast.Label != "Desjejum" || len(breakfast.Items) != 0 || !breakfast.Open {
+		t.Errorf("breakfast = %+v, want an unknown meal that is already open", breakfast)
+	}
+
+	wantItems := []Item{
+		{Label: "Prato principal", DishID: 1, Name: "Frango grelhado", Tags: []string{"sem lactose"}, Count: 2, AvgX2: 7.5},
+		{Label: "Opção", DishID: 2, Name: "Grão-de-bico ao curry", Tags: []string{"vegano"}},
+		{Label: "Ceia de Natal", DishID: 3, Name: "Peru assado", Tags: []string{}},
+	}
+	if diff := cmp.Diff(wantItems, lunch.Items); diff != "" {
+		t.Errorf("lunch items (-want +got):\n%s", diff)
+	}
+	if !lunch.Changed || !lunch.ChangedAt.Equal(v2At) || lunch.VersionID != 2 {
+		t.Errorf("lunch change = %v at %v (v%d), want changed at 11:20 to version 2", lunch.Changed, lunch.ChangedAt, lunch.VersionID)
+	}
+	if lunch.ReviewCount != 2 || lunch.AvgX2 != 6.5 {
+		t.Errorf("lunch reviews = %d avg %v, want 2 valid with avg 6.5 (the pending one does not count)", lunch.ReviewCount, lunch.AvgX2)
+	}
+	if !lunch.Open || !lunch.Opens.Equal(sp("2026-11-30", 10, 30)) {
+		t.Errorf("lunch opens %v (open %v), want 10:30 and open", lunch.Opens, lunch.Open)
+	}
+
+	if dinner.Notice != "Não haverá jantar." || len(dinner.Items) != 0 || dinner.Changed {
+		t.Errorf("dinner = %+v, want only the notice", dinner)
+	}
+	if dinner.Open {
+		t.Error("dinner is open at noon")
+	}
+}
+
+func TestLoadOtherDays(t *testing.T) {
+	r := newReader(t)
+	// Another day opens on breakfast, and a future day is not open yet.
+	day, err := r.Load(context.Background(), "2026-12-01", sp("2026-11-30", 20, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if day.Current != scraper.Desjejum {
+		t.Errorf("Current = %s, want desjejum on another day", day.Current)
+	}
+	for _, m := range day.Meals {
+		if m.Open || m.ID != 0 || m.Items != nil {
+			t.Errorf("%s of an empty future day = %+v", m.Kind, m)
+		}
+	}
+	if _, err := r.Load(context.Background(), "30/11/2026", sp("2026-11-30", 20, 0)); err == nil {
+		t.Error("Load accepted a date in the wrong format")
+	}
+}
+
+func TestLoadFirstVersionIsNotChanged(t *testing.T) {
+	r := newReader(t)
+	h := make([]byte, 32)
+	h[0] = 9
+	at := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	for _, st := range []struct {
+		q    string
+		args []any
+	}{
+		{`INSERT INTO meals (id, date, kind) VALUES (9, '2026-12-02', 'almoco')`, nil},
+		{`INSERT INTO menu_versions (id, meal_id, version_no, content_hash, source, created_at, last_seen_at, is_current) VALUES (9, 9, 1, ?, 'html', ?, ?, 1)`, []any{h, at, at}},
+		{`INSERT INTO menu_items (menu_version_id, component, dish_id, position) VALUES (9, 'salada', 1, 0)`, nil},
+	} {
+		if _, err := r.db.Exec(st.q, st.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	day, err := r.Load(context.Background(), "2026-12-02", sp("2026-12-02", 12, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lunch := day.Meals[1]
+	if lunch.Changed || len(lunch.Items) != 1 || lunch.Items[0].Label != "Salada" {
+		t.Errorf("lunch with one version = changed %v, items %+v; want not changed", lunch.Changed, lunch.Items)
+	}
+}
