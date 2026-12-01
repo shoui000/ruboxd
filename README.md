@@ -8,7 +8,15 @@ O cardápio é importado automaticamente do site do RU, e as trocas de última h
 > **Projeto independente, sem vínculo com a UFES.** O cardápio é lido do site público do RU (https://ru.ufes.br).
 > As avaliações são opiniões dos usuários.
 
-**Status:** em desenvolvimento. Por enquanto o servidor só responde em `/healthz`.
+**Status:** em desenvolvimento, ainda sem versão para uso. Já funciona:
+
+- importação do cardápio do site do RU, com versões quando ele muda;
+- login, cadastro por convite e a tela de convites (gerar e acompanhar);
+- a tela Hoje, com o cardápio, as médias e as avaliações recentes;
+- avaliar uma refeição (nota geral em meia estrela, nota rápida por prato e comentário) e editar a avaliação.
+
+Ainda faltam, entre outros: fotos, "comi com", as telas de pratos, estatísticas e perfil, e a área de
+administração. O que está em aberto fica nas [issues](https://github.com/shoui000/ruboxd/issues).
 
 ## Stack
 
@@ -37,8 +45,10 @@ Com Docker (plugin `compose`):
 
 ```sh
 docker compose up --build
-curl localhost:8080/healthz
+docker compose exec ruboxd /ruboxd createadmin <usuario>   # em outro terminal; pede a senha duas vezes
 ```
+
+Depois, abra http://localhost:8080 e entre com esse usuário. Para convidar mais gente, gere um convite em `/convites`.
 
 Sem Docker, com Go 1.27:
 
@@ -50,11 +60,10 @@ make check   # gofmt, go mod tidy, go vet, staticcheck, sqlc diff, testes com -r
 Se o seu Go for mais antigo (ex.: o do Fedora), rode `go env -w GOTOOLCHAIN=auto` uma vez:
 o Go baixa sozinho a versão pedida no `go.mod`.
 
-Para criar o primeiro administrador (o comando pede a senha duas vezes, sem eco):
+Para criar o primeiro administrador sem Docker:
 
 ```sh
-docker compose exec ruboxd /ruboxd createadmin <usuario>                   # com Docker
-make build && RUBOXD_DATA_DIR=./data ./bin/ruboxd createadmin <usuario>   # sem Docker
+make build && RUBOXD_DATA_DIR=./data ./bin/ruboxd createadmin <usuario>
 ```
 
 A configuração é por variáveis de ambiente (veja [`.env.example`](.env.example) e o SPEC §10).
