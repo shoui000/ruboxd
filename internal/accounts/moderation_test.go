@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/shoui000/ruboxd/internal/db/dbq"
 )
@@ -161,5 +162,52 @@ func TestBanRejects(t *testing.T) {
 	f := newBanFixture(t)
 	if _, err := f.s.Ban(ctx, f.admin, f.user.ID, strings.Repeat("é", MaxBanReason)); err != nil {
 		t.Errorf("reason of %d characters: %v", MaxBanReason, err)
+	}
+}
+
+func TestUsersIsTheInviteTree(t *testing.T) {
+	ctx := context.Background()
+	f := newBanFixture(t) // ana.l -> leo_ec -> bia_m
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := f.s.db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// caio (invited by ana.l) signs up after bia_m; dani by caio; zeca was
+	// invited by a user id that does not exist (treated as a root).
+	exec(`INSERT INTO users (id, username, password_hash, role, invited_by, created_at) VALUES
+		(70, 'caio', 'x', 'user', ?1, ?2), (71, 'dani', 'x', 'user', 70, ?3), (72, 'zeca', 'x', 'user', NULL, ?3)`,
+		f.admin.ID, t0.Add(time.Hour), t0.Add(2*time.Hour))
+	exec(`UPDATE users SET banned_at = ? WHERE id = 70`, t0)
+	exec(`INSERT INTO meals (id, date, kind) VALUES (1, '2026-12-01', 'almoco'), (2, '2026-12-02', 'almoco')`)
+	exec(`INSERT INTO menu_versions (id, meal_id, version_no, content_hash, source, created_at, last_seen_at, is_current)
+		SELECT id, id, 1, randomblob(32), 'rss', ?1, ?1, 1 FROM meals`, t0)
+	exec(`INSERT INTO reviews (user_id, meal_id, menu_version_id, rating_x2, created_at, updated_at) VALUES (?1, 1, 1, 6, ?2, ?2), (?1, 2, 2, 6, ?2, ?2)`, f.user.ID, t0)
+
+	got, err := f.s.Users(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct {
+		Name            string
+		Depth           int
+		Admin, Banned   bool
+		Reviews, Invite int64
+	}
+	var rows []row
+	for _, u := range got {
+		rows = append(rows, row{u.Username, u.Depth, u.Admin, u.Banned, u.ReviewCount, u.InviteCount})
+	}
+	want := []row{
+		{"ana.l", 0, true, false, 0, 0},
+		{"leo_ec", 1, false, false, 2, 4},
+		{"bia_m", 2, false, false, 0, 0},
+		{"caio", 1, false, true, 0, 0},
+		{"dani", 2, false, false, 0, 0},
+		{"zeca", 0, false, false, 0, 0},
+	}
+	if diff := cmp.Diff(want, rows, cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("users (-want +got):\n%s", diff)
 	}
 }

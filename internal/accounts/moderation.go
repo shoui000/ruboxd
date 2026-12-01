@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/shoui000/ruboxd/internal/db/dbq"
@@ -96,4 +97,61 @@ func (s *Store) Ban(ctx context.Context, actor dbq.User, targetID int64, reason 
 		return BanResult{}, fmt.Errorf("ban user %d: commit: %w", targetID, err)
 	}
 	return BanResult{InvitesRevoked: revoked}, nil
+}
+
+// UserRow is one line of the admin's user list.
+type UserRow struct {
+	ID          int64
+	Username    string
+	Admin       bool
+	Banned      bool
+	InvitedBy   int64 // 0 when nobody invited them
+	Depth       int   // 0 for people nobody invited, 1 for those they invited...
+	CreatedAt   time.Time
+	ReviewCount int64
+	InviteCount int64
+}
+
+// Users lists every user as the invite tree, depth first: each person is
+// followed by the people they invited, oldest first (SPEC §2, "Usuários").
+func (s *Store) Users(ctx context.Context) ([]UserRow, error) {
+	rows, err := dbq.New(s.db).ListUsersForAdmin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	children := map[int64][]UserRow{}
+	var roots []UserRow
+	known := map[int64]bool{}
+	for _, r := range rows {
+		known[r.ID] = true
+	}
+	for _, r := range rows {
+		u := UserRow{
+			ID: r.ID, Username: r.Username, Admin: r.Role == RoleAdmin, Banned: r.BannedAt.Valid,
+			InvitedBy: r.InvitedBy.Int64, CreatedAt: r.CreatedAt, ReviewCount: r.ReviewCount, InviteCount: r.InviteCount,
+		}
+		if r.InvitedBy.Valid && known[r.InvitedBy.Int64] && r.InvitedBy.Int64 != r.ID {
+			children[r.InvitedBy.Int64] = append(children[r.InvitedBy.Int64], u)
+		} else {
+			roots = append(roots, u)
+		}
+	}
+	out := make([]UserRow, 0, len(rows))
+	seen := map[int64]bool{}
+	var walk func(u UserRow, depth int)
+	walk = func(u UserRow, depth int) {
+		if seen[u.ID] { // a cycle cannot come from sign-up, but never loop
+			return
+		}
+		seen[u.ID] = true
+		u.Depth = depth
+		out = append(out, u)
+		for _, c := range children[u.ID] {
+			walk(c, depth+1)
+		}
+	}
+	for _, r := range roots {
+		walk(r, 0)
+	}
+	return out, nil
 }
