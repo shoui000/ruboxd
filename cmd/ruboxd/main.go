@@ -67,10 +67,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		case "migrate":
 			return nil
 		case "scrape-once":
-			im, err := newImporter(conn, log)
-			if err != nil {
-				return err
-			}
+			im := newImporter(conn, log)
 			if err := im.CloseInterrupted(ctx); err != nil {
 				return err
 			}
@@ -143,7 +140,7 @@ func openDB(ctx context.Context, cfg config.Config, log *slog.Logger) (*sql.DB, 
 	return conn, nil
 }
 
-func newImporter(conn *sql.DB, log *slog.Logger) (*importer.Importer, error) {
+func newImporter(conn *sql.DB, log *slog.Logger) *importer.Importer {
 	return importer.New(scraper.NewClient(), conn, clock.Real{}, log)
 }
 
@@ -153,10 +150,7 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 	if !cfg.ScrapeEnabled {
 		return nil, nil
 	}
-	im, err := newImporter(conn, log)
-	if err != nil {
-		return nil, err
-	}
+	im := newImporter(conn, log)
 	if err := im.CloseInterrupted(ctx); err != nil {
 		return nil, err
 	}
