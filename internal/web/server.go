@@ -17,6 +17,7 @@ type Server struct {
 func NewServer(log *slog.Logger) *Server {
 	s := &Server{log: log, mux: http.NewServeMux()}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
+	s.mux.Handle("GET /static/", staticHandler())
 	return s
 }
 

@@ -23,6 +23,7 @@ func TestRoutes(t *testing.T) {
 		{"health check answers ok", http.MethodGet, "/healthz", http.StatusOK, "ok\n"},
 		{"health check rejects POST", http.MethodPost, "/healthz", http.StatusMethodNotAllowed, ""},
 		{"unknown path is 404", http.MethodGet, "/nao-existe", http.StatusNotFound, ""},
+		{"static files are served", http.MethodGet, "/static/app.css", http.StatusOK, ""},
 	}
 	srv := newTestServer()
 	for _, tt := range tests {
