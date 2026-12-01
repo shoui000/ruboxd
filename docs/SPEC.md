@@ -129,6 +129,9 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` (configurável para desenvolvimento local).
 - CSRF: token por sessão em todo POST (também no HTMX via `hx-headers`).
 - Rate limit no login e no cadastro (por IP e por username).
+- Senhas com bcrypt de custo 12, entre 10 caracteres e **72 bytes** (acima disso o bcrypt cortaria a senha sem avisar,
+  então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
+  tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
 - Cabeçalhos: CSP restritiva (self + CDN do Chart.js/HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
 - Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
 

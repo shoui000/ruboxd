@@ -5,6 +5,7 @@ go 1.27.0
 require (
 	github.com/google/go-cmp v0.7.0
 	github.com/pressly/goose/v3 v3.30.2
+	golang.org/x/crypto v0.58.0
 	modernc.org/sqlite v1.63.0
 )
 
