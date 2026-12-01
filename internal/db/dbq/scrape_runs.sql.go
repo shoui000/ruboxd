@@ -13,14 +13,20 @@ import (
 
 const closeInterruptedScrapeRuns = `-- name: CloseInterruptedScrapeRuns :execrows
 UPDATE scrape_runs
-SET finished_at = ?, status = 'error', error = 'interrupted'
-WHERE status = 'running'
+SET finished_at = ?1, status = 'error', error = 'interrupted'
+WHERE status = 'running' AND started_at < ?2
 `
 
+type CloseInterruptedScrapeRunsParams struct {
+	FinishedAt    sql.NullTime
+	StartedBefore time.Time
+}
+
 // Runs left "running" by a process that died mid-fetch never finish; close
-// them when the app starts.
-func (q *Queries) CloseInterruptedScrapeRuns(ctx context.Context, finishedAt sql.NullTime) (int64, error) {
-	result, err := q.db.ExecContext(ctx, closeInterruptedScrapeRuns, finishedAt)
+// them. Only runs started before the cutoff are closed, so a run that
+// another process (serve while scrape-once starts) is still doing is kept.
+func (q *Queries) CloseInterruptedScrapeRuns(ctx context.Context, arg CloseInterruptedScrapeRunsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, closeInterruptedScrapeRuns, arg.FinishedAt, arg.StartedBefore)
 	if err != nil {
 		return 0, err
 	}
