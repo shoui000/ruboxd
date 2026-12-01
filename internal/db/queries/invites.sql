@@ -10,3 +10,18 @@ RETURNING id;
 -- Revoked invites still count: revoking does not give the quota back.
 -- name: CountInvitesCreatedBy :one
 SELECT COUNT(*) FROM invites WHERE created_by = ?;
+
+-- name: GetInviteByHash :one
+SELECT i.id, i.created_by, u.username AS inviter, i.created_at, i.expires_at,
+       i.used_by, i.used_at, i.revoked_at
+FROM invites i
+JOIN users u ON u.id = i.created_by
+WHERE i.token_hash = ?;
+
+-- name: ListInvitesCreatedBy :many
+SELECT i.id, i.created_at, i.expires_at, i.used_by, u.username AS used_by_username,
+       i.used_at, i.revoked_at
+FROM invites i
+LEFT JOIN users u ON u.id = i.used_by
+WHERE i.created_by = ?
+ORDER BY i.created_at DESC, i.id DESC;
