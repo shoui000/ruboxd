@@ -33,8 +33,9 @@ var ErrNotFound = errors.New("page not found")
 type Client struct {
 	BaseURL string
 	HTTP    *http.Client
-	// Timeout bounds each fetch, body included. The rate-limit waits of its
-	// redirects come on top of it, so they never eat into the network time.
+	// Timeout bounds each fetch, body included; zero means no deadline, as
+	// in http.Client. The rate-limit waits of its redirects come on top of
+	// it, so they never eat into the network time.
 	Timeout  time.Duration
 	Interval time.Duration
 	Clock    clock.Clock
@@ -99,7 +100,11 @@ func (c *Client) get(ctx context.Context, path string) (io.ReadCloser, string, e
 	if err := c.wait(ctx); err != nil {
 		return nil, "", fmt.Errorf("fetch %s: wait: %w", url, err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.Timeout+maxRedirects*c.Interval)
+	// Like http.Client, a zero Timeout means no deadline (only ctx's own).
+	cancel := context.CancelFunc(func() {})
+	if c.Timeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, c.Timeout+maxRedirects*c.Interval)
+	}
 	ok := false
 	defer func() {
 		if !ok {
