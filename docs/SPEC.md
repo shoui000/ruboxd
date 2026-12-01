@@ -107,7 +107,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - Toda busca vira uma linha em `scrape_runs` (`ok`/`error`/`cancelled`, versões criadas; `url` guarda o caminho no site, como
   `/rss.xml`). Página de dia futuro ainda não publicada (404) conta como `ok` sem versões. A execução completa lê as
   páginas do dia antes do RSS. Linhas que ficaram `running` porque o processo morreu no meio viram `error`
-  ("interrupted") quando o app sobe. Busca interrompida por um desligamento normal fica `cancelled`, que não conta como
+  ("interrupted") quando o app sobe e a cada execução completa, desde que tenham começado há mais de 10 min (uma busca
+  mais nova pode ser de outro processo, como o `serve` enquanto alguém roda o `scrape-once`). Busca interrompida por um desligamento normal fica `cancelled`, que não conta como
   falha. Falhas não param o agendador, e ele só começa depois que o servidor ocupa a porta.
 - `ruboxd scrape-once` roda uma passada completa e sai; `RUBOXD_SCRAPE_ENABLED=false` desliga o agendador do `serve`.
 - Requisições com timeout (20 s por busca, corpo incluído), User-Agent genérico, corpo de no máximo 4 MB e no máximo

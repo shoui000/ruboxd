@@ -69,8 +69,8 @@ a{color:inherit}a:hover{opacity:.85}
             <sc-for list="{{ overallStars }}" as="s" hint-placeholder-count="5">
               <div style="position: relative; width: 52px; height: 52px">
                 <sc-if value="{{ s.full }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></sc-if>
-                <sc-if value="{{ s.half }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.dot }}" stroke-width="1.5"></path><svg x="0" y="0" width="12" height="24" viewBox="0 0 12 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></svg></sc-if>
-                <sc-if value="{{ s.empty }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.dot }}" stroke-width="1.5"></path></svg></sc-if>
+                <sc-if value="{{ s.half }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.starEmpty }}" stroke-width="1.5"></path><svg x="0" y="0" width="12" height="24" viewBox="0 0 12 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></svg></sc-if>
+                <sc-if value="{{ s.empty }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.starEmpty }}" stroke-width="1.5"></path></svg></sc-if>
                 <button aria-label="{{ s.leftLabel }}" onClick="{{ s.left }}" style="position: absolute; left: 0; top: 0; width: 50%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
                 <button aria-label="{{ s.rightLabel }}" onClick="{{ s.right }}" style="position: absolute; right: 0; top: 0; width: 50%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
               </div>
@@ -88,8 +88,8 @@ a{color:inherit}a:hover{opacity:.85}
                 <sc-for list="{{ c.stars }}" as="s" hint-placeholder-count="5">
                   <div style="position: relative; width: 28px; height: 44px; display: flex; align-items: center">
                     <sc-if value="{{ s.full }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></sc-if>
-                    <sc-if value="{{ s.half }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.dot }}" stroke-width="1.5"></path><svg x="0" y="0" width="12" height="24" viewBox="0 0 12 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></svg></sc-if>
-                    <sc-if value="{{ s.empty }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.dot }}" stroke-width="1.5"></path></svg></sc-if>
+                    <sc-if value="{{ s.half }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.starEmpty }}" stroke-width="1.5"></path><svg x="0" y="0" width="12" height="24" viewBox="0 0 12 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="{{ s.t.accent }}"></path></svg></svg></sc-if>
+                    <sc-if value="{{ s.empty }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="{{ s.t.starEmpty }}" stroke-width="1.5"></path></svg></sc-if>
                     <button aria-label="{{ s.leftLabel }}" onClick="{{ s.left }}" style="position: absolute; left: 0; top: 0; width: 50%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
                     <button aria-label="{{ s.rightLabel }}" onClick="{{ s.right }}" style="position: absolute; right: 0; top: 0; width: 50%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
                   </div>
@@ -158,11 +158,11 @@ class Component extends DCLogic {
   fmt(v) { return v ? (v / 2).toFixed(1).replace('.', ',') : '—'; }
   renderVals() {
     const P = {
-      azulejo: { accent: '#1F4E8C', accentDark: '#163A69', soft: '#E6EDF7', paper: '#F7F5F0', line: '#DCD6CB', dot: '#C9C1B4', muted: '#6A5F55', ink: '#1E1A17', photo: '#E9E3D8' },
-      oliva: { accent: '#4F6B2A', accentDark: '#3B521E', soft: '#EBF0E0', paper: '#F8F6EE', line: '#E0DCCB', dot: '#CCC6AE', muted: '#66604E', ink: '#23211A', photo: '#E8E4D2' },
-      garrafa: { accent: '#1E5C4A', accentDark: '#154436', soft: '#E2EFEA', paper: '#F6F6F1', line: '#DADBD0', dot: '#C3C6B8', muted: '#5E6359', ink: '#1A1F1C', photo: '#E3E5DC' },
-      berinjela: { accent: '#6B2D5C', accentDark: '#521F46', soft: '#F2E6EF', paper: '#FAF6F3', line: '#E6DAD6', dot: '#D2C2BF', muted: '#6B5A60', ink: '#26191F', photo: '#EEE2E0' },
-      tomate: { accent: '#B23A27', accentDark: '#8E2C1C', soft: '#F8E7E2', paper: '#FBF6EE', line: '#E3D5C2', dot: '#CDBFAE', muted: '#6E5D50', ink: '#2A1E16', photo: '#EDE2D2' }
+      azulejo: { accent: '#1F4E8C', accentDark: '#163A69', soft: '#E6EDF7', paper: '#F7F5F0', line: '#DCD6CB', dot: '#C9C1B4', starEmpty: '#C9C1B4', muted: '#6A5F55', ink: '#1E1A17', photo: '#E9E3D8' },
+      oliva: { accent: '#4F6B2A', accentDark: '#3B521E', soft: '#EBF0E0', paper: '#F8F6EE', line: '#E0DCCB', dot: '#CCC6AE', starEmpty: '#CCC6AE', muted: '#66604E', ink: '#23211A', photo: '#E8E4D2' },
+      garrafa: { accent: '#1E5C4A', accentDark: '#154436', soft: '#E2EFEA', paper: '#F6F6F1', line: '#DADBD0', dot: '#C3C6B8', starEmpty: '#C3C6B8', muted: '#5E6359', ink: '#1A1F1C', photo: '#E3E5DC' },
+      berinjela: { accent: '#6B2D5C', accentDark: '#521F46', soft: '#F2E6EF', paper: '#FAF6F3', line: '#E6DAD6', dot: '#D2C2BF', starEmpty: '#9A858D', muted: '#6B5A60', ink: '#26191F', photo: '#EEE2E0' },
+      tomate: { accent: '#B23A27', accentDark: '#8E2C1C', soft: '#F8E7E2', paper: '#FBF6EE', line: '#E3D5C2', dot: '#CDBFAE', starEmpty: '#CDBFAE', muted: '#6E5D50', ink: '#2A1E16', photo: '#EDE2D2' }
     };
     const t = P[this.props.palette] || P.berinjela;
     const s = this.state;
@@ -186,7 +186,7 @@ class Component extends DCLogic {
         ...v, t,
         selected: on,
         style: base + (on ? 'border: 2px solid ' + t.accent + ';' : 'border: 1px solid ' + t.line + ';'),
-        dot: 'flex: none; width: 18px; height: 18px; border-radius: 9px; box-sizing: border-box; ' + (on ? 'border: 6px solid ' + t.accent + ';' : 'border: 2px solid ' + t.dot + ';'),
+        dot: 'flex: none; width: 18px; height: 18px; border-radius: 9px; box-sizing: border-box; ' + (on ? 'border: 6px solid ' + t.accent + ';' : 'border: 2px solid ' + t.starEmpty + ';'),
         pick: () => this.setState({ version: v.id })
       };
     });
