@@ -137,6 +137,8 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .card h1 { font-size: var(--fs-h2); font-weight: 700; }
 .plain .card { margin-top: 32px; }
 .plain .intro + .card { margin-top: 32px; }
+.plain .logo-big + .intro { margin-top: 32px; }
+.plain .logo-big + .card { margin-top: 32px; }
 .card p { margin: 12px 0 20px; }
 
 .btn {
@@ -239,7 +241,7 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .form h1 { margin: 0; }
 .rule { height: 1px; margin: -6px 0 0; border: 0; background: var(--ink); }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field > span {
+.field > span:first-child {
   font-size: var(--fs-label);
   letter-spacing: 1.5px;
   text-transform: uppercase;
@@ -271,6 +273,25 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .help { margin-top: 20px; font-size: 14px; color: var(--muted); }
 .help p { margin: 0 0 8px; }
 .help strong { color: var(--ink); font-weight: 600; }
+
+/* Cadastro: aviso de convite inválido e erros por campo (SPEC §11.2). */
+.kicker {
+  font-size: var(--fs-small);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.intro h1 { margin: 4px 0 8px; }
+.username { text-transform: none; } /* usernames are always lowercase */
+.notice { display: flex; flex-direction: column; gap: 10px; border-left: 3px solid var(--danger); }
+.notice-title { display: flex; gap: 10px; align-items: center; color: var(--danger); }
+.notice-title svg { flex: none; width: 22px; height: 22px; }
+.notice-title h1 { margin: 0; font-size: var(--fs-h2); font-weight: 700; color: var(--ink); }
+.notice p { margin: 0; }
+.help-link { display: inline-block; margin-top: 20px; }
+.field-help { font-size: var(--fs-small); color: var(--muted); }
+.field-error { font-size: var(--fs-small); color: var(--danger); }
+.field input[aria-invalid="true"] { border-color: var(--danger); }
 
 @media (min-width: 960px) {
   h1 { font-size: var(--fs-h1-desktop); }

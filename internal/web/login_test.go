@@ -46,6 +46,8 @@ type loginFixture struct {
 	byIP, byUser *fakeLimiter
 	logs         *bytes.Buffer
 	exec         func(q string, args ...any)
+	users        *accounts.Store
+	clock        *clock.Fake
 }
 
 const (
@@ -64,18 +66,20 @@ func newLoginFixture(t *testing.T) loginFixture {
 	if _, err := db.Migrate(ctx, conn); err != nil {
 		t.Fatal(err)
 	}
-	users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{Cost: 4})
+	fc := clock.NewFake(time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC))
+	users := accounts.NewStore(conn, fc, auth.Hasher{Cost: 4})
 	if _, err := users.CreateAdmin(ctx, "ana.l", anaPassword); err != nil {
 		t.Fatal(err)
 	}
 	logs := &bytes.Buffer{}
-	f := loginFixture{byIP: &fakeLimiter{block: map[string]bool{}}, byUser: &fakeLimiter{block: map[string]bool{}}, logs: logs}
+	f := loginFixture{byIP: &fakeLimiter{block: map[string]bool{}}, byUser: &fakeLimiter{block: map[string]bool{}}, logs: logs, users: users, clock: fc}
 	f.srv, err = NewServer(slog.New(slog.NewTextHandler(logs, nil)), Options{
 		SourceURL:        testSourceURL,
 		Sessions:         auth.NewSessionManager(auth.NewSessionStore(conn, clock.Real{}), true),
 		Accounts:         users,
 		LoginPerIP:       f.byIP,
 		LoginPerUsername: f.byUser,
+		Clock:            fc,
 	})
 	if err != nil {
 		t.Fatal(err)
