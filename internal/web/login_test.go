@@ -19,6 +19,8 @@ import (
 	"github.com/shoui000/ruboxd/internal/auth"
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/db"
+	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/today"
 )
 
 // fakeLimiter records calls; keys in block are blocked.
@@ -82,6 +84,7 @@ func newLoginFixture(t *testing.T) loginFixture {
 		LoginPerUsername: f.byUser,
 		SignupPerIP:      f.bySignup,
 		Clock:            fc,
+		Today:            today.NewReader(conn, meals.DefaultSchedule()),
 	})
 	if err != nil {
 		t.Fatal(err)

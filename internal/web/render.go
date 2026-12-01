@@ -49,6 +49,7 @@ func newRenderer(a *assets, sourceURL string) (*renderer, error) {
 		"initials":  initials,
 		"stars":     formatStars,
 		"avgStars":  formatAvgStars,
+		"hhmm":      hhmm,
 		"htmxSrc":   func() string { return htmxSrc },
 		"htmxSRI":   func() string { return htmxIntegrity },
 	}
