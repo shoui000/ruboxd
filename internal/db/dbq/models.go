@@ -44,10 +44,11 @@ type Invite struct {
 }
 
 type Meal struct {
-	ID     int64
-	Date   string
-	Kind   string
-	Notice string
+	ID           int64
+	Date         string
+	Kind         string
+	Notice       string
+	NoticeSource string
 }
 
 type MenuItem struct {
