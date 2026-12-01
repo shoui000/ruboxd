@@ -84,7 +84,7 @@ Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, co
 
 - Mudanças de esquema **só por migration nova** em `internal/db/migrations/` (goose).
   **Nunca edite uma migration que já está na `main`.**
-- Queries SQL em `internal/db/queries/` e código gerado com `sqlc generate`. Commite o código gerado.
+- Queries SQL em `internal/db/queries/` e código gerado com `make generate` (o sqlc fica no módulo à parte `tools/go.mod`). Commite o código gerado.
   Nunca edite à mão os arquivos gerados.
 - Use sempre queries parametrizadas. Nunca monte SQL concatenando strings.
 - Notas são inteiros de 1 a 10 (`rating_x2`). A conversão para 0,5–5 acontece só na camada de apresentação.

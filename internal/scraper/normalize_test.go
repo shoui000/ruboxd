@@ -31,7 +31,7 @@ func TestParseDish(t *testing.T) {
 			Dish{Name: "Almôndegas ao Sugo", Key: "almondegas ao sugo", Tags: []string{"contém glúten"}},
 		},
 		{" Café  ", Dish{Name: "Café", Key: "cafe"}},
-		{"Farofa ** ", Dish{Name: "Farofa", Key: "farofa"}}, // unknown marker: dropped, no tag
+		{"Farofa ** ", Dish{Name: "Farofa", Key: "farofa", Unknown: []string{"**"}}}, // unknown marker: dropped, reported
 		{"Arroz Branco, Arroz Integral e Feijão ", Dish{Name: "Arroz Branco, Arroz Integral e Feijão", Key: "arroz branco, arroz integral e feijao"}},
 		// Parentheses that are part of the name stay in the name and the key.
 		{"Suco (Caju)", Dish{Name: "Suco (Caju)", Key: "suco (caju)"}},
@@ -46,6 +46,20 @@ func TestParseDish(t *testing.T) {
 		{"Tofu (vegano)***", Dish{Name: "Tofu", Key: "tofu", Tags: []string{"vegano"}}},
 		{"Sassami (nao contem gluten)", Dish{Name: "Sassami", Key: "sassami", Tags: []string{"não contém glúten"}}},
 		{"Sassami (não contém glúten / Não Contém Glúten)", Dish{Name: "Sassami", Key: "sassami", Tags: []string{"não contém glúten"}}},
+		// Markers anywhere in the line.
+		{"Suco*** (Caju)", Dish{Name: "Suco (Caju)", Key: "suco (caju)", Tags: []string{"vegano"}}},
+		{"Purê*** de Batata", Dish{Name: "Purê de Batata", Key: "pure de batata", Tags: []string{"vegano"}}},
+		{"***Lasanha de Berinjela", Dish{Name: "Lasanha de Berinjela", Key: "lasanha de berinjela", Tags: []string{"vegano"}}},
+		{"*Lasanha", Dish{Name: "Lasanha", Key: "lasanha", Unknown: []string{"*"}}},
+		{"Torta*****", Dish{Name: "Torta", Key: "torta", Unknown: []string{"*****"}}},
+		// "sem …" is a tag only for known restrictions.
+		{"Café (sem açúcar)", Dish{Name: "Café (sem açúcar)", Key: "cafe (sem acucar)"}},
+		{"Pão (sem glúten)", Dish{Name: "Pão", Key: "pao", Tags: []string{"sem glúten"}}},
+		// Pieces that are not tags go back to the name.
+		{"Suco (contém glúten / Caju)", Dish{Name: "Suco (Caju)", Key: "suco (caju)", Tags: []string{"contém glúten"}}},
+		// Feminine forms map to the canonical tag.
+		{"Lasanha (vegetariana)****", Dish{Name: "Lasanha", Key: "lasanha", Tags: []string{"vegetariano"}}},
+		{"Tofu (vegana)", Dish{Name: "Tofu", Key: "tofu", Tags: []string{"vegano"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {

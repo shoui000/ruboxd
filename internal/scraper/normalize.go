@@ -16,12 +16,15 @@ type Dish struct {
 	Name string   // display name, without tags or markers
 	Key  string   // normalized key: lowercase, no accents, collapsed spaces
 	Tags []string // e.g. "não contém glúten", "vegano"
+	// Unknown lists asterisk markers with no known meaning (e.g. "**"),
+	// dropped from the name; callers log them.
+	Unknown []string
 }
 
 var (
-	parenRe    = regexp.MustCompile(`\(([^()]*)\)`)
-	trailingAs = regexp.MustCompile(`\*+\s*$`)
-	spacedBar  = regexp.MustCompile(`\s+/\s+`)
+	parenRe   = regexp.MustCompile(`\(([^()]*)\)`)
+	asterisks = regexp.MustCompile(`\*+`)
+	spacedBar = regexp.MustCompile(`\s+/\s+`)
 )
 
 // canonicalTags maps the NormKey of known tags to their display spelling, so
@@ -36,56 +39,64 @@ var canonicalTags = map[string]string{
 	"sem gluten":         "sem glúten",
 	"sem lactose":        "sem lactose",
 	"vegano":             "vegano",
+	"vegana":             "vegano",
 	"vegetariano":        "vegetariano",
+	"vegetariana":        "vegetariano",
 }
 
 // tagWords mark a parenthesized text as dietary information. Anything else in
-// parentheses, such as "Suco (Caju)", is part of the dish name.
+// parentheses, such as "Suco (Caju)" or "Café (sem açúcar)", is part of the
+// dish name.
 var tagWords = []string{"contem", "gluten", "lactose", "vegan", "vegetarian"}
 
 // ParseDish splits a raw dish line into name, key and tags.
 // Tags come from parentheses with dietary information (split on "/") and
-// from trailing asterisks: "***" means vegan and "****" vegetarian.
+// from asterisk markers anywhere in the line: "***" means vegan and "****"
+// vegetarian. Other markers are dropped and reported in Unknown.
 // ok is false when nothing is left of the name (e.g. a line that is only
 // "(vegano)" or "***"); callers must discard such lines.
 func ParseDish(raw string) (d Dish, ok bool) {
 	s, tags := extractTags(cleanSpace(raw))
 
-	if m := trailingAs.FindString(s); m != "" {
-		switch strings.Count(m, "*") {
+	var unknown []string
+	for _, m := range asterisks.FindAllString(s, -1) {
+		switch len(m) {
 		case 3:
 			tags = append(tags, "vegano")
 		case 4:
 			tags = append(tags, "vegetariano")
+		default:
+			unknown = append(unknown, m)
 		}
-		s = cleanSpace(strings.TrimSuffix(s, m))
 	}
+	s = cleanSpace(asterisks.ReplaceAllString(s, " "))
 
-	d = Dish{Name: s, Key: NormKey(s), Tags: dedupTags(tags)}
+	d = Dish{Name: s, Key: NormKey(s), Tags: dedupTags(tags), Unknown: unknown}
 	return d, d.Key != ""
 }
 
-// extractTags removes the parentheses that hold dietary tags from s and
-// returns the remaining text and the tags found, in order.
+// extractTags removes the dietary tags in parentheses from s and returns the
+// remaining text and the tags found, in order. Pieces of a parenthesis that
+// are not tags stay in the name: "Suco (contém glúten / Caju)" keeps "(Caju)".
 func extractTags(s string) (string, []string) {
 	var tags []string
 	s = parenRe.ReplaceAllStringFunc(s, func(p string) string {
-		t, ok := splitTags(p[1 : len(p)-1])
-		if !ok {
-			return p
-		}
+		t, rest := splitTags(p[1 : len(p)-1])
 		tags = append(tags, t...)
-		return " "
+		if len(rest) == 0 {
+			return " "
+		}
+		return "(" + strings.Join(rest, " / ") + ")"
 	})
 	return cleanSpace(s), tags
 }
 
-// splitTags reports whether the text inside a parenthesis is a list of tags
-// and returns them. "/" separates tags only when every piece is a tag;
-// otherwise only " / " (with spaces) does, so "alface c/ tomate" never splits.
-func splitTags(inner string) ([]string, bool) {
+// splitTags splits the text inside a parenthesis into tags and the pieces
+// that are not tags. "/" separates tags when every piece is a tag; otherwise
+// only " / " (with spaces) does, so "alface c/ tomate" never splits.
+func splitTags(inner string) (tags, rest []string) {
 	if !isTag(inner) {
-		return nil, false
+		return nil, []string{inner}
 	}
 	parts := strings.Split(inner, "/")
 	for _, p := range parts {
@@ -94,13 +105,17 @@ func splitTags(inner string) ([]string, bool) {
 			break
 		}
 	}
-	var tags []string
 	for _, p := range parts {
-		if p = strings.ToLower(cleanSpace(p)); p != "" {
-			tags = append(tags, p)
+		p = cleanSpace(p)
+		switch {
+		case p == "":
+		case isTag(p):
+			tags = append(tags, strings.ToLower(p))
+		default:
+			rest = append(rest, p)
 		}
 	}
-	return tags, true
+	return tags, rest
 }
 
 func isTag(s string) bool {
@@ -110,7 +125,7 @@ func isTag(s string) bool {
 			return true
 		}
 	}
-	return strings.HasPrefix(k, "sem ")
+	return false
 }
 
 // dedupTags maps known tags to their canonical spelling and drops tags whose
@@ -120,13 +135,13 @@ func dedupTags(tags []string) []string {
 	seen := make(map[string]bool, len(tags))
 	for _, t := range tags {
 		k := foldKey(t)
+		if c, ok := canonicalTags[k]; ok {
+			t, k = c, foldKey(c)
+		}
 		if seen[k] {
 			continue
 		}
 		seen[k] = true
-		if c, ok := canonicalTags[k]; ok {
-			t = c
-		}
 		out = append(out, t)
 	}
 	return out
