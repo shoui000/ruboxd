@@ -1,0 +1,43 @@
+{{define "main"}}
+<div class="intro">
+  <h1>Convites</h1>
+  {{- with .Data}}
+  {{- if .Quota.Unlimited}}
+  <p class="muted">Como admin, você pode convidar quantas pessoas quiser. Um convite vale para um cadastro e expira em {{.TTLDays}} dias.</p>
+  {{- else}}
+  <p class="muted">Cada pessoa pode convidar {{.Quota.Limit}} pessoas no total. Um convite vale para um cadastro e expira em {{.TTLDays}} dias.</p>
+  {{- end}}
+</div>
+<section class="card quota">
+  <div class="quota-count">
+    {{- if .Quota.Unlimited}}
+    <span class="quota-number">{{.Quota.Used}}</span><span class="muted">convites criados</span>
+    {{- else}}
+    <span class="quota-number">{{.Quota.Used}} de {{.Quota.Limit}}</span><span class="muted">convites usados</span>
+    {{- end}}
+  </div>
+  {{- with .Dots}}
+  <div class="quota-dots" aria-hidden="true">
+    {{- range .}}<span{{if .}} class="used"{{end}}></span>{{end}}
+  </div>
+  {{- end}}
+  {{- if .Exhausted}}
+  <p class="muted" id="quota-note">Você já usou seus {{.Quota.Limit}} convites. Convites que expiraram ou foram cancelados não voltam para a cota.</p>
+  {{- end}}
+</section>
+<h2 class="section-label">Seus convites</h2>
+{{- if .Rows}}
+<ul class="card invite-list">
+  {{- range .Rows}}
+  <li>
+    <span class="invite-text"><span class="invite-title">{{.Title}}</span><span class="muted">{{.Detail}}</span></span>
+    <span class="pill{{if not .Pending}} off{{end}}">{{.State}}</span>
+  </li>
+  {{- end}}
+</ul>
+{{- else}}
+<p class="muted">Você ainda não convidou ninguém.</p>
+{{- end}}
+<p class="small muted">Perdeu um link ou mandou para a pessoa errada? Fale com quem administra o site para cancelar o convite.</p>
+{{- end}}
+{{end}}
