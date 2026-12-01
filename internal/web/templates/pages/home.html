@@ -1,0 +1,10 @@
+{{define "main"}}
+<h1>Olá, {{.User.Username}}</h1>
+<div class="card">
+  <p>A tela Hoje, com o cardápio e as avaliações, chega nos próximos dias.</p>
+  <form method="post" action="/sair">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <button class="btn" type="submit">Sair da conta</button>
+  </form>
+</div>
+{{end}}

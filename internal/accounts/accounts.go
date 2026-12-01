@@ -78,3 +78,12 @@ func (s *Store) ByUsername(ctx context.Context, username string) (dbq.User, erro
 	}
 	return user, nil
 }
+
+// ByID returns the account with id, or an error wrapping sql.ErrNoRows.
+func (s *Store) ByID(ctx context.Context, id int64) (dbq.User, error) {
+	user, err := dbq.New(s.db).GetUserByID(ctx, id)
+	if err != nil {
+		return dbq.User{}, fmt.Errorf("get user %d: %w", id, err)
+	}
+	return user, nil
+}

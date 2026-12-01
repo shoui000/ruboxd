@@ -231,6 +231,11 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 ## 7. Segurança
 
 - Cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` (configurável para desenvolvimento local).
+- Toda rota exige usuário logado, menos `/login`, `/cadastro` (e o que estiver abaixo de `/cadastro/`), `/static/` e
+  `/healthz`; a regra é "nega tudo" e as públicas são a exceção. Sem sessão: redireciona para `/login` (pedido HTMX
+  recebe 401 com `HX-Redirect: /login`). `/admin` e o que estiver abaixo exigem papel `admin`, conferido no servidor
+  (senão, 403). O usuário é relido do banco a cada pedido: banido ou removido perde a sessão na hora. "Sair da conta"
+  é `POST /sair`.
   - Cookie `ruboxd_session`; a sessão dura 30 dias (a maioria entra pelo celular, na fila) e fica na tabela `sessions`.
   - `/static/` e `/healthz` não abrem sessão.
   - As sessões vencidas são apagadas quando o app sobe e depois de hora em hora.
