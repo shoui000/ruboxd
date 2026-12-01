@@ -23,6 +23,8 @@ Prévias:
 - `mockups/B-pratos.html`: lista de pratos (filtro "Opção", ordem pela nota do prato). `B-pratos-refeicao.html`: ordem pela nota das refeições.
 - `mockups/B-prato.html`: página do prato. `B-prato-poucas.html`: prato com menos de 3 avaliações (sem média).
 - `mockups/B-estatisticas.html`: tela Estatísticas no celular.
+- `mockups/B-perfil.html`: Perfil no celular.
+- `mockups/B-convites.html`: convites (1 de 2 usados). `B-convites-gerado.html`: link recém-gerado. `B-convites-esgotado.html`: cota esgotada.
 
 Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 
@@ -56,6 +58,11 @@ node render.mjs mockups/src/B-pratos.dc.html mockups/B-pratos-refeicao.html '{"s
 node render.mjs mockups/src/B-prato.dc.html mockups/B-prato.html
 node render.mjs mockups/src/B-prato.dc.html mockups/B-prato-poucas.html '{"state":"poucas"}'
 node render.mjs mockups/src/B-estatisticas.dc.html mockups/B-estatisticas.html
+node render.mjs mockups/src/B-perfil.dc.html mockups/B-perfil.html
+node render.mjs mockups/src/B-convites.dc.html mockups/B-convites.html
+for st in gerado esgotado; do
+  node render.mjs mockups/src/B-convites.dc.html mockups/B-convites-$st.html "{\"state\":\"$st\"}"
+done
 ```
 
 O terceiro argumento sobrescreve o estado inicial da tela (JSON) e o quarto, as props.
