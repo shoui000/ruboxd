@@ -86,10 +86,7 @@ func newImporter(t *testing.T, f Fetcher, start time.Time) (*Importer, *clock.Fa
 		t.Fatal(err)
 	}
 	fc := clock.NewFake(start)
-	im, err := New(f, conn, fc, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	im := New(f, conn, fc, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	return im, fc, conn
 }
 
