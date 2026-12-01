@@ -4,6 +4,7 @@ go 1.27.0
 
 require (
 	github.com/PuerkitoBio/goquery v1.14.0
+	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/google/go-cmp v0.7.0
 	github.com/pressly/goose/v3 v3.30.2
 	golang.org/x/crypto v0.58.0

@@ -54,7 +54,7 @@ Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, co
    - Agentes **não fazem merge**: quem decide é o mantenedor.
 6. Antes de abrir ou atualizar o PR, rode localmente:
    ```sh
-   make check   # gofmt, go vet, staticcheck, sqlc diff, go test -race ./...
+   make check   # gofmt, go mod tidy, go vet, staticcheck, sqlc diff, go test -race ./...
    ```
 
 ## Backlog: issues do GitHub

@@ -2,29 +2,115 @@
 package web
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/alexedwards/scs/v2"
+
+	"github.com/shoui000/ruboxd/internal/accounts"
+	"github.com/shoui000/ruboxd/internal/clock"
 )
 
 // Server is the application's HTTP handler.
 type Server struct {
-	log *slog.Logger
-	mux *http.ServeMux
+	app      http.Handler // mux wrapped in sessions and CSRF
+	sessions *scs.SessionManager
+	accounts *accounts.Store
+	clock    clock.Clock
+
+	loginPerIP, loginPerUser, signupPerIP Limiter
+	log                                   *slog.Logger
+	mux                                   *http.ServeMux
+	tpl                                   *renderer
 }
 
 // NewServer wires every route.
-func NewServer(log *slog.Logger) *Server {
-	s := &Server{log: log, mux: http.NewServeMux()}
+func NewServer(log *slog.Logger, opts Options) (*Server, error) {
+	a, err := newAssets()
+	if err != nil {
+		return nil, err
+	}
+	tpl, err := newRenderer(a, opts.SourceURL)
+	if err != nil {
+		return nil, fmt.Errorf("load templates: %w", err)
+	}
+	s := &Server{
+		clock: opts.Clock,
+		log:   log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
+		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
+	}
+	if s.clock == nil {
+		s.clock = clock.Real{}
+	}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
-	return s
+	s.mux.Handle("GET /static/", staticHandler())
+	if s.sessions != nil && s.accounts != nil {
+		s.mux.HandleFunc("GET /login", s.handleLoginPage)
+		s.mux.HandleFunc("POST /login", s.handleLogin)
+		s.mux.HandleFunc("POST /sair", s.handleLogout)
+		s.mux.HandleFunc("GET /{$}", s.handleHome)
+		s.mux.HandleFunc("GET /cadastro", s.handleSignupPage)
+		s.mux.HandleFunc("POST /cadastro", s.handleSignup)
+	}
+	// GET only, so a wrong method on a known path stays 405.
+	s.mux.HandleFunc("GET /", s.handleNotFound)
+
+	s.app = s.mux
+	if s.sessions != nil {
+		var h http.Handler = s.mux
+		if s.accounts != nil {
+			h = s.gate(h)
+		}
+		s.app = s.sessions.LoadAndSave(s.csrf(h))
+	}
+	return s, nil
+}
+
+// Options configures a Server.
+type Options struct {
+	// SourceURL is the "Código-fonte" link in the footer of every page
+	// (AGPL-3.0 §13).
+	SourceURL string
+	// Sessions loads and saves the session of every page request and
+	// enables the CSRF check. Nil serves without sessions (tests of pages
+	// that do not need one).
+	Sessions *scs.SessionManager
+	// Accounts enables sign-in and sign-up (with Sessions).
+	Accounts *accounts.Store
+	// Clock is the time of pages that show durations; nil means the wall
+	// clock.
+	Clock clock.Clock
+	// LoginPerIP and LoginPerUsername limit failed sign-ins (SPEC §7);
+	// nil means no limit.
+	LoginPerIP, LoginPerUsername Limiter
+	// SignupPerIP limits sign-up attempts (SPEC §7); nil means no limit.
+	SignupPerIP Limiter
+}
+
+// page renders a page, logging a failure and answering a bare 500.
+func (s *Server) page(w http.ResponseWriter, r *http.Request, status int, name string, p Page) {
+	if err := s.tpl.render(w, status, name, p); err != nil {
+		s.log.ErrorContext(r.Context(), "render page", slog.String("page", name), slog.Any("error", err))
+		http.Error(w, "Erro interno.", http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) handleNotFound(w http.ResponseWriter, r *http.Request) {
+	s.page(w, r, http.StatusNotFound, "notfound", Page{Title: "Página não encontrada", Plain: true})
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 	securityHeaders(rec.Header())
-	s.mux.ServeHTTP(rec, r)
+	if r.URL.Path == "/healthz" || strings.HasPrefix(r.URL.Path, "/static/") {
+		s.mux.ServeHTTP(rec, r) // no session: no database read per asset
+	} else {
+		s.app.ServeHTTP(rec, r)
+	}
 	s.log.LogAttrs(r.Context(), slog.LevelInfo, "http request",
 		slog.String("method", r.Method),
 		slog.String("path", r.URL.Path),
@@ -42,7 +128,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 // securityHeaders sets the headers required by docs/SPEC.md §7 on every response.
 // The CSP will gain the pinned HTMX/Chart.js CDN hosts when those are added.
 func securityHeaders(h http.Header) {
-	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+	h.Set("Content-Security-Policy", contentSecurityPolicy)
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("X-Content-Type-Options", "nosniff")

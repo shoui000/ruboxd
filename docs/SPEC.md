@@ -30,8 +30,14 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   - Senha: pelo menos 10 caracteres.
   - Erro de login é sempre "Usuário ou senha incorretos.", sem dizer qual dos dois errou. Depois do rate limit (§7),
     a mensagem é "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
+  - Conta banida, com a senha certa: "Esta conta está bloqueada. Fale com quem administra o site." Com a senha errada, a
+    mensagem é a de sempre, para o banimento não aparecer para quem não tem a senha.
+  - Login certo troca o token da sessão (contra *session fixation*) e leva para `/`. O formulário errado mantém o usuário
+    digitado, nunca a senha.
   - Cadastro: o convite é conferido **antes** de mostrar o formulário. Convite expirado, revogado ou já usado mostra
     só a explicação, sem formulário. A tela mostra quem convidou e em quanto tempo o convite expira.
+    O formulário pede a senha duas vezes; cada erro aparece no seu campo. Conta criada: a pessoa já entra logada (token
+    de sessão novo) e vai para `/`. Toda tentativa de cadastro conta no limite por IP (§7).
 - Papéis: `admin` e `user`. O primeiro admin é criado por comando: `ruboxd createadmin <username>`.
   - No terminal, o comando pede a senha duas vezes, sem mostrar o que é digitado. Fora de um terminal, lê a senha da
     primeira linha da entrada padrão (nunca como argumento, que apareceria na lista de processos e no histórico).
@@ -227,7 +233,16 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 ## 7. Segurança
 
 - Cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` (configurável para desenvolvimento local).
-- CSRF: token por sessão em todo POST (também no HTMX via `hx-headers`).
+- Toda rota exige usuário logado, menos `/login`, `/cadastro` (e o que estiver abaixo de `/cadastro/`), `/static/` e
+  `/healthz`; a regra é "nega tudo" e as públicas são a exceção. Sem sessão: redireciona para `/login` (pedido HTMX
+  recebe 401 com `HX-Redirect: /login`). `/admin` e o que estiver abaixo exigem papel `admin`, conferido no servidor
+  (senão, 403). O usuário é relido do banco a cada pedido: banido ou removido perde a sessão na hora. "Sair da conta"
+  é `POST /sair`.
+  - Cookie `ruboxd_session`; a sessão dura 30 dias (a maioria entra pelo celular, na fila) e fica na tabela `sessions`.
+  - `/static/` e `/healthz` não abrem sessão.
+  - As sessões vencidas são apagadas quando o app sobe e depois de hora em hora.
+- CSRF: token por sessão (32 bytes aleatórios) em todo POST, no campo `csrf_token` dos formulários ou no cabeçalho
+  `X-CSRF-Token` do HTMX (via `hx-headers`). Sem o token certo, a resposta é 403.
 - Rate limit no login e no cadastro (por IP e por username), em memória, com janela deslizante:
   - login: 5 falhas por username e 50 por IP a cada 15 min. O limite por IP é folgado porque muita gente sai pelo mesmo
     IP (Wi-Fi do campus, NAT da operadora); o por username é o que segura tentativa de senha. Um login certo zera o
@@ -242,6 +257,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
   tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
 - Cabeçalhos: CSP restritiva (self + CDN do Chart.js/HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
+  - HTMX 2.0.11 do jsDelivr, com SRI; a CSP libera só aquele arquivo. Sem script nem estilo inline: o HTMX roda com
+    `includeIndicatorStyles` e `allowEval` desligados.
 - Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
 
 ### 7.1 Licença e código-fonte

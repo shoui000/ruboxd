@@ -89,6 +89,10 @@ func TestHashAndCheck(t *testing.T) {
 		{"wrong password", "senha-de-teste-2", false},
 		{"different case", strings.ToUpper(pw), false},
 		{"trailing space", pw + " ", false},
+		// Issue #39: over 72 bytes bcrypt cannot match, and it must not be an
+		// error (a login form would answer 500).
+		{"over 72 bytes", strings.Repeat("a", 80), false},
+		{"right password padded past 72 bytes", pw + strings.Repeat("x", 70), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

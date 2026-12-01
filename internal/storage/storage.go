@@ -92,7 +92,7 @@ func (d *Disk) Put(ctx context.Context, key string, r io.Reader) (err error) {
 	if err != nil {
 		return fmt.Errorf("put %s: %w", key, err)
 	}
-	defer os.Remove(tmp.Name()) // after the link, this only drops the temporary name
+	defer os.Remove(tmp.Name()) // on failure; after the link Put removes it itself
 
 	if _, err := io.Copy(tmp, readerCtx{ctx, r}); err != nil {
 		tmp.Close()
@@ -115,7 +115,34 @@ func (d *Disk) Put(ctx context.Context, key string, r io.Reader) (err error) {
 		}
 		return fmt.Errorf("put %s: %w", key, err)
 	}
+	// The caller stores the key in the database once Put returns, so the new
+	// name must survive a crash too: drop the temporary name, then sync the
+	// key's directory and the two above it (MkdirAll may have created them).
+	// On failure the final name is removed too, so a failed Put never leaves
+	// a file behind.
+	if err := os.Remove(tmp.Name()); err != nil {
+		_ = os.Remove(dst)
+		return fmt.Errorf("put %s: %w", key, err)
+	}
+	for dir, i := filepath.Dir(dst), 0; i < 3; dir, i = filepath.Dir(dir), i+1 {
+		if err := syncDir(dir); err != nil {
+			_ = os.Remove(dst)
+			return fmt.Errorf("put %s: sync dir: %w", key, err)
+		}
+	}
 	return nil
+}
+
+func syncDir(dir string) error {
+	f, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // Open opens the file stored under key.

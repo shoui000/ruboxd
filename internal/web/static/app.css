@@ -1,0 +1,312 @@
+/*
+ * ruboxd: estilos da aplicação. Só usa os tokens de tokens.css (cópia de
+ * docs/design/tokens.css, conferida por teste): nada de cor solta aqui.
+ * Mobile first; o layout de desktop começa em 960px (SPEC §11.3).
+ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--fs-body)/1.5 var(--font-body);
+}
+
+a { color: var(--accent); text-underline-offset: 3px; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.1; }
+h1 { margin: 0; font-size: var(--fs-h1-mobile); }
+
+.skip {
+  position: absolute;
+  left: var(--gutter);
+  top: -100px;
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-card);
+}
+.skip:focus { top: 8px; }
+
+/* Barra superior: só o logo e o avatar no celular; navegação junto no desktop. */
+.topbar { background: var(--paper); }
+.topbar-inner {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 16px var(--gutter) 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 32px;
+}
+.logo {
+  font: italic 700 26px/1 var(--font-display);
+  color: var(--accent);
+  text-decoration: none;
+}
+.logo-big { font-size: 44px; }
+
+.avatar {
+  width: var(--touch);
+  height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.nav-top { display: none; }
+
+.content {
+  flex: 1;
+  width: 100%;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 12px var(--gutter) 24px;
+}
+
+.footer {
+  width: 100%;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+.footer p {
+  margin: 0;
+  padding: 12px 0 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.footer a { color: var(--muted); }
+
+/* Navegação inferior fixa no celular. */
+.nav-bottom {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 6px 0 calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.nav-bottom a {
+  min-height: var(--touch);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  text-decoration: none;
+}
+.nav-bottom a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.nav-bottom svg { width: 22px; height: 22px; }
+
+/* Telas sem navegação (login, cadastro, erros). */
+.plain .content { max-width: 480px; padding-top: 56px; }
+.plain .footer { max-width: 480px; }
+.tagline {
+  margin: 10px 0 0;
+  font: italic 18px/1.4 var(--font-display);
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 22px 18px;
+}
+.card h1 { font-size: var(--fs-h2); font-weight: 700; }
+.plain .card { margin-top: 32px; }
+.plain .intro + .card { margin-top: 32px; }
+.plain .logo-big + .intro { margin-top: 32px; }
+.plain .logo-big + .card { margin-top: 32px; }
+.card p { margin: 12px 0 20px; }
+
+.btn {
+  min-height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 16px var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover { background: var(--accent-strong); }
+
+.muted { color: var(--muted); }
+
+/*
+ * Nota em meia estrela (SPEC §11.2): 10 radios, cada label é meia estrela.
+ * As máscaras SVG só dão a forma; a cor vem dos tokens.
+ * Com :has(), as metades até a nota escolhida ficam cheias; sem :has(),
+ * pelo menos a metade escolhida fica cheia.
+ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.stars { border: 0; margin: 0; padding: 0; min-width: 0; }
+.stars legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: var(--fs-label);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stars-row {
+  --star: 44px;
+  --star-outline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' d='M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z'/%3E%3C/svg%3E");
+  --star-filled: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z'/%3E%3C/svg%3E");
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-card);
+}
+.stars-sm .stars-row { --star: 24px; }
+.stars-row:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+.stars input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.star-half {
+  width: calc(var(--star) / 2);
+  height: max(var(--star), var(--touch));
+  cursor: pointer;
+  background-color: var(--star-empty);
+  -webkit-mask: var(--star-outline) no-repeat left center / var(--star) var(--star);
+  mask: var(--star-outline) no-repeat left center / var(--star) var(--star);
+}
+.star-half:nth-of-type(even) {
+  margin-right: 6px;
+  -webkit-mask-position: right center;
+  mask-position: right center;
+}
+.stars input:checked + .star-half,
+.stars-row:has(input[value="1"]:checked) .star-half:nth-of-type(-n+1),
+.stars-row:has(input[value="2"]:checked) .star-half:nth-of-type(-n+2),
+.stars-row:has(input[value="3"]:checked) .star-half:nth-of-type(-n+3),
+.stars-row:has(input[value="4"]:checked) .star-half:nth-of-type(-n+4),
+.stars-row:has(input[value="5"]:checked) .star-half:nth-of-type(-n+5),
+.stars-row:has(input[value="6"]:checked) .star-half:nth-of-type(-n+6),
+.stars-row:has(input[value="7"]:checked) .star-half:nth-of-type(-n+7),
+.stars-row:has(input[value="8"]:checked) .star-half:nth-of-type(-n+8),
+.stars-row:has(input[value="9"]:checked) .star-half:nth-of-type(-n+9),
+.stars-row:has(input[value="10"]:checked) .star-half:nth-of-type(-n+10) {
+  background-color: var(--accent);
+  -webkit-mask-image: var(--star-filled);
+  mask-image: var(--star-filled);
+}
+.star-clear {
+  min-height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-small);
+  color: var(--muted);
+  cursor: pointer;
+}
+.stars input:checked + .star-clear { color: var(--ink); font-weight: 600; background: var(--accent-soft); }
+
+/* Formulários (login, cadastro). Erro do formulário: faixa --danger-soft com
+ * borda à esquerda (SPEC §11.2). */
+.intro .tagline { margin-top: 10px; }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.form h1 { margin: 0; }
+.rule { height: 1px; margin: -6px 0 0; border: 0; background: var(--ink); }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > span:first-child {
+  font-size: var(--fs-label);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.field input {
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 17px var(--font-body);
+}
+.field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.form-error {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-left: 3px solid var(--danger);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.form-error svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.btn-block { width: 100%; margin-top: 4px; }
+.help { margin-top: 20px; font-size: 14px; color: var(--muted); }
+.help p { margin: 0 0 8px; }
+.help strong { color: var(--ink); font-weight: 600; }
+
+/* Cadastro: aviso de convite inválido e erros por campo (SPEC §11.2). */
+.kicker {
+  font-size: var(--fs-small);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.intro h1 { margin: 4px 0 8px; }
+.username { text-transform: none; } /* usernames are always lowercase */
+.notice { display: flex; flex-direction: column; gap: 10px; border-left: 3px solid var(--danger); }
+.notice-title { display: flex; gap: 10px; align-items: center; color: var(--danger); }
+.notice-title svg { flex: none; width: 22px; height: 22px; }
+.notice-title h1 { margin: 0; font-size: var(--fs-h2); font-weight: 700; color: var(--ink); }
+.notice p { margin: 0; }
+.help-link { display: inline-block; margin-top: 20px; }
+.field-help { font-size: var(--fs-small); color: var(--muted); }
+.field-error { font-size: var(--fs-small); color: var(--danger); }
+.field input[aria-invalid="true"] { border-color: var(--danger); }
+
+@media (min-width: 960px) {
+  h1 { font-size: var(--fs-h1-desktop); }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
+  .topbar-inner { min-height: 68px; padding: 0 24px; }
+  .logo { font-size: 28px; }
+  .nav-top { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+  .nav-top a {
+    padding: 10px 14px;
+    border-radius: var(--radius-pill);
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .nav-top a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav-bottom { display: none; }
+  .content { padding: 32px 24px 48px; }
+  .footer { padding: 0 24px; }
+}

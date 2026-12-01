@@ -77,7 +77,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		if err != nil {
 			return err
 		}
-		return serve(ctx, cfg, log, background)
+		store := auth.NewSessionStore(conn, clock.Real{})
+		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
+		users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{})
+		users.InviteTTL = cfg.InviteTTL
+		opts := web.Options{
+			SourceURL: cfg.SourceURL,
+			Sessions:  auth.NewSessionManager(store, cfg.SecureCookies),
+			Accounts:  users,
+		}
+		return serve(ctx, cfg, log, opts, together(log, background, cleanup))
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -104,7 +113,7 @@ func createAdmin(ctx context.Context, username string, getenv func(string) strin
 	if err != nil {
 		return err
 	}
-	password, err := readPassword(stdin, stderr)
+	password, err := readPassword(ctx, stdin, stderr)
 	if err != nil {
 		return err
 	}
@@ -159,6 +168,35 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 	}, nil
 }
 
+// together runs the non-nil tasks side by side and returns when all have
+// returned. A task that stops with an error other than a cancellation is
+// logged right away, while the others keep running: the scraper must not
+// stop silently until the next shutdown because the session cleanup still
+// runs. It returns nil when there is no task.
+func together(log *slog.Logger, tasks ...func(context.Context) error) func(context.Context) error {
+	var live []func(context.Context) error
+	for _, t := range tasks {
+		if t != nil {
+			live = append(live, t)
+		}
+	}
+	if len(live) == 0 {
+		return nil
+	}
+	return func(ctx context.Context) error {
+		errs := make(chan error, len(live))
+		for _, t := range live {
+			go func() { errs <- t(ctx) }()
+		}
+		for range live {
+			if err := <-errs; err != nil && !errors.Is(err, context.Canceled) {
+				log.Error("background task stopped", slog.Any("error", err))
+			}
+		}
+		return nil
+	}
+}
+
 // backgroundStopTimeout bounds how long serve waits for the background task
 // after asking it to stop.
 var backgroundStopTimeout = 10 * time.Second
@@ -167,7 +205,7 @@ var backgroundStopTimeout = 10 * time.Second
 // starts once the port is taken (so a busy port never triggers a scrape),
 // runs alongside the server, and is stopped and waited for before serve
 // returns, for at most backgroundStopTimeout.
-func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background func(context.Context) error) error {
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, opts web.Options, background func(context.Context) error) error {
 	l, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
@@ -192,9 +230,14 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background 
 		}()
 	}
 
+	handler, err := web.NewServer(log, opts)
+	if err != nil {
+		l.Close()
+		return err
+	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           web.NewServer(log),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second, // photo uploads on slow mobile links
 		WriteTimeout:      60 * time.Second,

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/shoui000/ruboxd/internal/auth"
 	"github.com/shoui000/ruboxd/internal/clock"
@@ -29,6 +30,9 @@ type Store struct {
 	db     *sql.DB
 	clock  clock.Clock
 	hasher auth.Hasher
+
+	// InviteTTL is how long new invites last; zero means DefaultInviteTTL.
+	InviteTTL time.Duration
 }
 
 // NewStore returns a Store that hashes passwords with h.
@@ -71,6 +75,15 @@ func (s *Store) ByUsername(ctx context.Context, username string) (dbq.User, erro
 	user, err := dbq.New(s.db).GetUserByUsername(ctx, u)
 	if err != nil {
 		return dbq.User{}, fmt.Errorf("get user %s: %w", u, err)
+	}
+	return user, nil
+}
+
+// ByID returns the account with id, or an error wrapping sql.ErrNoRows.
+func (s *Store) ByID(ctx context.Context, id int64) (dbq.User, error) {
+	user, err := dbq.New(s.db).GetUserByID(ctx, id)
+	if err != nil {
+		return dbq.User{}, fmt.Errorf("get user %d: %w", id, err)
 	}
 	return user, nil
 }
