@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/shoui000/ruboxd/internal/meals"
 )
 
 const (
@@ -82,7 +84,7 @@ func (s *Scheduler) Run(ctx context.Context, sleep func(context.Context, time.Du
 }
 
 func (s *Scheduler) inWindow(t time.Time) bool {
-	l := t.In(s.im.loc)
+	l := t.In(meals.Location)
 	m := l.Hour()*60 + l.Minute()
 	for _, w := range windows {
 		if m >= w.start && m < w.end {
@@ -93,8 +95,8 @@ func (s *Scheduler) inWindow(t time.Time) bool {
 }
 
 func (s *Scheduler) nextWindowStart(t time.Time) time.Time {
-	l := t.In(s.im.loc)
-	midnight := time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, s.im.loc)
+	l := t.In(meals.Location)
+	midnight := time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, meals.Location)
 	for day := range 2 {
 		base := midnight.AddDate(0, 0, day)
 		for _, w := range windows {
