@@ -9,3 +9,10 @@ RETURNING id;
 SELECT id, username, password_hash, role, invited_by, banned_at, created_at
 FROM users
 WHERE username = ?;
+
+-- Role and ban as stored now, read inside a write transaction so a caller's
+-- copy of the user cannot be stale.
+-- name: GetUserAccess :one
+SELECT role, banned_at
+FROM users
+WHERE id = ?;

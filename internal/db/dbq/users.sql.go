@@ -40,6 +40,26 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (int64, 
 	return id, err
 }
 
+const getUserAccess = `-- name: GetUserAccess :one
+SELECT role, banned_at
+FROM users
+WHERE id = ?
+`
+
+type GetUserAccessRow struct {
+	Role     string
+	BannedAt sql.NullTime
+}
+
+// Role and ban as stored now, read inside a write transaction so a caller's
+// copy of the user cannot be stale.
+func (q *Queries) GetUserAccess(ctx context.Context, id int64) (GetUserAccessRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserAccess, id)
+	var i GetUserAccessRow
+	err := row.Scan(&i.Role, &i.BannedAt)
+	return i, err
+}
+
 const getUserByUsername = `-- name: GetUserByUsername :one
 SELECT id, username, password_hash, role, invited_by, banned_at, created_at
 FROM users

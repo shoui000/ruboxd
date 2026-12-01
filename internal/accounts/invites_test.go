@@ -135,6 +135,9 @@ func TestInviteQuota(t *testing.T) {
 
 func TestBannedUserCannotInvite(t *testing.T) {
 	f := newInviteFixture(t)
+	if _, err := f.s.db.Exec(`UPDATE users SET banned_at = ? WHERE id = ?`, t0, f.user.ID); err != nil {
+		t.Fatal(err)
+	}
 	f.user.BannedAt.Valid, f.user.BannedAt.Time = true, t0
 	if _, _, err := f.s.CreateInvite(context.Background(), f.user); !errors.Is(err, ErrBanned) {
 		t.Errorf("banned user's invite: error = %v, want ErrBanned", err)
@@ -168,5 +171,29 @@ func TestInviteQuotaUnderConcurrency(t *testing.T) {
 	}
 	if ok != UserInviteQuota {
 		t.Errorf("%d invites created concurrently, want %d", ok, UserInviteQuota)
+	}
+}
+
+func TestCreateInviteReadsBanAndRoleFromDatabase(t *testing.T) {
+	// The caller's dbq.User may be stale: loaded before a ban committed, or
+	// before an admin lost the role. Banning revokes the unused invites
+	// (SPEC §2), so an invite created after it would survive the ban.
+	ctx := context.Background()
+	f := newInviteFixture(t)
+	if _, err := f.s.db.Exec(`UPDATE users SET banned_at = ? WHERE id = ?`, t0, f.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.s.CreateInvite(ctx, f.user); !errors.Is(err, ErrBanned) {
+		t.Errorf("stale unbanned user: error = %v, want ErrBanned", err)
+	}
+
+	if _, err := f.s.db.Exec(`UPDATE users SET role = 'user' WHERE id = ?`, f.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	for range UserInviteQuota {
+		f.invite(t, f.admin)
+	}
+	if _, _, err := f.s.CreateInvite(ctx, f.admin); !errors.Is(err, ErrQuotaExhausted) {
+		t.Errorf("stale admin struct of a demoted user: error = %v, want ErrQuotaExhausted", err)
 	}
 }

@@ -88,12 +88,10 @@ func (s *Store) InviteQuota(ctx context.Context, creator dbq.User) (Quota, error
 
 // CreateInvite creates an invite by creator and returns the token for the
 // link (/cadastro?convite=<token>). Only the token's SHA-256 is stored, so
-// the link can never be shown again (ADR 0001). The quota is checked inside
-// the write transaction, so two clicks at once cannot pass it.
+// the link can never be shown again (ADR 0001). The ban, the role and the
+// quota are checked inside the write transaction, so neither two clicks at
+// once nor a ban at the same moment can get past them.
 func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token string, inv Invite, err error) {
-	if creator.BannedAt.Valid {
-		return "", Invite{}, ErrBanned
-	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", Invite{}, fmt.Errorf("new invite token: %w", err)
@@ -106,7 +104,17 @@ func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token strin
 	}
 	defer tx.Rollback()
 	q := dbq.New(tx)
-	if creator.Role != RoleAdmin {
+	// Role and ban come from the database, inside the transaction: creator
+	// may have been loaded before a ban, which revokes unused invites
+	// (SPEC §2), and an invite created after it would survive the ban.
+	access, err := q.GetUserAccess(ctx, creator.ID)
+	if err != nil {
+		return "", Invite{}, fmt.Errorf("create invite: user %d: %w", creator.ID, err)
+	}
+	if access.BannedAt.Valid {
+		return "", Invite{}, ErrBanned
+	}
+	if access.Role != RoleAdmin {
 		n, err := q.CountInvitesCreatedBy(ctx, creator.ID)
 		if err != nil {
 			return "", Invite{}, fmt.Errorf("create invite: %w", err)
