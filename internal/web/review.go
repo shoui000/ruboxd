@@ -216,7 +216,11 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 	user := userFrom(r)
 	_, err := s.reviews.Save(r.Context(), user.ID, meal.ID, in)
 	if err != nil {
-		mine, _ := s.reviews.Mine(r.Context(), user.ID, meal.ID)
+		mine, mineErr := s.reviews.Mine(r.Context(), user.ID, meal.ID)
+		if mineErr != nil {
+			s.serverError(w, r, mineErr)
+			return
+		}
 		d.Editing = mine != nil
 		d.Overall.Value = in.RatingX2
 		d.Comment = in.Comment
