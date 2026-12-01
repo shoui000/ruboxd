@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -72,7 +73,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 			}
 			return im.RunFull(ctx)
 		}
-		return serve(ctx, cfg, log)
+		background, err := scheduler(ctx, cfg, conn, log)
+		if err != nil {
+			return err
+		}
+		return serve(ctx, cfg, log, background)
 	case "createadmin":
 		return fmt.Errorf("command %q is not implemented yet", cmd)
 	case "help", "-h", "--help":
@@ -107,7 +112,57 @@ func newImporter(conn *sql.DB, log *slog.Logger) (*importer.Importer, error) {
 	return importer.New(scraper.NewClient(), conn, clock.Real{}, log)
 }
 
-func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+// scheduler returns the scraper schedule to run alongside the server, or nil
+// when RUBOXD_SCRAPE_ENABLED is false. It closes runs a dead process left open.
+func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.Logger) (func(context.Context) error, error) {
+	if !cfg.ScrapeEnabled {
+		return nil, nil
+	}
+	im, err := newImporter(conn, log)
+	if err != nil {
+		return nil, err
+	}
+	if err := im.CloseInterrupted(ctx); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) error {
+		return importer.NewScheduler(im).Run(ctx, scraper.SleepContext)
+	}, nil
+}
+
+// backgroundStopTimeout bounds how long serve waits for the background task
+// after asking it to stop.
+var backgroundStopTimeout = 10 * time.Second
+
+// serve runs the HTTP server until ctx is cancelled. background, if not nil,
+// starts once the port is taken (so a busy port never triggers a scrape),
+// runs alongside the server, and is stopped and waited for before serve
+// returns, for at most backgroundStopTimeout.
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background func(context.Context) error) error {
+	l, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
+	}
+	if background != nil {
+		bgCtx, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		// Let an in-flight import finish recording its run before returning.
+		defer func() {
+			cancel()
+			select {
+			case <-done:
+			case <-time.After(backgroundStopTimeout):
+				log.Error("background task did not stop in time", slog.Duration("waited", backgroundStopTimeout))
+			}
+		}()
+		go func() {
+			defer close(done)
+			if err := background(bgCtx); err != nil && !errors.Is(err, context.Canceled) {
+				log.Error("background task stopped", slog.Any("error", err))
+			}
+		}()
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           web.NewServer(log),
@@ -119,7 +174,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("listening", slog.String("addr", cfg.Addr))
-		errc <- srv.ListenAndServe()
+		errc <- srv.Serve(l)
 	}()
 
 	select {

@@ -152,7 +152,11 @@ func (im *Importer) importOne(ctx context.Context, src menus.Source, path string
 
 	runErr := errors.Join(errs...)
 	status, msg := "ok", sql.NullString{}
-	if runErr != nil {
+	switch {
+	case runErr != nil && ctx.Err() != nil:
+		// Stopped by a shutdown: not a scraper failure.
+		status, msg = "cancelled", sql.NullString{String: runErr.Error(), Valid: true}
+	case runErr != nil:
 		status, msg = "error", sql.NullString{String: runErr.Error(), Valid: true}
 		im.log.WarnContext(ctx, "scrape failed", slog.String("path", path), slog.Any("error", runErr))
 	}
