@@ -19,6 +19,7 @@ import (
 
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/auth"
+	"github.com/shoui000/ruboxd/internal/backup"
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
@@ -38,6 +39,7 @@ comandos:
   createadmin <usuario>  cria um administrador (pede a senha no terminal,
                          ou lê uma linha da entrada padrão)
   scrape-once            importa o cardápio (RSS + 7 dias) uma vez e sai
+  backup <arquivo>       copia o banco para <arquivo>, com o servidor rodando
 `
 
 func main() {
@@ -82,7 +84,26 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		store := auth.NewSessionStore(conn, clock.Real{})
 		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
-		return serve(ctx, cfg, log, webOptions(cfg, conn, store), together(log, background, cleanup))
+		return serve(ctx, cfg, log, webOptions(cfg, conn, store), together(log, background, cleanup, backups(cfg, conn, log)))
+	case "backup":
+		if len(args) != 2 {
+			_, _ = io.WriteString(stderr, usage)
+			return errors.New("backup needs exactly one file name")
+		}
+		cfg, err := config.Load(getenv)
+		if err != nil {
+			return err
+		}
+		conn, err := openDB(ctx, cfg, log)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		if err := backup.Snapshot(ctx, conn, args[1]); err != nil {
+			return err
+		}
+		log.Info("database backup written", slog.String("file", args[1]))
+		return nil
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -128,6 +149,23 @@ func createAdmin(ctx context.Context, username string, getenv func(string) strin
 
 // openDB opens the database inside the data directory and applies pending
 // migrations, so a fresh container is ready without a separate step.
+// backups is the task that copies the database to DataDir/backups every
+// cfg.BackupEvery, or nil when the copies are off.
+func backups(cfg config.Config, conn *sql.DB, log *slog.Logger) func(context.Context) error {
+	if cfg.BackupEvery == 0 {
+		return nil
+	}
+	return backup.Scheduler{
+		DB:    conn,
+		Dir:   filepath.Join(cfg.DataDir, "backups"),
+		Every: cfg.BackupEvery,
+		Keep:  cfg.BackupKeep,
+		Clock: clock.Real{},
+		Log:   log,
+		Sleep: scraper.SleepContext,
+	}.Run
+}
+
 func openDB(ctx context.Context, cfg config.Config, log *slog.Logger) (*sql.DB, error) {
 	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)

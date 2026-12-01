@@ -36,6 +36,7 @@ func TestRunCommands(t *testing.T) {
 	}{
 		{name: "help prints usage", args: []string{"help"}, wantUsage: true},
 		{name: "unknown command fails with usage", args: []string{"deploy"}, wantErr: `unknown command "deploy"`, wantUsage: true},
+		{name: "backup needs a file name", args: []string{"backup"}, wantErr: "exactly one file name", wantUsage: true},
 		{name: "createadmin needs a username", args: []string{"createadmin"}, wantErr: "exactly one username", wantUsage: true},
 		{name: "createadmin rejects an invalid username", args: []string{"createadmin", "a"}, wantErr: "3 to 20"},
 		{name: "serve rejects invalid config", args: []string{"serve"}, wantErr: "RUBOXD_INVITE_TTL",
@@ -388,5 +389,70 @@ func TestWebOptionsLimitAttempts(t *testing.T) {
 	}
 	if opts.Sessions == nil || opts.Accounts == nil {
 		t.Error("sessions or accounts missing")
+	}
+}
+
+func TestBackupCommand(t *testing.T) {
+	dir := t.TempDir()
+	getenv := func(k string) string {
+		if k == "RUBOXD_DATA_DIR" {
+			return filepath.Join(dir, "data")
+		}
+		return ""
+	}
+	out := filepath.Join(dir, "copia.db")
+	backupTo := func() error {
+		return run(context.Background(), []string{"backup", out}, getenv, strings.NewReader(""), io.Discard, discardLog())
+	}
+	if err := backupTo(); err != nil {
+		t.Fatalf("backup: %v", err)
+	}
+	conn, err := db.Open(context.Background(), out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var n int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM goose_db_version`).Scan(&n); err != nil || n == 0 {
+		t.Errorf("the copy has no migrations (n=%d, err=%v)", n, err)
+	}
+	if err := backupTo(); !errors.Is(err, os.ErrExist) {
+		t.Errorf("second backup to the same file = %v, want os.ErrExist", err)
+	}
+}
+
+func TestBackupsFollowInterval(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	conn, err := db.Open(ctx, filepath.Join(dir, "ruboxd.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if backups(config.Config{DataDir: dir, BackupEvery: 0, BackupKeep: 7}, conn, discardLog()) != nil {
+		t.Error("RUBOXD_BACKUP_INTERVAL=0 still schedules backups")
+	}
+	task := backups(config.Config{DataDir: dir, BackupEvery: time.Hour, BackupKeep: 7}, conn, discardLog())
+	if task == nil {
+		t.Fatal("no backup task with an interval set")
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() { done <- task(runCtx) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		matches, _ := filepath.Glob(filepath.Join(dir, "backups", "ruboxd-*.db"))
+		if len(matches) == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			cancel()
+			t.Fatalf("no copy in %s/backups after 5s", dir)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("task = %v, want context.Canceled", err)
 	}
 }
