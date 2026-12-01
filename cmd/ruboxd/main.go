@@ -17,8 +17,6 @@ import (
 	"time"
 	_ "time/tzdata" // meal dates always use America/Sao_Paulo, even on distroless
 
-	"github.com/alexedwards/scs/v2"
-
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/auth"
 	"github.com/shoui000/ruboxd/internal/clock"
@@ -81,8 +79,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		store := auth.NewSessionStore(conn, clock.Real{})
 		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
-		sessions := auth.NewSessionManager(store, cfg.SecureCookies)
-		return serve(ctx, cfg, log, sessions, together(background, cleanup))
+		users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{})
+		users.InviteTTL = cfg.InviteTTL
+		opts := web.Options{
+			SourceURL: cfg.SourceURL,
+			Sessions:  auth.NewSessionManager(store, cfg.SecureCookies),
+			Accounts:  users,
+		}
+		return serve(ctx, cfg, log, opts, together(background, cleanup))
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -200,7 +204,7 @@ var backgroundStopTimeout = 10 * time.Second
 // starts once the port is taken (so a busy port never triggers a scrape),
 // runs alongside the server, and is stopped and waited for before serve
 // returns, for at most backgroundStopTimeout.
-func serve(ctx context.Context, cfg config.Config, log *slog.Logger, sessions *scs.SessionManager, background func(context.Context) error) error {
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, opts web.Options, background func(context.Context) error) error {
 	l, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
@@ -225,7 +229,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, sessions *s
 		}()
 	}
 
-	handler, err := web.NewServer(log, web.Options{SourceURL: cfg.SourceURL, Sessions: sessions})
+	handler, err := web.NewServer(log, opts)
 	if err != nil {
 		l.Close()
 		return err

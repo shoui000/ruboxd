@@ -1,0 +1,30 @@
+{{define "main"}}
+<header class="intro">
+  <a class="logo logo-big" href="/login">ruboxd</a>
+  <p class="tagline">As notas do RU de Goiabeiras, dadas por quem come lá.</p>
+</header>
+<form class="card form" method="post" action="/login">
+  <h1>Entrar</h1>
+  <hr class="rule">
+  {{- with .Data.Error}}
+  <div class="form-error" role="alert">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+    <span>{{.}}</span>
+  </div>
+  {{- end}}
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <label class="field">
+    <span>Usuário</span>
+    <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="{{.Data.Username}}"{{if not .Data.Username}} autofocus{{end}}>
+  </label>
+  <label class="field">
+    <span>Senha</span>
+    <input name="password" type="password" autocomplete="current-password" required{{if .Data.Username}} autofocus{{end}}>
+  </label>
+  <button class="btn btn-block" type="submit">Entrar</button>
+</form>
+<div class="help">
+  <p><strong>Ainda não tem conta?</strong> O site é só para convidados: peça um link de convite a alguém que já usa.</p>
+  <p><strong>Esqueceu a senha?</strong> Fale com quem administra o site para receber um link de redefinição.</p>
+</div>
+{{end}}

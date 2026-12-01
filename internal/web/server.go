@@ -9,15 +9,19 @@ import (
 	"time"
 
 	"github.com/alexedwards/scs/v2"
+
+	"github.com/shoui000/ruboxd/internal/accounts"
 )
 
 // Server is the application's HTTP handler.
 type Server struct {
 	app      http.Handler // mux wrapped in sessions and CSRF
 	sessions *scs.SessionManager
-	log      *slog.Logger
-	mux      *http.ServeMux
-	tpl      *renderer
+	accounts *accounts.Store
+
+	log *slog.Logger
+	mux *http.ServeMux
+	tpl *renderer
 }
 
 // NewServer wires every route.
@@ -30,9 +34,15 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
-	s := &Server{log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions}
+	s := &Server{
+		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
+		accounts: opts.Accounts,
+	}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.Handle("GET /static/", staticHandler())
+	if s.sessions != nil && s.accounts != nil {
+		s.mux.HandleFunc("GET /login", s.handleLoginPage)
+	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
 
@@ -52,6 +62,8 @@ type Options struct {
 	// enables the CSRF check. Nil serves without sessions (tests of pages
 	// that do not need one).
 	Sessions *scs.SessionManager
+	// Accounts enables sign-in (with Sessions).
+	Accounts *accounts.Store
 }
 
 // page renders a page, logging a failure and answering a bare 500.
