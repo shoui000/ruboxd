@@ -7,17 +7,20 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/shoui000/ruboxd/internal/meals"
 )
 
 // Config holds every setting documented in docs/SPEC.md §10.
 type Config struct {
-	Addr          string        // RUBOXD_ADDR
-	DataDir       string        // RUBOXD_DATA_DIR
-	SecureCookies bool          // RUBOXD_SECURE_COOKIES
-	BaseURL       string        // RUBOXD_BASE_URL
-	SourceURL     string        // RUBOXD_SOURCE_URL
-	InviteTTL     time.Duration // RUBOXD_INVITE_TTL
-	ScrapeEnabled bool          // RUBOXD_SCRAPE_ENABLED
+	Addr          string         // RUBOXD_ADDR
+	DataDir       string         // RUBOXD_DATA_DIR
+	SecureCookies bool           // RUBOXD_SECURE_COOKIES
+	BaseURL       string         // RUBOXD_BASE_URL
+	SourceURL     string         // RUBOXD_SOURCE_URL
+	InviteTTL     time.Duration  // RUBOXD_INVITE_TTL
+	ScrapeEnabled bool           // RUBOXD_SCRAPE_ENABLED
+	MealOpens     meals.Schedule // RUBOXD_MEAL_OPENS
 }
 
 // Defaults returns the configuration used when no variable is set.
@@ -30,6 +33,7 @@ func Defaults() Config {
 		SourceURL:     "https://github.com/shoui000/ruboxd",
 		InviteTTL:     14 * 24 * time.Hour,
 		ScrapeEnabled: true,
+		MealOpens:     meals.DefaultSchedule(),
 	}
 }
 
@@ -71,6 +75,15 @@ func Load(getenv func(string) string) (Config, error) {
 			errs = append(errs, fmt.Errorf("RUBOXD_INVITE_TTL: must be positive, got %s", v))
 		default:
 			c.InviteTTL = d
+		}
+	}
+
+	if v := getenv("RUBOXD_MEAL_OPENS"); v != "" {
+		s, err := meals.ParseSchedule(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("RUBOXD_MEAL_OPENS: %w", err))
+		} else {
+			c.MealOpens = s
 		}
 	}
 
