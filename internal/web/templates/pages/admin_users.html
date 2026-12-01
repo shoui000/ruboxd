@@ -1,0 +1,26 @@
+{{define "main"}}
+<div class="admin">
+<div class="admin-head">
+  <a class="back" href="/perfil"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Perfil</a>
+  <span class="pill">admin</span>
+</div>
+<h1>Admin</h1>
+<nav class="meal-tabs" aria-label="Seções do admin">
+  <a href="/admin/usuarios" aria-current="page">Usuários</a>
+</nav>
+{{- with .Data}}
+<p class="muted small">Quem convidou quem. {{.Count}} {{if eq .Count 1}}conta{{else}}contas{{end}}.</p>
+<ul class="card user-tree">
+  {{- range .Users}}
+  <li class="depth-{{.Indent}}">
+    {{- if .Branch}}<span class="branch" aria-hidden="true">└</span>{{end}}
+    <span class="user-text"><span class="user-name{{if .Banned}} is-banned{{end}}">{{.Username}}</span><span class="muted small">{{.Detail}}</span></span>
+    {{- if .Admin}}<span class="pill">admin</span>{{end}}
+    {{- if .Banned}}<span class="pill off">banido</span>{{end}}
+    {{- if .CanBeBanned}}<a class="user-action" href="/admin/usuarios/{{.ID}}/banir" aria-label="Banir {{.Username}}">Banir</a>{{end}}
+  </li>
+  {{- end}}
+</ul>
+{{- end}}
+</div>
+{{end}}

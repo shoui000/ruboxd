@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"html"
 	"log/slog"
 	"net/http"
@@ -54,6 +55,7 @@ type loginFixture struct {
 	users        *accounts.Store
 	reviews      *reviews.Store
 	clock        *clock.Fake
+	db           *sql.DB
 }
 
 const (
@@ -80,6 +82,7 @@ func newLoginFixture(t *testing.T) loginFixture {
 	logs := &bytes.Buffer{}
 	f := loginFixture{byIP: &fakeLimiter{block: map[string]bool{}}, byUser: &fakeLimiter{block: map[string]bool{}}, logs: logs, users: users, clock: fc, bySignup: &fakeLimiter{block: map[string]bool{}}}
 	f.reviews = reviews.NewStore(conn, fc, meals.DefaultSchedule())
+	f.db = conn
 	f.srv, err = NewServer(slog.New(slog.NewTextHandler(logs, nil)), Options{
 		SourceURL:        testSourceURL,
 		Sessions:         auth.NewSessionManager(auth.NewSessionStore(conn, clock.Real{}), true),

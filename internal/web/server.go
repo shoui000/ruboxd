@@ -76,6 +76,11 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		if s.profiles != nil {
 			s.mux.HandleFunc("GET /perfil", s.handleProfile)
 		}
+		// The gate lets only admins reach /admin (SPEC §2).
+		s.mux.HandleFunc("GET /admin", s.handleAdmin)
+		s.mux.HandleFunc("GET /admin/usuarios", s.handleAdminUsers)
+		s.mux.HandleFunc("GET /admin/usuarios/{id}/banir", s.handleBanPage)
+		s.mux.HandleFunc("POST /admin/usuarios/{id}/banir", s.handleBan)
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
