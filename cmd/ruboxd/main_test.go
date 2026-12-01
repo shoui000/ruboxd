@@ -21,6 +21,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
+	"github.com/shoui000/ruboxd/internal/web"
 )
 
 func discardLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -159,7 +160,7 @@ func TestServeFailsWhenPortIsTaken(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		cfg := config.Config{Addr: l.Addr().String()}
-		done <- serve(context.Background(), cfg, discardLog(), nil, blockUntilDone(started))
+		done <- serve(context.Background(), cfg, discardLog(), web.Options{}, blockUntilDone(started))
 	}()
 	select {
 	case err := <-done:
@@ -188,7 +189,7 @@ func TestServeDoesNotWaitForeverForBackground(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, config.Config{Addr: "127.0.0.1:0"}, discardLog(), nil, bg) }()
+	go func() { done <- serve(ctx, config.Config{Addr: "127.0.0.1:0"}, discardLog(), web.Options{}, bg) }()
 	<-started
 	cancel()
 	select {
@@ -240,7 +241,7 @@ func TestServeStopsBackgroundOnCancel(t *testing.T) {
 		return blockUntilDone(started)(ctx)
 	}
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, config.Config{Addr: addr}, discardLog(), nil, bg) }()
+	go func() { done <- serve(ctx, config.Config{Addr: addr}, discardLog(), web.Options{}, bg) }()
 	<-started
 	cancel()
 	select {

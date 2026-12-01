@@ -136,6 +136,7 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 }
 .card h1 { font-size: var(--fs-h2); font-weight: 700; }
 .plain .card { margin-top: 32px; }
+.plain .intro + .card { margin-top: 32px; }
 .card p { margin: 12px 0 20px; }
 
 .btn {
@@ -230,6 +231,46 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   cursor: pointer;
 }
 .stars input:checked + .star-clear { color: var(--ink); font-weight: 600; background: var(--accent-soft); }
+
+/* Formulários (login, cadastro). Erro do formulário: faixa --danger-soft com
+ * borda à esquerda (SPEC §11.2). */
+.intro .tagline { margin-top: 10px; }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.form h1 { margin: 0; }
+.rule { height: 1px; margin: -6px 0 0; border: 0; background: var(--ink); }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > span {
+  font-size: var(--fs-label);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.field input {
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 17px var(--font-body);
+}
+.field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.form-error {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-left: 3px solid var(--danger);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.form-error svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.btn-block { width: 100%; margin-top: 4px; }
+.help { margin-top: 20px; font-size: 14px; color: var(--muted); }
+.help p { margin: 0 0 8px; }
+.help strong { color: var(--ink); font-weight: 600; }
 
 @media (min-width: 960px) {
   h1 { font-size: var(--fs-h1-desktop); }
