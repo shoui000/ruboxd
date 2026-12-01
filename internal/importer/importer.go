@@ -53,9 +53,15 @@ func New(f Fetcher, conn *sql.DB, clk clock.Clock, log *slog.Logger) (*Importer,
 }
 
 // CloseInterrupted marks runs left "running" by a process that died mid-fetch
-// as errors ("interrupted"). Call it once at startup, before any import.
+// as errors ("interrupted"). Runs younger than staleRunAfter are left alone:
+// another process may still be doing them. It runs at startup and at the
+// start of every RunFull.
 func (im *Importer) CloseInterrupted(ctx context.Context) error {
-	n, err := im.q.CloseInterruptedScrapeRuns(ctx, sql.NullTime{Time: im.clock.Now().UTC(), Valid: true})
+	now := im.clock.Now().UTC()
+	n, err := im.q.CloseInterruptedScrapeRuns(ctx, dbq.CloseInterruptedScrapeRunsParams{
+		FinishedAt:    sql.NullTime{Time: now, Valid: true},
+		StartedBefore: now.Add(-staleRunAfter),
+	})
 	if err != nil {
 		return fmt.Errorf("close interrupted scrape runs: %w", err)
 	}
@@ -65,6 +71,12 @@ func (im *Importer) CloseInterrupted(ctx context.Context) error {
 	return nil
 }
 
+// staleRunAfter is how old a "running" run must be to count as interrupted.
+// A fetch takes at most about 25 s (20 s timeout plus redirects) and saving
+// is a short transaction, so a younger run may still belong to a live
+// process: `scrape-once` started while `serve` is importing (issue #35).
+const staleRunAfter = 10 * time.Minute
+
 // RunFull imports the day pages for today and the next six days, then the
 // RSS feed. The day page has priority over the feed (SPEC §3.4), so reading
 // it first keeps a stale feed from creating a version that the page would
@@ -73,7 +85,9 @@ func (im *Importer) CloseInterrupted(ctx context.Context) error {
 // returns an error if any other fetch or save failed; the others still run.
 // It stops early when ctx is cancelled.
 func (im *Importer) RunFull(ctx context.Context) error {
-	var errs []error
+	// A run left open less than staleRunAfter before startup is only closed
+	// here, on the next hourly pass.
+	errs := []error{im.CloseInterrupted(ctx)}
 	today := im.clock.Now().In(im.loc)
 	for i := range daysAhead + 1 {
 		if err := ctx.Err(); err != nil {
