@@ -6,7 +6,12 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/shoui000/ruboxd/internal/meals"
 )
+
+// sameSchedule compares meals.Schedule, whose fields are unexported.
+var sameSchedule = cmp.Comparer(func(a, b meals.Schedule) bool { return a == b })
 
 func env(m map[string]string) func(string) string {
 	return func(k string) string { return m[k] }
@@ -38,6 +43,7 @@ func TestLoad(t *testing.T) {
 				"RUBOXD_SOURCE_URL":     "https://git.example.org/fork",
 				"RUBOXD_INVITE_TTL":     "48h",
 				"RUBOXD_SCRAPE_ENABLED": "0",
+				"RUBOXD_MEAL_OPENS":     "07:00,11:00,17:30",
 			},
 			want: func(c *Config) {
 				c.Addr = "127.0.0.1:9000"
@@ -47,6 +53,7 @@ func TestLoad(t *testing.T) {
 				c.SourceURL = "https://git.example.org/fork"
 				c.InviteTTL = 48 * time.Hour
 				c.ScrapeEnabled = false
+				c.MealOpens, _ = meals.ParseSchedule("07:00,11:00,17:30")
 			},
 		},
 	}
@@ -58,7 +65,7 @@ func TestLoad(t *testing.T) {
 			}
 			want := Defaults()
 			tt.want(&want)
-			if diff := cmp.Diff(want, got); diff != "" {
+			if diff := cmp.Diff(want, got, sameSchedule); diff != "" {
 				t.Errorf("config mismatch (-want +got):\n%s", diff)
 			}
 		})
@@ -74,6 +81,8 @@ func TestLoadErrors(t *testing.T) {
 		{"invalid boolean", map[string]string{"RUBOXD_SECURE_COOKIES": "talvez"}, []string{"RUBOXD_SECURE_COOKIES"}},
 		{"invalid duration", map[string]string{"RUBOXD_INVITE_TTL": "14 dias"}, []string{"RUBOXD_INVITE_TTL"}},
 		{"non-positive duration", map[string]string{"RUBOXD_INVITE_TTL": "-1h"}, []string{"must be positive"}},
+		{"meal times out of order", map[string]string{"RUBOXD_MEAL_OPENS": "10:30,06:30,17:00"}, []string{"RUBOXD_MEAL_OPENS", "increasing"}},
+		{"meal times missing one", map[string]string{"RUBOXD_MEAL_OPENS": "06:30,10:30"}, []string{"RUBOXD_MEAL_OPENS"}},
 		{"base URL without scheme", map[string]string{"RUBOXD_BASE_URL": "ru.example.org"}, []string{"RUBOXD_BASE_URL"}},
 		{"source URL with other scheme", map[string]string{"RUBOXD_SOURCE_URL": "ftp://example.org/x"}, []string{"RUBOXD_SOURCE_URL"}},
 		{

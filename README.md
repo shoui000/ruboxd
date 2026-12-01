@@ -50,6 +50,13 @@ make check   # gofmt, go vet, staticcheck, sqlc diff, testes com -race
 Se o seu Go for mais antigo (ex.: o do Fedora), rode `go env -w GOTOOLCHAIN=auto` uma vez:
 o Go baixa sozinho a versão pedida no `go.mod`.
 
+Para criar o primeiro administrador (o comando pede a senha duas vezes, sem eco):
+
+```sh
+docker compose exec ruboxd /ruboxd createadmin <usuario>                   # com Docker
+make build && RUBOXD_DATA_DIR=./data ./bin/ruboxd createadmin <usuario>   # sem Docker
+```
+
 A configuração é por variáveis de ambiente (veja [`.env.example`](.env.example) e o SPEC §10).
 
 ## Licença
