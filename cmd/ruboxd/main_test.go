@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -259,14 +260,14 @@ func TestServeStopsBackgroundOnCancel(t *testing.T) {
 }
 
 func TestTogether(t *testing.T) {
-	if together(nil, nil) != nil {
+	if together(discardLog(), nil, nil) != nil {
 		t.Error("together of no task is not nil")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	started := make(chan struct{}, 2)
 	wait := func(ctx context.Context) error { started <- struct{}{}; <-ctx.Done(); return ctx.Err() }
 	done := make(chan error, 1)
-	go func() { done <- together(wait, nil, wait)(ctx) }()
+	go func() { done <- together(discardLog(), wait, nil, wait)(ctx) }()
 	<-started
 	<-started // both run at the same time
 	cancel()
@@ -274,10 +275,25 @@ func TestTogether(t *testing.T) {
 		t.Errorf("cancelled tasks returned %v, want nil", err)
 	}
 
-	boom := errors.New("boom")
-	err := together(func(context.Context) error { return boom }, func(context.Context) error { return nil })(context.Background())
-	if !errors.Is(err, boom) {
-		t.Errorf("together = %v, want the task's error", err)
+	// A task that fails is logged at once, while the others keep running:
+	// the scraper must not stop silently until the next shutdown.
+	var logs syncBuffer
+	ctx, cancel = context.WithCancel(context.Background())
+	failed := make(chan struct{})
+	boom := func(context.Context) error { defer close(failed); return errors.New("boom") }
+	go func() { done <- together(slog.New(slog.NewTextHandler(&logs, nil)), boom, wait)(ctx) }()
+	<-started
+	<-failed
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(logs.String(), "boom") && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(logs.String(), "background task stopped") || !strings.Contains(logs.String(), "boom") {
+		t.Errorf("failed task not logged while the other runs; log = %q", logs.String())
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("together = %v, want nil (failures are logged as they happen)", err)
 	}
 }
 
@@ -324,4 +340,22 @@ func TestCreateAdmin(t *testing.T) {
 	if ok, err := (auth.Hasher{}).Check(u.PasswordHash, password); err != nil || !ok {
 		t.Errorf("stored hash does not match the piped password: %v, %v", ok, err)
 	}
+}
+
+// syncBuffer is a bytes.Buffer safe for a logger in another goroutine.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.String()
 }

@@ -1,14 +1,19 @@
-.PHONY: check fmt vet staticcheck sqlc-diff generate test build run
+.PHONY: check fmt tidy vet staticcheck sqlc-diff generate test build run
 
 # sqlc lives in its own module (tools/go.mod) so its large dependency tree
 # does not touch the versions the ruboxd binary is built with.
 SQLC := go tool -modfile=tools/go.mod sqlc
 
 # Everything CI runs. See AGENTS.md.
-check: fmt vet staticcheck sqlc-diff test
+check: fmt tidy vet staticcheck sqlc-diff test
 
 fmt:
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt: arquivos sem formatação:"; echo "$$out"; exit 1; fi
+
+# Fails if go.mod/go.sum are not tidy (e.g. a direct import marked
+# "// indirect"). Run `go mod tidy` to fix.
+tidy:
+	go mod tidy -diff
 
 vet:
 	go vet ./...
