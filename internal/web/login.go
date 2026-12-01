@@ -1,12 +1,33 @@
 package web
 
 import (
+	"errors"
 	"log/slog"
+	"net"
 	"net/http"
+	"time"
+
+	"github.com/shoui000/ruboxd/internal/accounts"
+	"github.com/shoui000/ruboxd/internal/auth"
 )
+
+// Limiter is the rate limit of sign-in attempts (SPEC §7). auth.Limiter
+// implements it; a nil Limiter means no limit.
+type Limiter interface {
+	Blocked(key string) (bool, time.Duration)
+	Fail(key string)
+	Reset(key string)
+}
 
 // sessionUserKey holds the signed-in user's id in the session.
 const sessionUserKey = "user_id"
+
+// Messages of the login page (SPEC §2).
+const (
+	msgBadCredentials = "Usuário ou senha incorretos."
+	msgTooMany        = "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
+	msgBanned         = "Esta conta está bloqueada. Fale com quem administra o site."
+)
 
 type loginData struct {
 	Username string // kept after an error; the password never is
@@ -30,8 +51,78 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request, status int, d
 	s.page(w, r, status, "login", Page{Title: "Entrar", Plain: true, CSRF: tok, Data: d})
 }
 
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	username := r.PostFormValue("username")
+	password := r.PostFormValue("password")
+	ipKey := "ip:" + clientIP(r)
+	userKey := "user:" + auth.NormalizeUsername(username)
+	d := loginData{Username: username}
+
+	// Blocked: answer without checking the password (SPEC §7).
+	if blocked(s.loginPerIP, ipKey) || blocked(s.loginPerUser, userKey) {
+		d.Error = msgTooMany
+		s.loginPage(w, r, http.StatusTooManyRequests, d)
+		return
+	}
+
+	user, err := s.accounts.Authenticate(ctx, username, password)
+	switch {
+	case errors.Is(err, accounts.ErrBadCredentials):
+		fail(s.loginPerIP, ipKey)
+		fail(s.loginPerUser, userKey)
+		d.Error = msgBadCredentials
+		s.loginPage(w, r, http.StatusUnauthorized, d)
+		return
+	case errors.Is(err, accounts.ErrBanned):
+		d.Error = msgBanned
+		s.loginPage(w, r, http.StatusForbidden, d)
+		return
+	case err != nil:
+		s.serverError(w, r, err)
+		return
+	}
+
+	if s.loginPerUser != nil {
+		s.loginPerUser.Reset(userKey) // a right login clears the username's count
+	}
+	// A new session token at sign-in, so a token planted before the login
+	// (session fixation) is worthless.
+	if err := s.sessions.RenewToken(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.sessions.Put(ctx, sessionUserKey, user.ID)
+	s.log.InfoContext(ctx, "signed in", slog.Int64("user_id", user.ID))
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
 // serverError logs err and answers a bare 500.
 func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) {
 	s.log.ErrorContext(r.Context(), "request failed", slog.String("path", r.URL.Path), slog.Any("error", err))
 	http.Error(w, "Erro interno.", http.StatusInternalServerError)
+}
+
+func blocked(l Limiter, key string) bool {
+	if l == nil {
+		return false
+	}
+	b, _ := l.Blocked(key)
+	return b
+}
+
+func fail(l Limiter, key string) {
+	if l != nil {
+		l.Fail(key)
+	}
+}
+
+// clientIP is the address the request came from. Behind a reverse proxy it
+// is the proxy's (issue #67 will read the real one from a trusted proxy).
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }

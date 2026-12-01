@@ -19,9 +19,10 @@ type Server struct {
 	sessions *scs.SessionManager
 	accounts *accounts.Store
 
-	log *slog.Logger
-	mux *http.ServeMux
-	tpl *renderer
+	loginPerIP, loginPerUser Limiter
+	log                      *slog.Logger
+	mux                      *http.ServeMux
+	tpl                      *renderer
 }
 
 // NewServer wires every route.
@@ -36,12 +37,13 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 	}
 	s := &Server{
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
-		accounts: opts.Accounts,
+		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername,
 	}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.Handle("GET /static/", staticHandler())
 	if s.sessions != nil && s.accounts != nil {
 		s.mux.HandleFunc("GET /login", s.handleLoginPage)
+		s.mux.HandleFunc("POST /login", s.handleLogin)
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
@@ -64,6 +66,9 @@ type Options struct {
 	Sessions *scs.SessionManager
 	// Accounts enables sign-in (with Sessions).
 	Accounts *accounts.Store
+	// LoginPerIP and LoginPerUsername limit failed sign-ins (SPEC §7);
+	// nil means no limit.
+	LoginPerIP, LoginPerUsername Limiter
 }
 
 // page renders a page, logging a failure and answering a bare 500.
