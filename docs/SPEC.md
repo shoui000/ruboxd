@@ -33,6 +33,14 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   - Admin: ilimitados. Usuário: **2 no total** (convites revogados não devolvem a cota).
   - Expiram em 14 dias (configurável).
   - Registra-se quem convidou quem (árvore de convites visível ao admin).
+- **Tela de convites** (pelo Perfil): a cota usada ("1 de 2"), o botão "Gerar convite" (desativado quando a cota acaba,
+  com a explicação) e a lista dos convites com o estado: pendente (com a data de expiração), usado (por quem),
+  expirado ou revogado. O link aparece **uma vez só**, logo depois de gerado, num campo somente leitura com o botão
+  "Copiar link" (o único JavaScript da tela; sem ele, o campo continua selecionável). O usuário comum não revoga:
+  a tela diz para falar com o admin.
+- **Perfil**: quem convidou e desde quando, números pessoais (avaliações, média dada, % acompanhado), as marcações
+  recebidas com o botão "Não estava" (desmarcar, §4), "com quem mais comeu" (§5), o atalho para os convites e as
+  próprias avaliações com o estado (validada, pendente) e o link para editar. "Sair da conta" é um POST.
 - **Moderação (admin)**: revogar convites, apagar comentários/fotos/reviews, banir usuários.
   - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados**.
   - Usuários já cadastrados pelos convites do banido não são afetados.
@@ -246,6 +254,10 @@ O modo escuro está definido no `tokens.css` como **provisório** e ainda precis
 - **Rodapé**: em toda página, depois do conteúdo, separado por uma linha `--line`, texto 12–13px em `--muted`:
   "Projeto independente, sem vínculo com a UFES." e o link sublinhado "Código-fonte" com "AGPL-3.0" (§7.1).
   No celular fica acima da navegação inferior; no desktop, alinhado à largura do conteúdo.
+- **Pílula de estado**: 26px, texto 12px 600. Estado que pede atenção (ex.: convite pendente) em `--accent-soft` com texto
+  `--accent`; estados encerrados (usado, expirado, revogado) em `--surface` com borda `--line` e texto `--muted`.
+- **Segredo mostrado uma vez** (link de convite, link de redefinição): card `--accent-soft` com borda `--accent`, campo
+  somente leitura em fonte monoespaçada, botão de copiar e o aviso em negrito de que o link não aparece de novo.
 - **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
 
 ### 11.3 Layout

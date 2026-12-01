@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cantina — Perfil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&amp;family=Work+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+</style>
+</helmet>
+<div style="width: 390px; height: 1380px; box-sizing: border-box; background: {{ t.paper }}; color: {{ t.ink }}; font-family: 'Work Sans', system-ui, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 4px">
+    <div style="font-family: Fraunces, serif; font-weight: 700; font-size: 26px; font-style: italic; color: {{ t.accent }}">ruboxd</div>
+  </header>
+
+  <div style="display: flex; align-items: center; gap: 14px; padding: 16px 16px 0">
+    <div aria-hidden="true" style="flex: none; width: 64px; height: 64px; border-radius: 32px; background: {{ t.soft }}; color: {{ t.accent }}; display: flex; align-items: center; justify-content: center; font: 700 24px Fraunces, serif">DD</div>
+    <div>
+      <h1 style="margin: 0; font-family: Fraunces, serif; font-weight: 500; font-size: 32px; line-height: 1.1">{{ user }}</h1>
+      <div style="margin-top: 2px; font-size: 13px; color: {{ t.muted }}">desde {{ since }} · convite de <a href="#" style="text-underline-offset: 3px">{{ inviter }}</a></div>
+    </div>
+  </div>
+
+  <dl style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 16px 0">
+    <sc-for list="{{ numbers }}" as="n" hint-placeholder-count="3">
+      <div style="padding: 12px; background: #FFFFFF; border: 1px solid {{ n.t.line }}; border-radius: 4px; display: flex; flex-direction: column-reverse; gap: 2px">
+        <dt style="font-size: 12px; color: {{ n.t.muted }}">{{ n.label }}</dt>
+        <dd style="margin: 0; font-family: Fraunces, serif; font-weight: 700; font-size: 26px; line-height: 1.1; color: {{ n.t.accent }}">{{ n.value }}</dd>
+      </div>
+    </sc-for>
+  </dl>
+
+  <section style="margin: 22px 16px 0">
+    <h2 style="margin: 0 0 4px; font-family: Fraunces, serif; font-weight: 500; font-size: 22px">Te marcaram</h2>
+    <p style="margin: 0 0 10px; font-size: 13px; color: {{ t.muted }}">Se você não estava junto, tire a marcação.</p>
+    <div style="background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px">
+      <sc-for list="{{ tags }}" as="g" hint-placeholder-count="2">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid {{ g.t.line }}">
+          <span style="font-size: 14px; line-height: 1.4"><strong>{{ g.who }}</strong> {{ g.verb }} com você<br><span style="font-size: 12px; color: {{ g.t.muted }}">{{ g.when }}</span></span>
+          <form method="post" style="margin: 0"><button type="submit" style="height: 36px; padding: 0 14px; border: 1px solid {{ g.t.line }}; border-radius: 18px; background: #FFFFFF; color: {{ g.t.ink }}; font: 500 13px 'Work Sans', sans-serif; white-space: nowrap">Não estava</button></form>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="margin: 22px 16px 0">
+    <h2 style="margin: 0 0 10px; font-family: Fraunces, serif; font-weight: 500; font-size: 22px">Com quem mais comeu</h2>
+    <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{ friends }}" as="f" hint-placeholder-count="3">
+        <li style="display: grid; grid-template-columns: 70px 1fr 64px; align-items: center; gap: 8px; font-size: 14px">
+          <strong>{{ f.user }}</strong>
+          <span aria-hidden="true" style="height: 10px; border-radius: 5px; background: {{ f.t.soft }}; overflow: hidden"><span style="display: block; height: 100%; width: {{ f.pct }}%; background: {{ f.t.accent }}"></span></span>
+          <span style="text-align: right; color: {{ f.t.muted }}">{{ f.n }} vezes</span>
+        </li>
+      </sc-for>
+    </ol>
+  </section>
+
+  <a href="B-convites.dc.html" style="margin: 22px 16px 0; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px; text-decoration: none">
+    <span><span style="display: block; font-family: Fraunces, serif; font-size: 18px">Meus convites</span><span style="font-size: 13px; color: {{ t.muted }}">{{ invitesText }}</span></span>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
+  </a>
+
+  <h2 style="margin: 24px 16px 8px; font-family: Fraunces, serif; font-weight: 500; font-size: 22px">Minhas avaliações</h2>
+  <sc-for list="{{ reviews }}" as="r" hint-placeholder-count="3">
+    <article style="margin: 0 16px 12px; padding-bottom: 12px; border-bottom: 1px solid {{ r.t.line }}">
+      <div style="display: flex; justify-content: space-between; font-size: 14px"><strong>{{ r.meal }}</strong><span style="color: {{ r.t.accent }}; font-weight: 600">★ {{ r.rating }}</span></div>
+      <sc-if value="{{ r.text }}" hint-placeholder-val="{{ true }}">
+        <p style="margin: 4px 0; font-family: Fraunces, serif; font-size: 16px; line-height: 1.4; font-style: italic">“{{ r.text }}”</p>
+      </sc-if>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: {{ r.t.muted }}"><span>{{ r.status }}</span><a href="B-avaliar.dc.html" style="text-underline-offset: 3px">Editar</a></div>
+    </article>
+  </sc-for>
+
+  <form method="post" action="/sair" style="margin: 8px 16px 0"><button type="submit" style="height: 44px; padding: 0; border: 0; background: none; color: {{ t.muted }}; font: 400 14px 'Work Sans', sans-serif; text-decoration: underline; text-underline-offset: 3px">Sair da conta</button></form>
+
+  <div style="flex: 1"></div>
+  <footer style="margin: 16px 16px 0; padding: 12px 0 14px; border-top: 1px solid {{ t.line }}; font-size: 12px; line-height: 1.5; color: {{ t.muted }}">Projeto independente, sem vínculo com a UFES. <a href="https://github.com/shoui000/ruboxd" style="color: {{ t.muted }}; text-underline-offset: 3px">Código-fonte</a> (AGPL-3.0)</footer>
+  <nav aria-label="Principal" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid {{ t.line }}; background: #FFFFFF; padding: 6px 0 10px">
+    <a href="B-hoje.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg>Hoje</a>
+    <a href="B-pratos.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><circle cx="12" cy="13" r="4"></circle></svg>Pratos</a>
+    <a href="B-estatisticas.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Estatísticas</a>
+    <a href="#" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.accent }}; font-size: 11px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Perfil</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"palette":{"editor":"enum","options":["azulejo","oliva","garrafa","berinjela","tomate"],"default":"berinjela"},"$preview":{"width":390,"height":1380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      azulejo: { accent: '#1F4E8C', soft: '#E6EDF7', paper: '#F7F5F0', line: '#DCD6CB', muted: '#6A5F55', ink: '#1E1A17' },
+      oliva: { accent: '#4F6B2A', soft: '#EBF0E0', paper: '#F8F6EE', line: '#E0DCCB', muted: '#66604E', ink: '#23211A' },
+      garrafa: { accent: '#1E5C4A', soft: '#E2EFEA', paper: '#F6F6F1', line: '#DADBD0', muted: '#5E6359', ink: '#1A1F1C' },
+      berinjela: { accent: '#6B2D5C', soft: '#F2E6EF', paper: '#FAF6F3', line: '#E6DAD6', muted: '#6B5A60', ink: '#26191F' },
+      tomate: { accent: '#B23A27', soft: '#F8E7E2', paper: '#FBF6EE', line: '#E3D5C2', muted: '#6E5D50', ink: '#2A1E16' }
+    };
+    const t = P[this.props.palette] || P.berinjela;
+    const friends = [['ana.l', 14], ['leo_ec', 9], ['bia.m', 4]];
+    const max = friends[0][1];
+    return {
+      t,
+      user: 'dd.souza',
+      since: 'set. 2026',
+      inviter: 'ana.l',
+      numbers: [['avaliações', '47'], ['sua média', '3,3'], ['acompanhado', '62%']].map(([label, value]) => ({ t, label, value })),
+      tags: [
+        { who: 'leo_ec', verb: 'almoçou', when: 'almoço de 30 nov.' },
+        { who: 'bia.m', verb: 'jantou', when: 'jantar de 27 nov.' }
+      ].map((x) => ({ ...x, t })),
+      friends: friends.map(([user, n]) => ({ t, user, n, pct: Math.round((n / max) * 100) })),
+      invitesText: '1 de 2 usados · 1 aguardando cadastro',
+      reviews: [
+        { meal: 'Almoço de 30 nov.', rating: '4,0', text: 'O curry estava ótimo, a farofa salvou o dia.', status: 'validada · 3 curtidas' },
+        { meal: 'Jantar de 27 nov.', rating: '2,5', text: '', status: 'pendente: comeu algo diferente, aguardando revisão' },
+        { meal: 'Desjejum de 26 nov.', rating: '3,5', text: 'Pão quentinho hoje.', status: 'validada' }
+      ].map((x) => ({ ...x, t }))
+    };
+  }
+}
+</script>
+</body>
+</html>
