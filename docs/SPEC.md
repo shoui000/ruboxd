@@ -58,7 +58,9 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   recebidas com o botão "Não estava" (desmarcar, §4), "com quem mais comeu" (§5), o atalho para os convites e as
   próprias avaliações com o estado (validada, pendente) e o link para editar. "Sair da conta" é um POST.
 - **Moderação (admin)**: revogar convites, apagar comentários/fotos/reviews, banir usuários.
-  - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados**.
+  - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados** (os expirados ficam como estão).
+    Exige um motivo (até 500 caracteres), gravado no `audit_log`. Admin não bane a si mesmo nem outro admin;
+    banir de novo não muda nada.
   - Usuários já cadastrados pelos convites do banido não são afetados.
 - Gerar convite: o link aparece na resposta do próprio pedido, nunca depois (só o hash fica guardado). Cada formulário de
   "Gerar convite" tem um id de uso único, gravado com o convite (`invites.request_key`, único): reenviar o formulário ou
