@@ -60,6 +60,9 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
 - **Moderação (admin)**: revogar convites, apagar comentários/fotos/reviews, banir usuários.
   - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados**.
   - Usuários já cadastrados pelos convites do banido não são afetados.
+- Gerar convite: o link aparece na resposta do próprio pedido, nunca depois (só o hash fica guardado). Cada formulário de
+  "Gerar convite" tem um id de uso único, gravado com o convite (`invites.request_key`, único): reenviar o formulário ou
+  tocar duas vezes no botão cria um convite só.
 - Toda ação de moderação vai para o `audit_log`.
 - **Telas de admin** (`/admin`, acessível pelo Perfil só para admin; o papel é conferido no servidor), em abas:
   - **Pendentes**: uma card por review `pending`, com o comentário e uma tabela componente × cardápio oficial × relatado

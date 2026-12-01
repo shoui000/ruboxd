@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/db/dbq"
 )
 
@@ -103,6 +104,18 @@ func (s *Store) InviteQuota(ctx context.Context, creator dbq.User) (Quota, error
 // the link can never be shown again (ADR 0001). The quota is checked inside
 // the write transaction, so two clicks at once cannot pass it.
 func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token string, inv Invite, err error) {
+	return s.CreateInviteOnce(ctx, creator, "")
+}
+
+// ErrDuplicateRequest means an invite was already created by the same
+// request key (the same form submitted twice).
+var ErrDuplicateRequest = errors.New("invite already created by this request")
+
+// CreateInviteOnce is CreateInvite with a request key (the id of the form):
+// a second call with the same key creates nothing and returns
+// ErrDuplicateRequest, even when both run at the same time. An empty key
+// is not checked.
+func (s *Store) CreateInviteOnce(ctx context.Context, creator dbq.User, requestKey string) (token string, inv Invite, err error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", Invite{}, fmt.Errorf("new invite token: %w", err)
@@ -137,7 +150,11 @@ func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token strin
 	expires := now.Add(s.inviteTTL())
 	id, err := q.CreateInvite(ctx, dbq.CreateInviteParams{
 		TokenHash: hash[:], CreatedBy: creator.ID, CreatedAt: now, ExpiresAt: expires,
+		RequestKey: sql.NullString{String: requestKey, Valid: requestKey != ""},
 	})
+	if db.IsUniqueViolation(err) && requestKey != "" {
+		return "", Invite{}, ErrDuplicateRequest
+	}
 	if err != nil {
 		return "", Invite{}, fmt.Errorf("create invite: %w", err)
 	}

@@ -133,8 +133,10 @@ func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := userFrom(r)
-	token, _, err := s.accounts.CreateInvite(ctx, *user)
-	if errors.Is(err, accounts.ErrQuotaExhausted) {
+	// The form id also goes to the database: a double tap sends the same
+	// form twice before either request saves the session.
+	token, _, err := s.accounts.CreateInviteOnce(ctx, *user, want)
+	if errors.Is(err, accounts.ErrQuotaExhausted) || errors.Is(err, accounts.ErrDuplicateRequest) {
 		http.Redirect(w, r, "/convites", http.StatusSeeOther)
 		return
 	}

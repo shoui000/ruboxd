@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -228,5 +229,33 @@ func TestBaseURL(t *testing.T) {
 	s.publicURL = "https://ruboxd.example.org/"
 	if got := s.baseURL(r); got != "https://ruboxd.example.org" {
 		t.Errorf("with RUBOXD_BASE_URL = %q", got)
+	}
+}
+
+func TestCreateInviteDoubleSubmit(t *testing.T) {
+	// A double tap sends the same form twice at once: both requests read the
+	// session before either saves it, so the session alone cannot stop the
+	// second. Only one invite may be created.
+	ctx := context.Background()
+	f := newLoginFixture(t)
+	f.addUser(t)
+	cookie := f.signIn(t, "leo_ec", leoPassword)
+	csrf, id := f.invitesForm(t, cookie)
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			f.postInvite(t, cookie, csrf, id)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	q, _ := f.users.InviteQuota(ctx, mustUser(t, f, "leo_ec"))
+	if q.Used != 1 {
+		t.Errorf("one form submitted 4 times at once created %d invites, want 1", q.Used)
 	}
 }

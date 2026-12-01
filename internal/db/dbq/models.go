@@ -33,14 +33,15 @@ type DishAlias struct {
 }
 
 type Invite struct {
-	ID        int64
-	TokenHash []byte
-	CreatedBy int64
-	CreatedAt time.Time
-	ExpiresAt time.Time
-	UsedBy    sql.NullInt64
-	UsedAt    sql.NullTime
-	RevokedAt sql.NullTime
+	ID         int64
+	TokenHash  []byte
+	CreatedBy  int64
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	UsedBy     sql.NullInt64
+	UsedAt     sql.NullTime
+	RevokedAt  sql.NullTime
+	RequestKey sql.NullString
 }
 
 type Meal struct {

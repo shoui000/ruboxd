@@ -261,3 +261,27 @@ func TestInviteQuotaUnderConcurrency(t *testing.T) {
 		t.Errorf("%d invites created concurrently, want %d", ok, UserInviteQuota)
 	}
 }
+
+func TestCreateInviteOnce(t *testing.T) {
+	ctx := context.Background()
+	f := newInviteFixture(t)
+	if _, _, err := f.s.CreateInviteOnce(ctx, f.admin, "form-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.s.CreateInviteOnce(ctx, f.admin, "form-1"); !errors.Is(err, ErrDuplicateRequest) {
+		t.Errorf("same key again: error = %v, want ErrDuplicateRequest", err)
+	}
+	if _, _, err := f.s.CreateInviteOnce(ctx, f.admin, "form-2"); err != nil {
+		t.Errorf("another key: %v", err)
+	}
+	// No key: never a duplicate.
+	for range 2 {
+		if _, _, err := f.s.CreateInviteOnce(ctx, f.admin, ""); err != nil {
+			t.Errorf("empty key: %v", err)
+		}
+	}
+	q, _ := f.s.InviteQuota(ctx, f.admin)
+	if q.Used != 4 {
+		t.Errorf("invites = %d, want 4", q.Used)
+	}
+}
