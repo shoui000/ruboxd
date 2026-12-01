@@ -2,6 +2,7 @@ package scraper
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,6 +23,10 @@ const (
 	maxBodyBytes = 4 << 20
 	maxRedirects = 5
 )
+
+// ErrNotFound is returned when the page does not exist, as happens with day
+// pages the site has not published yet.
+var ErrNotFound = errors.New("page not found")
 
 // Client fetches menus from the RU site, at most one request per Interval.
 type Client struct {
@@ -102,6 +107,10 @@ func (c *Client) get(ctx context.Context, path string) (io.ReadCloser, error) {
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", url, err)
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		resp.Body.Close()
+		return nil, fmt.Errorf("fetch %s: status 404: %w", url, ErrNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()

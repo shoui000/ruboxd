@@ -69,7 +69,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 			}
 			return im.RunFull(ctx)
 		}
-		return serve(ctx, cfg, conn, log)
+		return serve(ctx, cfg, log)
 	case "createadmin":
 		return fmt.Errorf("command %q is not implemented yet", cmd)
 	case "help", "-h", "--help":
@@ -104,8 +104,7 @@ func newImporter(conn *sql.DB, log *slog.Logger) (*importer.Importer, error) {
 	return importer.New(scraper.NewClient(), conn, clock.Real{}, log)
 }
 
-func serve(ctx context.Context, cfg config.Config, _ *sql.DB, log *slog.Logger) error {
-
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           web.NewServer(log),
