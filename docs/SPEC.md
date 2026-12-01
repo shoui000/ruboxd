@@ -82,8 +82,12 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - Fontes de versão: `rss`, `html`, `admin` (edição manual), `report` (relato de usuário promovido pelo admin).
 
 ### 3.5 Normalização de pratos
-- O texto do prato é separado em nome e tags. Tags vêm de parênteses (ex.: "não contém glúten")
-  e de asteriscos (`***` = vegano, `****` = vegetariano).
+- O texto do prato é separado em nome e tags. Tags vêm de parênteses com restrição alimentar (ex.: "não contém glúten",
+  "sem lactose", "vegana") e de asteriscos em qualquer posição (`***` = vegano, `****` = vegetariano). Outros asteriscos
+  saem do nome e vão para o log.
+- Parênteses que não são restrição alimentar fazem parte do nome: "Suco (Caju)" e "Suco (Goiaba)" são pratos diferentes,
+  assim como "Café" e "Café (sem açúcar)". Num parêntese misto ("contém glúten / Caju"), só a restrição vira tag.
+- Tags com grafias diferentes ("nao contem gluten", "vegetariana") viram uma só, na forma canônica.
 - Chave normalizada: minúsculas, sem acentos, espaços colapsados, sem tags.
 - `dishes` guarda um prato por chave. `dish_aliases` permite que o admin junte duplicatas
   ("Frango grelhado" + "Filé de frango grelhado").
