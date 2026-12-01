@@ -359,3 +359,34 @@ func (b *syncBuffer) String() string {
 	defer b.mu.Unlock()
 	return b.b.String()
 }
+
+func TestWebOptionsLimitAttempts(t *testing.T) {
+	// Issue #76: the server must never run without the sign-in and sign-up
+	// limits of SPEC §7.
+	conn, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "x.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	opts := webOptions(config.Defaults(), conn, auth.NewSessionStore(conn, clock.Real{}))
+	for name, tt := range map[string]struct {
+		got  web.Limiter
+		want auth.Limit
+	}{
+		"login per IP":       {opts.LoginPerIP, auth.LoginPerIP},
+		"login per username": {opts.LoginPerUsername, auth.LoginPerUsername},
+		"sign-up per IP":     {opts.SignupPerIP, auth.SignupPerIP},
+	} {
+		l, ok := tt.got.(*auth.Limiter)
+		if !ok || l == nil {
+			t.Errorf("%s: limiter = %#v, want an *auth.Limiter", name, tt.got)
+			continue
+		}
+		if l.Max != tt.want.Max || l.Window != tt.want.Window {
+			t.Errorf("%s: %d per %v, want %+v", name, l.Max, l.Window, tt.want)
+		}
+	}
+	if opts.Sessions == nil || opts.Accounts == nil {
+		t.Error("sessions or accounts missing")
+	}
+}

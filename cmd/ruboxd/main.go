@@ -79,14 +79,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		store := auth.NewSessionStore(conn, clock.Real{})
 		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
-		users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{})
-		users.InviteTTL = cfg.InviteTTL
-		opts := web.Options{
-			SourceURL: cfg.SourceURL,
-			Sessions:  auth.NewSessionManager(store, cfg.SecureCookies),
-			Accounts:  users,
-		}
-		return serve(ctx, cfg, log, opts, together(log, background, cleanup))
+		return serve(ctx, cfg, log, webOptions(cfg, conn, store), together(log, background, cleanup))
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -166,6 +159,22 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 	return func(ctx context.Context) error {
 		return importer.NewScheduler(im).Run(ctx, scraper.SleepContext)
 	}, nil
+}
+
+// webOptions assembles what the web server needs from the configuration
+// and the database.
+func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) web.Options {
+	users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{})
+	users.InviteTTL = cfg.InviteTTL
+	return web.Options{
+		SourceURL: cfg.SourceURL,
+		Sessions:  auth.NewSessionManager(sessions, cfg.SecureCookies),
+		Accounts:  users,
+		// SPEC §7. Kept in memory: a restart clears the counts.
+		LoginPerIP:       auth.LoginPerIP.New(clock.Real{}),
+		LoginPerUsername: auth.LoginPerUsername.New(clock.Real{}),
+		SignupPerIP:      auth.SignupPerIP.New(clock.Real{}),
+	}
 }
 
 // together runs the non-nil tasks side by side and returns when all have
