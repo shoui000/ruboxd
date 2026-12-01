@@ -289,6 +289,57 @@ func TestCloseInterrupted(t *testing.T) {
 	}
 }
 
+func TestCloseInterruptedKeepsRecentRuns(t *testing.T) {
+	// 12:00: serve started a fetch a minute ago and is still on it when
+	// scrape-once starts on the same database (issue #35).
+	im, _, conn := newImporter(t, &fakeFetcher{}, at(12, 0))
+	ctx := context.Background()
+	q := dbq.New(conn)
+	for _, started := range []time.Time{at(11, 59), at(11, 50) /* exactly staleRunAfter */, at(11, 49)} {
+		if _, err := q.StartScrapeRun(ctx, dbq.StartScrapeRunParams{StartedAt: started.UTC(), Source: "html", Url: "/cardapio/2026-11-30"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := im.CloseInterrupted(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := conn.Query(`SELECT status FROM scrape_runs ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, s)
+	}
+	want := []string{"running", "running", "error"}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("statuses (-want +got):\n%s", diff)
+	}
+}
+
+func TestRunFullClosesStaleRuns(t *testing.T) {
+	// A run left open shortly before startup survives CloseInterrupted at
+	// startup, so the next hourly pass must close it.
+	im, _, conn := newImporter(t, &fakeFetcher{}, at(12, 0))
+	ctx := context.Background()
+	if _, err := dbq.New(conn).StartScrapeRun(ctx, dbq.StartScrapeRunParams{StartedAt: at(10, 30).UTC(), Source: "rss", Url: "/rss.xml"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = im.RunFull(ctx) // the fake fetcher's own results do not matter here
+	var status string
+	if err := conn.QueryRow(`SELECT status FROM scrape_runs WHERE id = 1`).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != "error" {
+		t.Errorf("stale run status after RunFull = %q, want error", status)
+	}
+}
+
 // weekFetcher returns many menus and cancels ctx while returning them.
 type weekFetcher struct{ cancel context.CancelFunc }
 

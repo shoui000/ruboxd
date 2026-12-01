@@ -107,7 +107,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - Toda busca vira uma linha em `scrape_runs` (`ok`/`error`/`cancelled`, versões criadas; `url` guarda o caminho no site, como
   `/rss.xml`). Página de dia futuro ainda não publicada (404) conta como `ok` sem versões. A execução completa lê as
   páginas do dia antes do RSS. Linhas que ficaram `running` porque o processo morreu no meio viram `error`
-  ("interrupted") quando o app sobe. Busca interrompida por um desligamento normal fica `cancelled`, que não conta como
+  ("interrupted") quando o app sobe e a cada execução completa, desde que tenham começado há mais de 10 min (uma busca
+  mais nova pode ser de outro processo, como o `serve` enquanto alguém roda o `scrape-once`). Busca interrompida por um desligamento normal fica `cancelled`, que não conta como
   falha. Falhas não param o agendador, e ele só começa depois que o servidor ocupa a porta.
 - `ruboxd scrape-once` roda uma passada completa e sai; `RUBOXD_SCRAPE_ENABLED=false` desliga o agendador do `serve`.
 - Requisições com timeout (20 s por busca, corpo incluído), User-Agent genérico, corpo de no máximo 4 MB e no máximo
@@ -133,7 +134,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   Consequência: se o site mudar o cardápio depois de uma correção do admin, a mudança não aparece até o admin
   refazer a correção; e o RSS nunca substitui uma versão vinda da página do dia, mesmo que o RSS esteja mais novo.
 - O hash ignora grafia. Com o mesmo hash, uma correção do admin (ou a página do dia sobre uma versão do RSS)
-  corrige o nome exibido dos pratos sem criar versão.
+  corrige o nome exibido dos pratos sem criar versão. A página do dia segue a regra da data abaixo (não renomeia um prato
+  publicado numa refeição mais nova); a correção do admin renomeia sempre.
 - Página sem pratos (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e não cria versão.
   Se já havia uma versão, ela continua atual, para as avaliações seguirem apontando para o que foi publicado.
   Página sem pratos e sem aviso não muda nada.
