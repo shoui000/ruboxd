@@ -20,7 +20,7 @@
     {{- with .Invited}}
     <li>Quem {{$.Data.Username}} já convidou continua com a conta ({{range $i, $u := .}}{{if $i}}, {{end}}{{$u}}{{end}}).</li>
     {{- end}}
-    <li>As avaliações continuam; apague as que precisar pela moderação.</li>
+    <li>As avaliações de {{.Username}} continuam.</li>
   </ul>
   {{- with .Error}}
   <p class="form-error" role="alert">{{.}}</p>

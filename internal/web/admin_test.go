@@ -94,7 +94,7 @@ func TestBanFlow(t *testing.T) {
 	page := html.UnescapeString(f.get(t, ana, "/admin/usuarios/"+leoID+"/banir").Body.String())
 	for _, want := range []string{
 		"Banir leo_ec?", "As sessões de leo_ec terminam agora",
-		"O convite ainda não usado é revogado (1).", "Quem leo_ec já convidou continua com a conta (bia_m).",
+		"O convite ainda não usado é revogado (1).", "Quem leo_ec já convidou continua com a conta (bia_m).", "As avaliações de leo_ec continuam.",
 		`name="motivo"`, "Banir leo_ec</button>",
 	} {
 		if !strings.Contains(page, want) {
