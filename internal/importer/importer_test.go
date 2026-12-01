@@ -202,8 +202,8 @@ func TestRunIsRecordedWhenCancelledMidway(t *testing.T) {
 	if err := conn.QueryRow(`SELECT status, finished_at IS NOT NULL FROM scrape_runs`).Scan(&status, &finished); err != nil {
 		t.Fatal(err)
 	}
-	if status != "error" || !finished {
-		t.Errorf("run left as status=%q finished=%v, want a finished error run", status, finished)
+	if status != "cancelled" || !finished {
+		t.Errorf("run left as status=%q finished=%v, want a finished cancelled run (not a failure)", status, finished)
 	}
 }
 

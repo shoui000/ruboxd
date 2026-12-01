@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/shoui000/ruboxd/internal/config"
+	"github.com/shoui000/ruboxd/internal/db"
 )
 
 func discardLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -160,9 +161,61 @@ func TestServeFailsWhenPortIsTaken(t *testing.T) {
 			t.Errorf("serve = %v, want a listen error", err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("serve hung with the port taken and the scheduler running")
+		t.Fatal("serve hung with the port taken")
 	}
-	<-started // the background task did run and was stopped
+	select {
+	case <-started:
+		t.Error("the scheduler started although the port was taken")
+	default:
+	}
+}
+
+func TestServeDoesNotWaitForeverForBackground(t *testing.T) {
+	old := backgroundStopTimeout
+	backgroundStopTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { backgroundStopTimeout = old })
+
+	stuck := make(chan struct{})
+	t.Cleanup(func() { close(stuck) })
+	started := make(chan struct{})
+	bg := func(context.Context) error { close(started); <-stuck; return nil } // ignores ctx
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, config.Config{Addr: "127.0.0.1:0"}, discardLog(), bg) }()
+	<-started
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("serve = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("serve waited forever for a stuck background task")
+	}
+}
+
+func TestSchedulerFollowsScrapeEnabled(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := db.Migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	for _, enabled := range []bool{false, true} {
+		t.Run(fmt.Sprintf("enabled=%v", enabled), func(t *testing.T) {
+			bg, err := scheduler(ctx, config.Config{ScrapeEnabled: enabled}, conn, discardLog())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (bg != nil) != enabled {
+				t.Errorf("scheduler returned a task = %v, want %v", bg != nil, enabled)
+			}
+		})
+	}
 }
 
 func TestServeStopsBackgroundOnCancel(t *testing.T) {

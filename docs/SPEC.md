@@ -81,10 +81,11 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
 - A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
   As janelas valem no horário de Brasília e incluem o início, mas não o fim (09:00 já está fora).
-- Toda busca vira uma linha em `scrape_runs` (`ok`/`error`, versões criadas; `url` guarda o caminho no site, como
+- Toda busca vira uma linha em `scrape_runs` (`ok`/`error`/`cancelled`, versões criadas; `url` guarda o caminho no site, como
   `/rss.xml`). Página de dia futuro ainda não publicada (404) conta como `ok` sem versões. A execução completa lê as
   páginas do dia antes do RSS. Linhas que ficaram `running` porque o processo morreu no meio viram `error`
-  ("interrupted") quando o app sobe. Falhas não param o agendador.
+  ("interrupted") quando o app sobe. Busca interrompida por um desligamento normal fica `cancelled`, que não conta como
+  falha. Falhas não param o agendador, e ele só começa depois que o servidor ocupa a porta.
 - `ruboxd scrape-once` roda uma passada completa e sai; `RUBOXD_SCRAPE_ENABLED=false` desliga o agendador do `serve`.
 - Requisições com timeout (20 s por busca, corpo incluído), User-Agent genérico, corpo de no máximo 4 MB e no máximo
   1 req/s ao site do RU. Redirecionamentos contam como requisições (passam pelo mesmo limite), até 5 por busca; a espera

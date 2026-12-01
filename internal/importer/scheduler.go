@@ -98,8 +98,8 @@ func (s *Scheduler) nextWindowStart(t time.Time) time.Time {
 	for day := range 2 {
 		base := midnight.AddDate(0, 0, day)
 		for _, w := range windows {
-			if s := base.Add(time.Duration(w.start) * time.Minute); s.After(t) {
-				return s
+			if start := base.Add(time.Duration(w.start) * time.Minute); start.After(t) {
+				return start
 			}
 		}
 	}
