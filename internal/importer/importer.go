@@ -10,10 +10,10 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	_ "time/tzdata" // meal windows are in America/Sao_Paulo on any host
 
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/db/dbq"
+	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/menus"
 	"github.com/shoui000/ruboxd/internal/scraper"
 )
@@ -40,16 +40,12 @@ type Importer struct {
 	q     *dbq.Queries
 	clock clock.Clock
 	log   *slog.Logger
-	loc   *time.Location
 }
 
-// New returns an Importer. Times are evaluated in America/Sao_Paulo.
-func New(f Fetcher, conn *sql.DB, clk clock.Clock, log *slog.Logger) (*Importer, error) {
-	loc, err := time.LoadLocation("America/Sao_Paulo")
-	if err != nil {
-		return nil, fmt.Errorf("load timezone: %w", err)
-	}
-	return &Importer{fetch: f, store: menus.NewStore(conn, clk), q: dbq.New(conn), clock: clk, log: log, loc: loc}, nil
+// New returns an Importer. Times are evaluated in America/Sao_Paulo
+// (meals.Location).
+func New(f Fetcher, conn *sql.DB, clk clock.Clock, log *slog.Logger) *Importer {
+	return &Importer{fetch: f, store: menus.NewStore(conn, clk), q: dbq.New(conn), clock: clk, log: log}
 }
 
 // CloseInterrupted marks runs left "running" by a process that died mid-fetch
@@ -74,7 +70,7 @@ func (im *Importer) CloseInterrupted(ctx context.Context) error {
 // It stops early when ctx is cancelled.
 func (im *Importer) RunFull(ctx context.Context) error {
 	var errs []error
-	today := im.clock.Now().In(im.loc)
+	today := im.clock.Now().In(meals.Location)
 	for i := range daysAhead + 1 {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(append(errs, err)...)
@@ -91,7 +87,7 @@ func (im *Importer) RunFull(ctx context.Context) error {
 
 // RunToday imports today's day page.
 func (im *Importer) RunToday(ctx context.Context) error {
-	return im.importDay(ctx, im.clock.Now().In(im.loc).Format(time.DateOnly), false)
+	return im.importDay(ctx, meals.Today(im.clock.Now()), false)
 }
 
 func (im *Importer) importDay(ctx context.Context, date string, future bool) error {
