@@ -82,8 +82,8 @@ func TestParseRSSItems(t *testing.T) {
 		},
 		{
 			name: "feed in ISO-8859-1",
-			xml: append([]byte(`<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel><item><title>Almo`),
-				append([]byte{0xe7}, []byte(`o - 30/11/26</title><description></description></item></channel></rss>`)...)...),
+			xml: append(append([]byte(`<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel><item><title>Almo`), 0xe7),
+				[]byte(`o - 30/11/26</title><description>`+html.EscapeString(`<div class="field-name-body">`+caju+`</div>`)+`</description></item></channel></rss>`)...),
 			want: []string{"2026-11-30 almoco"},
 		},
 		{
@@ -92,10 +92,16 @@ func TestParseRSSItems(t *testing.T) {
 			wantSkipped: []string{"Almoço (Maruípe) - 03/12/26", "Funcionamento do RU"},
 		},
 		{
-			name:    "meal without a date is an error",
-			xml:     []byte("<rss><channel>" + rssItem("Jantar (Goiabeiras)", caju) + rssItem("Almoço - 01/12/26", caju) + "</channel></rss>"),
-			want:    []string{"2026-12-01 almoco"},
-			wantErr: true,
+			name:        "meal without a date is skipped, the others are kept",
+			xml:         []byte("<rss><channel>" + rssItem("Jantar (Goiabeiras)", caju) + rssItem("Almoço - 01/12/26", caju) + "</channel></rss>"),
+			want:        []string{"2026-12-01 almoco"},
+			wantSkipped: []string{"Jantar (Goiabeiras)"},
+		},
+		{
+			name: "item without dishes or notice is skipped",
+			xml: []byte("<rss><channel><item><title>Almoço - 02/12/26</title><description>Resumo do cardápio</description></item>" +
+				rssItem("Jantar - 02/12/26", "") + "</channel></rss>"),
+			wantSkipped: []string{"Almoço - 02/12/26", "Jantar - 02/12/26"},
 		},
 	}
 	for _, tt := range tests {
