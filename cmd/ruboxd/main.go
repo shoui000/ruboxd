@@ -104,7 +104,7 @@ func createAdmin(ctx context.Context, username string, getenv func(string) strin
 	if err != nil {
 		return err
 	}
-	password, err := readPassword(stdin, stderr)
+	password, err := readPassword(ctx, stdin, stderr)
 	if err != nil {
 		return err
 	}
