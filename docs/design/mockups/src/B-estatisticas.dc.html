@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cantina — Estatísticas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&amp;family=Work+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+</style>
+</helmet>
+<div style="width: 390px; height: 1500px; box-sizing: border-box; background: {{ t.paper }}; color: {{ t.ink }}; font-family: 'Work Sans', system-ui, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 4px">
+    <div style="font-family: Fraunces, serif; font-weight: 700; font-size: 26px; font-style: italic; color: {{ t.accent }}">ruboxd</div>
+    <button aria-label="Perfil" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid {{ t.line }}; background: #FFFFFF; color: {{ t.ink }}; font: 600 15px 'Work Sans', sans-serif">DD</button>
+  </header>
+
+  <div style="padding: 12px 16px 0">
+    <h1 style="margin: 0; font-family: Fraunces, serif; font-weight: 500; font-size: 40px; line-height: 1.05">Estatísticas</h1>
+    <p style="margin: 6px 0 0; font-size: 14px; color: {{ t.muted }}">{{ total }} avaliações validadas, desde {{ since }}</p>
+  </div>
+
+  <h2 style="margin: 22px 16px 8px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 400; color: {{ t.muted }}">Por refeição</h2>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 16px">
+    <sc-for list="{{ meals }}" as="m" hint-placeholder-count="3">
+      <div style="padding: 14px 12px; background: #FFFFFF; border: 1px solid {{ m.t.line }}; border-radius: 4px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 13px; color: {{ m.t.muted }}">{{ m.label }}</span>
+        <span style="font-family: Fraunces, serif; font-weight: 700; font-size: 30px; line-height: 1.1; color: {{ m.t.accent }}">{{ m.score }}</span>
+        <span style="font-size: 12px; color: {{ m.t.muted }}">{{ m.count }} aval.</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <section style="margin: 22px 16px 0; padding: 18px; background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px">
+    <h2 style="margin: 0 0 4px; font-family: Fraunces, serif; font-weight: 500; font-size: 22px">Dia da semana</h2>
+    <p style="margin: 0 0 12px; font-size: 12px; color: {{ t.muted }}">Média da nota geral, todas as refeições.</p>
+    <sc-for list="{{ days }}" as="d" hint-placeholder-count="6">
+      <div style="display: grid; grid-template-columns: 36px 1fr 30px; align-items: center; gap: 8px; height: 28px; font-size: 13px">
+        <span style="color: {{ d.t.muted }}">{{ d.label }}</span>
+        <span aria-hidden="true" style="height: 10px; border-radius: 5px; background: {{ d.t.soft }}; overflow: hidden"><span style="display: block; height: 100%; width: {{ d.pct }}%; background: {{ d.t.accent }}"></span></span>
+        <span style="text-align: right; font-weight: 600">{{ d.score }}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <section style="margin: 12px 16px 0; padding: 18px; background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px">
+    <h2 style="margin: 0 0 4px; font-family: Fraunces, serif; font-weight: 500; font-size: 22px">Semana a semana</h2>
+    <p style="margin: 0 0 8px; font-size: 12px; color: {{ t.muted }}">Média semanal das últimas 12 semanas. Escala de 1 a 5.</p>
+    <svg role="img" aria-label="{{ chart.label }}" width="320" height="150" viewBox="0 0 320 150" style="display: block; max-width: 100%">
+      <line x1="24" x2="316" y1="{{ chart.y5 }}" y2="{{ chart.y5 }}" stroke="{{ t.line }}"></line>
+      <line x1="24" x2="316" y1="{{ chart.y3 }}" y2="{{ chart.y3 }}" stroke="{{ t.line }}"></line>
+      <line x1="24" x2="316" y1="{{ chart.y1 }}" y2="{{ chart.y1 }}" stroke="{{ t.line }}"></line>
+      <text x="0" y="{{ chart.y5t }}" font-size="11" fill="{{ t.muted }}" font-family="Work Sans">5</text>
+      <text x="0" y="{{ chart.y3t }}" font-size="11" fill="{{ t.muted }}" font-family="Work Sans">3</text>
+      <text x="0" y="{{ chart.y1t }}" font-size="11" fill="{{ t.muted }}" font-family="Work Sans">1</text>
+      <polyline points="{{ chart.points }}" fill="none" stroke="{{ t.accent }}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+      <circle cx="{{ chart.lastX }}" cy="{{ chart.lastY }}" r="4" fill="{{ t.accent }}"></circle>
+      <text x="{{ chart.labelX }}" y="{{ chart.labelY }}" font-size="13" font-weight="600" fill="{{ t.accent }}" font-family="Work Sans" text-anchor="end">{{ chart.last }}</text>
+    </svg>
+    <div style="display: flex; justify-content: space-between; margin: 4px 0 0 24px; font-size: 11px; color: {{ t.muted }}"><span>{{ chart.first }}</span><span>{{ chart.lastWeek }}</span></div>
+  </section>
+
+  <section style="margin: 12px 16px 0; padding: 18px; background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px">
+    <h2 style="margin: 0 0 12px; font-family: Fraunces, serif; font-weight: 500; font-size: 22px">Sozinho ou acompanhado</h2>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+      <sc-for list="{{ social }}" as="s" hint-placeholder-count="2">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 13px; color: {{ s.t.muted }}">{{ s.label }}</span>
+          <span style="font-family: Fraunces, serif; font-weight: 700; font-size: 34px; line-height: 1.1; color: {{ s.t.accent }}">{{ s.score }}</span>
+          <span style="font-size: 12px; color: {{ s.t.muted }}">{{ s.count }} aval.</span>
+        </div>
+      </sc-for>
+    </div>
+    <p style="margin: 12px 0 0; font-size: 13px; line-height: 1.45">{{ socialText }}</p>
+  </section>
+
+  <h2 style="margin: 24px 16px 8px; font-family: Fraunces, serif; font-weight: 500; font-size: 22px">Esta semana</h2>
+  <div style="margin: 0 16px; background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px">
+    <sc-for list="{{ highlights }}" as="h" hint-placeholder-count="2">
+      <a href="B-prato.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid {{ h.t.line }}; text-decoration: none">
+        <span style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: {{ h.t.muted }}">{{ h.label }}</span>
+          <span style="font-family: Fraunces, serif; font-size: 17px">{{ h.dish }}</span>
+          <span style="font-size: 12px; color: {{ h.t.muted }}">{{ h.when }}</span>
+        </span>
+        <span style="font-family: Fraunces, serif; font-weight: 700; font-size: 22px; color: {{ h.t.accent }}">{{ h.score }}</span>
+      </a>
+    </sc-for>
+  </div>
+  <a href="B-pratos.dc.html" style="margin: 12px 16px 0; font-size: 14px; color: {{ t.muted }}; text-underline-offset: 3px">Ver o ranking completo de pratos</a>
+
+  <div style="flex: 1"></div>
+  <footer style="margin: 16px 16px 0; padding: 12px 0 14px; border-top: 1px solid {{ t.line }}; font-size: 12px; line-height: 1.5; color: {{ t.muted }}">Projeto independente, sem vínculo com a UFES. <a href="https://github.com/shoui000/ruboxd" style="color: {{ t.muted }}; text-underline-offset: 3px">Código-fonte</a> (AGPL-3.0)</footer>
+  <nav aria-label="Principal" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid {{ t.line }}; background: #FFFFFF; padding: 6px 0 10px">
+    <a href="B-hoje.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg>Hoje</a>
+    <a href="B-pratos.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><circle cx="12" cy="13" r="4"></circle></svg>Pratos</a>
+    <a href="#" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.accent }}; font-size: 11px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Estatísticas</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Perfil</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"palette":{"editor":"enum","options":["azulejo","oliva","garrafa","berinjela","tomate"],"default":"berinjela"},"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      azulejo: { accent: '#1F4E8C', soft: '#E6EDF7', paper: '#F7F5F0', line: '#DCD6CB', muted: '#6A5F55', ink: '#1E1A17' },
+      oliva: { accent: '#4F6B2A', soft: '#EBF0E0', paper: '#F8F6EE', line: '#E0DCCB', muted: '#66604E', ink: '#23211A' },
+      garrafa: { accent: '#1E5C4A', soft: '#E2EFEA', paper: '#F6F6F1', line: '#DADBD0', muted: '#5E6359', ink: '#1A1F1C' },
+      berinjela: { accent: '#6B2D5C', soft: '#F2E6EF', paper: '#FAF6F3', line: '#E6DAD6', muted: '#6B5A60', ink: '#26191F' },
+      tomate: { accent: '#B23A27', soft: '#F8E7E2', paper: '#FBF6EE', line: '#E3D5C2', muted: '#6E5D50', ink: '#2A1E16' }
+    };
+    const t = P[this.props.palette] || P.berinjela;
+    const fmt = (x) => x.toFixed(1).replace('.', ',');
+    // Bars start at 1, the lowest possible score (0,5 rounds into the first star).
+    const pct = (x) => Math.round(((x - 1) / 4) * 100);
+    const days = [['seg', 3.2], ['ter', 3.5], ['qua', 3.1], ['qui', 3.6], ['sex', 3.9], ['sáb', 3.3]].map(([label, v]) => ({ t, label, score: fmt(v), pct: pct(v) }));
+
+    const weeks = [3.1, 3.3, 3.2, 3.6, 3.4, 3.0, 2.8, 3.2, 3.5, 3.7, 3.6, 3.8];
+    const x0 = 30, x1 = 300, top = 10, bottom = 140;
+    const y = (v) => Math.round(bottom - ((v - 1) / 4) * (bottom - top));
+    const xs = weeks.map((_, i) => Math.round(x0 + (i * (x1 - x0)) / (weeks.length - 1)));
+    const last = weeks[weeks.length - 1];
+    const chart = {
+      points: weeks.map((v, i) => xs[i] + ',' + y(v)).join(' '),
+      y5: y(5), y3: y(3), y1: y(1), y5t: y(5) + 4, y3t: y(3) + 4, y1t: y(1) + 4,
+      lastX: xs[xs.length - 1], lastY: y(last), labelX: xs[xs.length - 1] - 8, labelY: y(last) - 10,
+      last: fmt(last), first: '8 set.', lastWeek: '24 nov.',
+      label: 'Média semanal de 8 set. a 24 nov.: começou em 3,1, caiu para 2,8 em 20 out. e terminou em 3,8.'
+    };
+    return {
+      t,
+      total: '1.284',
+      since: '8 set.',
+      meals: [['Desjejum', 3.6, 212], ['Almoço', 3.4, 701], ['Jantar', 3.1, 371]].map(([label, v, count]) => ({ t, label, score: fmt(v), count })),
+      days,
+      chart,
+      social: [['Sozinho', 3.1, 498], ['Acompanhado', 3.6, 786]].map(([label, v, count]) => ({ t, label, score: fmt(v), count })),
+      socialText: 'Quem come acompanhado dá, em média, meia estrela a mais.',
+      highlights: [
+        { label: 'Melhor prato da semana', dish: 'Grão-de-bico ao curry', when: 'almoço de 30 nov. · 12 aval.', score: '4,4' },
+        { label: 'Pior prato da semana', dish: 'Frango grelhado à mostarda', when: 'almoço de 2 dez. · 15 aval.', score: '2,1' }
+      ].map((x) => ({ ...x, t }))
+    };
+  }
+}
+</script>
+</body>
+</html>

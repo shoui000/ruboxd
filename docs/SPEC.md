@@ -175,6 +175,9 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - Com menos de N avaliações não há média: a página explica que a nota aparece a partir de N, e na lista o prato fica
     no fim, sem posição.
 - Social: nota média sozinho vs. acompanhado; "com quem mais comeu" (no próprio perfil).
+- Tela Estatísticas (celular, de cima para baixo): média por refeição (3 cards), média por dia da semana (barras),
+  evolução semanal das últimas 12 semanas (linha), sozinho × acompanhado e o melhor e o pior prato da semana
+  (só entre pratos com pelo menos N avaliações na semana), com link para o ranking completo em Pratos.
 
 ## 6. Fotos e armazenamento
 
@@ -334,6 +337,11 @@ O modo escuro está definido no `tokens.css` como **provisório** e ainda precis
   nome em Fraunces, "servido N vezes · último DD mmm." e a tag; à direita, a média em Fraunces 22px `--accent` e a contagem.
 - **Barras de distribuição**: trilho `--accent-soft` com 10px de altura e cantos arredondados, preenchimento `--accent`,
   rótulo da faixa à esquerda e a contagem à direita.
+- **Gráfico de linha** (evolução semanal): Chart.js (§1) com uma linha `--accent` de 2px, grade horizontal em `--line`
+  só em 1, 3 e 5, sem legenda, e o último valor destacado com ponto e rótulo. A escala é fixa de 1 a 5. O `<canvas>` tem
+  `aria-label` com o resumo da série e uma tabela com os mesmos dados para leitores de tela e para quem está sem JavaScript.
+- **Barras horizontais** (média por dia da semana): trilho `--accent-soft` de 10px, preenchimento `--accent` com a escala
+  começando em 1, rótulo à esquerda e o valor à direita.
 - **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
 
 ### 11.3 Layout

@@ -22,6 +22,7 @@ Prévias:
 - `mockups/B-cadastro.html`: cadastro com convite válido. Estados: `B-cadastro-username.html` (usuário já existe), `B-cadastro-expirado.html`, `B-cadastro-revogado.html` e `B-cadastro-usado.html` (convite inválido, sem formulário).
 - `mockups/B-pratos.html`: lista de pratos (filtro "Opção", ordem pela nota do prato). `B-pratos-refeicao.html`: ordem pela nota das refeições.
 - `mockups/B-prato.html`: página do prato. `B-prato-poucas.html`: prato com menos de 3 avaliações (sem média).
+- `mockups/B-estatisticas.html`: tela Estatísticas no celular.
 
 Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 
@@ -54,6 +55,7 @@ node render.mjs mockups/src/B-pratos.dc.html mockups/B-pratos.html
 node render.mjs mockups/src/B-pratos.dc.html mockups/B-pratos-refeicao.html '{"sort":"refeicao"}'
 node render.mjs mockups/src/B-prato.dc.html mockups/B-prato.html
 node render.mjs mockups/src/B-prato.dc.html mockups/B-prato-poucas.html '{"state":"poucas"}'
+node render.mjs mockups/src/B-estatisticas.dc.html mockups/B-estatisticas.html
 ```
 
 O terceiro argumento sobrescreve o estado inicial da tela (JSON) e o quarto, as props.
