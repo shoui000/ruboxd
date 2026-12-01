@@ -218,6 +218,7 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` (configurável para desenvolvimento local).
   - Cookie `ruboxd_session`; a sessão dura 30 dias (a maioria entra pelo celular, na fila) e fica na tabela `sessions`.
   - `/static/` e `/healthz` não abrem sessão.
+  - As sessões vencidas são apagadas quando o app sobe e depois de hora em hora.
 - CSRF: token por sessão (32 bytes aleatórios) em todo POST, no campo `csrf_token` dos formulários ou no cabeçalho
   `X-CSRF-Token` do HTMX (via `hx-headers`). Sem o token certo, a resposta é 403.
 - Rate limit no login e no cadastro (por IP e por username).
