@@ -3,6 +3,10 @@
 Regras para qualquer agente (Claude Code, Codex, etc.) ou pessoa que trabalhe neste repositório.
 A especificação do produto está em [`docs/SPEC.md`](docs/SPEC.md). Leia antes de mudar comportamento.
 
+O projeto é principalmente vibecodado (veja o [README](README.md#feito-com-ia)): a maior parte do trabalho é feita por
+agentes. Por isso estas regras são a principal garantia de qualidade. Siga todas, sem atalhos, e diga no PR o que não
+conseguiu verificar.
+
 ## Projeto
 
 **ruboxd**: site fechado (só por convite) para avaliar as refeições do RU da UFES Goiabeiras.
@@ -84,7 +88,7 @@ Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, co
 
 - Mudanças de esquema **só por migration nova** em `internal/db/migrations/` (goose).
   **Nunca edite uma migration que já está na `main`.**
-- Queries SQL em `internal/db/queries/` e código gerado com `sqlc generate`. Commite o código gerado.
+- Queries SQL em `internal/db/queries/` e código gerado com `make generate` (o sqlc fica no módulo à parte `tools/go.mod`). Commite o código gerado.
   Nunca edite à mão os arquivos gerados.
 - Use sempre queries parametrizadas. Nunca monte SQL concatenando strings.
 - Notas são inteiros de 1 a 10 (`rating_x2`). A conversão para 0,5–5 acontece só na camada de apresentação.
