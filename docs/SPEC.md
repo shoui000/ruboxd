@@ -156,7 +156,10 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 ## 4. Reviews
 
 - **Uma review por usuário por refeição**, editável. Ela abre a partir do início da refeição
-  (padrões configuráveis: desjejum 06:30, almoço 10:30, jantar 17:00) e não tem prazo para fechar.
+  (padrões configuráveis em `RUBOXD_MEAL_OPENS`: desjejum 06:30, almoço 10:30, jantar 17:00) e não tem prazo para fechar.
+  O início vale no horário de Brasília e é inclusivo: às 10:30 o almoço já está aberto. Refeição de dia passado fica aberta;
+  de dia futuro, fechada.
+  A tela Hoje abre na aba da última refeição que já começou (antes das 06:30, no desjejum).
 - **Nota geral obrigatória**: 0,5 a 5 em passos de 0,5 (guardada como inteiro 1–10).
 - **Avaliação rápida opcional por componente**: mesma escala, um valor por prato servido.
 - **Comentário** opcional (até 2000 caracteres).
@@ -289,7 +292,8 @@ docker-compose.yml
 ## 10. Configuração (env)
 
 `RUBOXD_ADDR` (:8080), `RUBOXD_DATA_DIR` (/data), `RUBOXD_SECURE_COOKIES` (true),
-`RUBOXD_BASE_URL`, `RUBOXD_SOURCE_URL` (https://github.com/shoui000/ruboxd), `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true).
+`RUBOXD_BASE_URL`, `RUBOXD_SOURCE_URL` (https://github.com/shoui000/ruboxd), `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true),
+`RUBOXD_MEAL_OPENS` (06:30,10:30,17:00: início do desjejum, do almoço e do jantar, em horário de Brasília e em ordem crescente).
 
 ## 11. Design
 
