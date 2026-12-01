@@ -27,6 +27,9 @@ Prévias:
 - `mockups/B-convites.html`: convites (1 de 2 usados). `B-convites-gerado.html`: link recém-gerado. `B-convites-esgotado.html`: cota esgotada.
 - `mockups/B-admin.html`: admin, aba Pendentes. `B-admin-usuarios.html`: árvore de convites. `B-admin-banir.html`: confirmação de banimento.
 
+- `mockups/B-temas.html`: os componentes do SPEC §11.2 desenhados só com os tokens, nos temas claro e escuro
+  (`B-temas.html#escuro`, ou os dois juntos em `B-temas-lado-a-lado.html`). Escrita à mão, sem fonte no canvas.
+
 Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 
 ## Canvas

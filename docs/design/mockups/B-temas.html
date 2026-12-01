@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cantina — Temas claro e escuro</title>
+<!--
+  Prévia dos componentes do SPEC §11.2 usando SÓ os tokens de ../tokens.css
+  (nenhuma cor solta). Abra com #escuro no fim do endereço para o tema escuro,
+  ou veja B-temas-lado-a-lado.html. Escrita à mão: não vem do canvas.
+-->
+<link rel="stylesheet" href="../tokens.css">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&amp;family=Work+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<script>
+  // Fixes the theme for the preview: #escuro or #claro, regardless of the system setting.
+  document.documentElement.dataset.theme = location.hash === '#escuro' ? 'dark' : 'light';
+</script>
+<style>
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 var(--fs-body) var(--font-body); }
+  main { width: 390px; box-sizing: border-box; padding: 16px var(--gutter) 0; }
+  h1 { margin: 0; font: 500 var(--fs-h1-mobile)/1.05 var(--font-display); }
+  h2 { margin: 24px 0 8px; font: 400 var(--fs-label) var(--font-body); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .logo { font: italic 700 26px var(--font-display); color: var(--accent); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 16px 18px; }
+  .label { font-size: var(--fs-label); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .item { padding: 8px 0; }
+  .row { display: flex; align-items: baseline; gap: 6px; }
+  .dish { font: 400 var(--fs-dish) var(--font-display); }
+  .leader { flex: 1; border-bottom: 2px dotted var(--dot); transform: translateY(-4px); }
+  .avg { font-weight: 600; color: var(--accent); }
+  .tag { font-size: 12px; font-style: italic; color: var(--tag-veg); }
+  .score { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-top: 12px; background: var(--accent); color: var(--on-accent); border-radius: var(--radius-card); }
+  .score b { font: 700 42px/1 var(--font-display); }
+  .score a { margin-left: auto; display: flex; align-items: center; height: var(--touch); padding: 0 16px; border-radius: var(--radius-pill); background: var(--surface); color: var(--accent); font-weight: 600; text-decoration: none; }
+  .stars { display: flex; gap: 6px; align-items: center; }
+  .stars svg { width: 36px; height: 36px; }
+  .full { fill: var(--accent); stroke: var(--accent); }
+  .half { stroke: var(--accent); }
+  .empty { fill: none; stroke: var(--star-empty); }
+  .stars span { margin-left: 8px; font: 700 32px var(--font-display); color: var(--accent); }
+  .btn { display: block; width: 100%; height: 52px; border: 0; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font: 600 16px var(--font-body); }
+  .btn-2 { margin-top: 8px; background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field input { height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); font: 400 17px var(--font-body); }
+  .help { font-size: var(--fs-small); color: var(--muted); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { height: 36px; padding: 0 14px; display: flex; align-items: center; border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface); font-size: 14px; }
+  .chip[aria-current] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .pill { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 13px; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+  .pill.off { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+  .bar { display: grid; grid-template-columns: 32px 1fr 28px; gap: 8px; align-items: center; height: 24px; font-size: 13px; }
+  .track { height: 10px; border-radius: 5px; background: var(--accent-soft); overflow: hidden; }
+  .track i { display: block; height: 100%; background: var(--accent); }
+  .radio { display: flex; gap: 16px; font-size: 15px; }
+  .radio label { display: flex; align-items: center; gap: 8px; }
+  .radio span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--star-empty); box-sizing: border-box; }
+  .radio .on { border: 6px solid var(--accent); }
+  .review { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .review p { margin: 4px 0; font: italic 16px/1.4 var(--font-display); }
+  .photo { width: 72px; height: 72px; border-radius: var(--radius-card); background: var(--photo-placeholder); color: var(--muted); font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  footer { margin-top: 24px; padding: 12px 0 14px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--muted); }
+  footer a { color: var(--muted); text-underline-offset: 3px; }
+  nav.bottom { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(-1 * var(--gutter)); border-top: 1px solid var(--line); background: var(--surface); padding: 10px 0 12px; font-size: 11px; text-align: center; color: var(--muted); }
+  nav.bottom b { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo">ruboxd</div>
+  <h1 id="title">Tema</h1>
+
+  <h2>Item do cardápio</h2>
+  <div class="card">
+    <div class="item"><div class="label">Opção</div><div class="row"><span class="dish">Grão-de-bico ao curry</span><span class="leader"></span><span class="avg">4,2</span></div><div class="tag">vegano</div></div>
+    <div class="item"><div class="label">Sobremesa</div><div class="row"><span class="dish">Banana</span><span class="leader"></span><span class="avg">2,9</span></div></div>
+  </div>
+  <div class="score"><b>3,5</b><span style="font-size: 13px; line-height: 1.35">média de 42 avaliações<br>você ainda não avaliou</span><a href="#">Avaliar</a></div>
+
+  <h2>Nota (entrada) e radio</h2>
+  <div class="stars" role="img" aria-label="3,5 de 5 estrelas">
+    <svg viewBox="0 0 24 24"><path class="full" d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z"/></svg>
+    <svg viewBox="0 0 24 24"><path class="full" d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z"/></svg>
+    <svg viewBox="0 0 24 24"><path class="full" d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z"/></svg>
+    <svg viewBox="0 0 24 24"><defs><clipPath id="h"><rect width="12" height="24"/></clipPath></defs><path class="empty" d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z"/><path class="full" clip-path="url(#h)" d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z"/></svg>
+    <svg viewBox="0 0 24 24"><path class="empty" stroke-width="1.5" d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z"/></svg>
+    <span>3,5</span>
+  </div>
+  <div class="radio" style="margin-top: 12px"><label><span class="on"></span>Versão atual</label><label><span></span>Versão das 10:40</label></div>
+
+  <h2>Botões e campo</h2>
+  <button class="btn">Enviar avaliação</button>
+  <button class="btn btn-2">Promover a cardápio oficial</button>
+  <label class="field" style="margin-top: 14px"><span class="label">Usuário</span><input value="ana.l"><span class="help">3 a 20 caracteres: letras minúsculas, números, ponto e _.</span></label>
+
+  <h2>Filtros, pílulas e barras</h2>
+  <div class="chips"><span class="chip">Todos</span><span class="chip" aria-current="page">Opção</span><span class="chip">Sobremesa</span></div>
+  <p style="margin: 12px 0"><span class="pill">pendente</span> <span class="pill off">usado</span> <span class="pill off">expirado</span></p>
+  <div class="bar"><span class="help">★ 5</span><span class="track"><i style="width: 100%"></i></span><span>14</span></div>
+  <div class="bar"><span class="help">★ 3</span><span class="track"><i style="width: 50%"></i></span><span>7</span></div>
+  <div class="bar"><span class="help">★ 1</span><span class="track"><i style="width: 8%"></i></span><span>1</span></div>
+
+  <h2>Avaliação na lista</h2>
+  <div class="review" style="display: flex; gap: 12px">
+    <div class="photo">[foto]</div>
+    <div style="flex: 1"><div style="display: flex; justify-content: space-between; font-size: 14px"><strong>ana.l</strong><span class="avg">★ 4,0</span></div><p>“O curry estava ótimo.”</p><div class="help" style="font-size: 12px">almoçou com leo_ec e +1</div></div>
+  </div>
+
+  <footer>Projeto independente, sem vínculo com a UFES. <a href="https://github.com/shoui000/ruboxd">Código-fonte</a> (AGPL-3.0)</footer>
+  <nav class="bottom"><span>Hoje</span><b>Pratos</b><span>Estatísticas</span><span>Perfil</span></nav>
+</main>
+<script>
+  document.getElementById('title').textContent = location.hash === '#escuro' ? 'Tema escuro' : 'Tema claro';
+</script>
+</body>
+</html>
