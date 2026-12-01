@@ -56,8 +56,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	username := r.PostFormValue("username")
 	password := r.PostFormValue("password")
 	ipKey := "ip:" + clientIP(r)
-	userKey := "user:" + auth.NormalizeUsername(username)
-	d := loginData{Username: username}
+	// Only a well-formed username is a limiter key: a made-up one cannot
+	// exist, and keying on it would let a script fill the limiter's map with
+	// huge strings. The IP still counts.
+	userKey := ""
+	if u := auth.NormalizeUsername(username); auth.ValidateUsername(u) == nil {
+		userKey = "user:" + u
+	}
+	d := loginData{}
+	if len(username) <= maxEchoedUsername {
+		d.Username = username // never echo a huge value back
+	}
 
 	// Blocked: answer without checking the password (SPEC §7).
 	if blocked(s.loginPerIP, ipKey) || blocked(s.loginPerUser, userKey) {
@@ -83,7 +92,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.loginPerUser != nil {
+	if s.loginPerUser != nil && userKey != "" {
 		s.loginPerUser.Reset(userKey) // a right login clears the username's count
 	}
 	// A new session token at sign-in, so a token planted before the login
@@ -103,8 +112,13 @@ func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) 
 	http.Error(w, "Erro interno.", http.StatusInternalServerError)
 }
 
+// maxEchoedUsername bounds the username written back into the form after
+// an error; valid ones have at most 20 characters.
+const maxEchoedUsername = 64
+
+// blocked and fail ignore a nil Limiter and an empty key.
 func blocked(l Limiter, key string) bool {
-	if l == nil {
+	if l == nil || key == "" {
 		return false
 	}
 	b, _ := l.Blocked(key)
@@ -112,7 +126,7 @@ func blocked(l Limiter, key string) bool {
 }
 
 func fail(l Limiter, key string) {
-	if l != nil {
+	if l != nil && key != "" {
 		l.Fail(key)
 	}
 }

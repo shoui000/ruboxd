@@ -261,3 +261,25 @@ func TestLoginWithoutLimiters(t *testing.T) {
 		t.Errorf("right password without limiters = %d", rec.Code)
 	}
 }
+
+func TestLoginLimiterKeysAreBounded(t *testing.T) {
+	// A made-up huge username must not become a limiter key: the map would
+	// keep it in memory (up to 32 MB per form). Malformed usernames cannot
+	// exist, so only the IP counts.
+	f := newLoginFixture(t)
+	cookie, tok := f.openLogin(t)
+	huge := strings.Repeat("a", 1<<20)
+	if rec := f.post(t, cookie, url.Values{"csrf_token": {tok}, "username": {huge}, "password": {"qualquer-coisa"}}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
+	}
+	if len(f.byUser.fails) != 0 {
+		t.Errorf("a malformed username was counted (key of %d bytes)", len(f.byUser.fails[0]))
+	}
+	if len(f.byIP.fails) != 1 {
+		t.Errorf("IP failures = %d, want 1", len(f.byIP.fails))
+	}
+	// The page does not echo a megabyte back either.
+	if rec := f.post(t, cookie, url.Values{"csrf_token": {tok}, "username": {huge}, "password": {"x"}}); rec.Body.Len() > 64<<10 {
+		t.Errorf("error page is %d bytes: it echoed the huge username", rec.Body.Len())
+	}
+}
