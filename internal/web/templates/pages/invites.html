@@ -21,10 +21,30 @@
     {{- range .}}<span{{if .}} class="used"{{end}}></span>{{end}}
   </div>
   {{- end}}
+  {{- if .CanMore}}
+  <form method="post" action="/convites">
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+    <input type="hidden" name="form_id" value="{{.FormID}}">
+    <button class="btn btn-block" type="submit">Gerar convite</button>
+  </form>
+  {{- else}}
+  <button class="btn btn-block" type="button" disabled aria-describedby="quota-note">Gerar convite</button>
+  {{- end}}
   {{- if .Exhausted}}
   <p class="muted" id="quota-note">Você já usou seus {{.Quota.Limit}} convites. Convites que expiraram ou foram cancelados não voltam para a cota.</p>
   {{- end}}
 </section>
+{{- with .NewLink}}
+<section class="card secret" role="status">
+  <h2>Convite criado</h2>
+  <label class="field">
+    <span>Link do convite</span>
+    <input id="invite-link" class="mono" readonly value="{{.}}">
+  </label>
+  <button class="btn btn-block" type="button" data-copy="invite-link">Copiar link</button>
+  <p><strong>Este link aparece só agora.</strong> Copie e mande para a pessoa: depois de sair desta página não dá para ver de novo.</p>
+</section>
+{{- end}}
 <h2 class="section-label">Seus convites</h2>
 {{- if .Rows}}
 <ul class="card invite-list">
@@ -41,3 +61,4 @@
 <p class="small muted">Perdeu um link ou mandou para a pessoa errada? Fale com quem administra o site para cancelar o convite.</p>
 {{- end}}
 {{end}}
+{{define "scripts"}}<script src="{{static "copy.js"}}" defer></script>{{end}}

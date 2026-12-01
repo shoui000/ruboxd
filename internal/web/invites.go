@@ -1,9 +1,15 @@
 package web
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
+	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/shoui000/ruboxd/internal/accounts"
@@ -18,6 +24,8 @@ type inviteRow struct {
 }
 
 type invitesData struct {
+	FormID    string // one-time id of the "Gerar convite" form
+	NewLink   string // the link of the invite just created, shown once
 	Quota     accounts.Quota
 	Dots      []bool // one per invite of the quota, true when used
 	TTLDays   int
@@ -49,6 +57,10 @@ func inviteRowFor(inv accounts.Invite, now time.Time) inviteRow {
 
 // handleInvites shows the user's invite quota and invites (SPEC §2).
 func (s *Server) handleInvites(w http.ResponseWriter, r *http.Request) {
+	s.handleInvitesWith(w, r, "")
+}
+
+func (s *Server) handleInvitesWith(w http.ResponseWriter, r *http.Request, newLink string) {
 	ctx := r.Context()
 	user := userFrom(r)
 	quota, err := s.accounts.InviteQuota(ctx, *user)
@@ -63,6 +75,7 @@ func (s *Server) handleInvites(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.clock.Now()
 	d := invitesData{
+		NewLink:   newLink,
 		Quota:     quota,
 		TTLDays:   int(math.Round(s.accounts.InviteLifetime().Hours() / 24)),
 		CanMore:   quota.Unlimited || quota.Left() > 0,
@@ -76,7 +89,71 @@ func (s *Server) handleInvites(w http.ResponseWriter, r *http.Request) {
 	for _, inv := range invs {
 		d.Rows = append(d.Rows, inviteRowFor(inv, now))
 	}
+	s.invitesPage(w, r, d)
+}
+
+func (s *Server) invitesPage(w http.ResponseWriter, r *http.Request, d invitesData) {
+	if d.CanMore {
+		// A fresh id per page: resubmitting an old form (F5 after
+		// creating) must not spend another invite of the quota.
+		id, err := randomID()
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.sessions.Put(r.Context(), sessionInviteForm, id)
+		d.FormID = id
+	}
 	p := s.pageFor(r, "Convites", "convites")
 	p.Data = d
 	s.page(w, r, http.StatusOK, "invites", p)
+}
+
+// sessionInviteForm holds the id of the last "Gerar convite" form shown.
+const sessionInviteForm = "invite_form"
+
+func randomID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("random id: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b[:]), nil
+}
+
+// handleCreateInvite creates an invite and shows its link once (ADR 0001:
+// only the hash is stored, so the link cannot be shown again). The page is
+// the POST's answer, not a redirect: keeping the token for a later GET
+// would put it in the session table.
+func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	want := s.sessions.PopString(ctx, sessionInviteForm)
+	if got := r.PostFormValue("form_id"); want == "" || subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+		// An old form (resubmitted with F5, or a second tab): create nothing.
+		http.Redirect(w, r, "/convites", http.StatusSeeOther)
+		return
+	}
+	user := userFrom(r)
+	token, _, err := s.accounts.CreateInvite(ctx, *user)
+	if errors.Is(err, accounts.ErrQuotaExhausted) {
+		http.Redirect(w, r, "/convites", http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.log.InfoContext(ctx, "invite created", slog.Int64("user_id", user.ID))
+	s.handleInvitesWith(w, r, s.baseURL(r)+"/cadastro?convite="+token)
+}
+
+// baseURL is RUBOXD_BASE_URL, or the address the request came to.
+func (s *Server) baseURL(r *http.Request) string {
+	if s.publicURL != "" {
+		return strings.TrimRight(s.publicURL, "/")
+	}
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
 }
