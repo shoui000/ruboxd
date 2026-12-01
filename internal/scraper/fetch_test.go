@@ -3,6 +3,7 @@ package scraper
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/charmap"
 
 	"github.com/shoui000/ruboxd/internal/clock"
 )
@@ -22,6 +25,13 @@ type fakeSite struct {
 	paths    []string
 	agents   []string
 	handlers map[string]http.HandlerFunc
+}
+
+// handle sets the handler for path; safe while the server is running.
+func (fs *fakeSite) handle(path string, h http.HandlerFunc) {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	fs.handlers[path] = h
 }
 
 func newFakeSite(t *testing.T) (*fakeSite, *httptest.Server) {
@@ -130,23 +140,23 @@ func TestClientRateLimit(t *testing.T) {
 
 func TestClientErrors(t *testing.T) {
 	site, srv := newFakeSite(t)
-	site.handlers["/cardapio/2026-12-01"] = func(w http.ResponseWriter, _ *http.Request) {
+	site.handle("/cardapio/2026-12-01", func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
-	}
-	site.handlers["/cardapio/2026-12-02"] = func(w http.ResponseWriter, _ *http.Request) {
+	})
+	site.handle("/cardapio/2026-12-02", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(strings.Repeat("a", maxBodyBytes+10)))
-	}
-	site.handlers["/cardapio/2026-12-05"] = func(w http.ResponseWriter, r *http.Request) {
+	})
+	site.handle("/cardapio/2026-12-05", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, r.URL.Path, http.StatusFound) // loops forever
-	}
+	})
 	slow := make(chan struct{})
 	t.Cleanup(func() { close(slow) })
-	site.handlers["/cardapio/2026-12-03"] = func(_ http.ResponseWriter, r *http.Request) {
+	site.handle("/cardapio/2026-12-03", func(_ http.ResponseWriter, r *http.Request) {
 		select {
 		case <-slow:
 		case <-r.Context().Done():
 		}
-	}
+	})
 
 	tests := []struct {
 		name    string
@@ -159,7 +169,7 @@ func TestClientErrors(t *testing.T) {
 		{name: "not found", date: "2026-11-29", wantErr: "status 404"},
 		{name: "server error", date: "2026-12-01", wantErr: "status 500"},
 		{name: "oversized page", date: "2026-12-02", wantErr: "larger than"},
-		{name: "timeout", date: "2026-12-03", timeout: 50 * time.Millisecond, wantErr: "Timeout"},
+		{name: "timeout", date: "2026-12-03", timeout: 50 * time.Millisecond, wantErr: "deadline exceeded"},
 		{name: "too many redirects", date: "2026-12-05", wantErr: "redirects"},
 		{name: "cancelled context", date: "2026-11-30", wantErr: "/cardapio/2026-11-30: wait: context canceled", ctx: func() context.Context {
 			ctx, cancel := context.WithCancel(context.Background())
@@ -171,7 +181,8 @@ func TestClientErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c, _ := testClient(srv.URL)
 			if tt.timeout > 0 {
-				c.HTTP.Timeout = tt.timeout
+				c.Timeout = tt.timeout
+				c.Interval = 0 // the deadline adds maxRedirects × Interval
 			}
 			ctx := context.Background()
 			if tt.ctx != nil {
@@ -190,9 +201,9 @@ func TestClientErrors(t *testing.T) {
 
 func TestClientRedirectIsRateLimited(t *testing.T) {
 	site, srv := newFakeSite(t)
-	site.handlers["/cardapio/2026-12-01"] = func(w http.ResponseWriter, r *http.Request) {
+	site.handle("/cardapio/2026-12-01", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/cardapio/2026-11-30", http.StatusMovedPermanently)
-	}
+	})
 	c, waits := testClient(srv.URL)
 	if _, _, err := c.Day(context.Background(), "2026-12-01"); err != nil {
 		t.Fatal(err)
@@ -208,6 +219,63 @@ func TestClientRedirectIsRateLimited(t *testing.T) {
 		if ua != userAgent {
 			t.Errorf("User-Agent = %q, want %q", ua, userAgent)
 		}
+	}
+}
+
+func TestClientRedirectLimit(t *testing.T) {
+	site, srv := newFakeSite(t)
+	// /chain/N redirects to /chain/N-1; /chain/0 redirects to the real page.
+	for n := range 7 {
+		path, next := fmt.Sprintf("/chain/%d", n), fmt.Sprintf("/chain/%d", n-1)
+		if n == 0 {
+			next = "/cardapio/2026-11-30"
+		}
+		site.handle(path, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, next, http.StatusFound)
+		})
+	}
+	tests := []struct {
+		redirects int
+		wantErr   bool
+	}{{5, false}, {6, true}}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%d redirects", tt.redirects), func(t *testing.T) {
+			c, _ := testClient(srv.URL)
+			body, _, err := c.get(context.Background(), fmt.Sprintf("/chain/%d", tt.redirects-1))
+			if err == nil {
+				body.Close()
+			}
+			if (err != nil) != tt.wantErr {
+				t.Errorf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestClientDayInLatin1(t *testing.T) {
+	site, srv := newFakeSite(t)
+	page, err := os.ReadFile("testdata/cardapio-2026-11-30.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	latin1, err := encoding.ReplaceUnsupported(charmap.ISO8859_1.NewEncoder()).Bytes(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site.handle("/cardapio/2026-12-01", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=ISO-8859-1")
+		_, _ = w.Write(latin1)
+	})
+	c, _ := testClient(srv.URL)
+	day, _, err := c.Day(context.Background(), "2026-12-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(day) != 3 || day[1].Kind != Almoco || day[1].Items[0].Component != "salada" {
+		t.Fatalf("unexpected day page: %+v", day)
+	}
+	if got := day[2].Items[2].Dish.Name; got != "Almôndegas ao Sugo" {
+		t.Errorf("dish name = %q, want the accents decoded", got)
 	}
 }
 

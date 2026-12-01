@@ -37,8 +37,9 @@ const (
 	Unchanged  Result = iota // same content as the current version; last_seen_at updated
 	NewVersion               // content changed (or first import): a new current version
 	NoticeOnly               // no dishes published; only the meal notice was stored
-	Superseded               // different content, but the current version comes from a higher-priority source; nothing changed
+	Superseded               // the current version or notice comes from a higher-priority source; nothing changed
 	Empty                    // no dishes and no notice (e.g. a blank page); nothing changed
+	Renamed                  // admin/report with the same content: only dish names were corrected
 )
 
 // Store writes menus to the database.
@@ -51,13 +52,17 @@ type Store struct {
 func NewStore(conn *sql.DB, clk clock.Clock) *Store { return &Store{db: conn, clock: clk} }
 
 // Save records one imported meal. Rules (SPEC §3.4):
-//   - same hash as the current version: only last_seen_at changes;
+//   - same hash as the current version: only last_seen_at changes, except
+//     that admin/report (Renamed) or a source above the current one fix the
+//     spelling of the dish names;
 //   - different hash: a new version becomes current and the old one is kept,
 //     unless the current version comes from a higher-priority source
 //     (rss < html < admin, report);
 //   - no dishes (e.g. meal cancelled): the notice is stored and the current
 //     version, if any, stays, so reviews keep pointing at what was published;
-//   - no dishes and no notice: nothing changes.
+//   - no dishes and no notice: nothing changes;
+//   - the notice follows its own source: a lower-priority source never
+//     writes or clears a notice written by a higher one.
 //
 // by is the user behind an admin or report version; it is required for those
 // sources and must be empty for the scraper.
@@ -109,30 +114,56 @@ func (s *Store) save(ctx context.Context, q *dbq.Queries, m scraper.Menu, src So
 	if err != nil {
 		return 0, fmt.Errorf("upsert meal: %w", err)
 	}
+	meal, err := q.GetMeal(ctx, dbq.GetMealParams{Date: m.Date, Kind: string(m.Kind)})
+	if err != nil {
+		return 0, fmt.Errorf("get meal: %w", err)
+	}
+
+	// The notice follows its own source: a lower-priority source never
+	// writes or clears a notice written by a higher one, also when its menu
+	// ends up discarded.
+	noticeAllowed := priority[src] >= priority[Source(meal.NoticeSource)]
+	if noticeAllowed && m.Notice != meal.Notice {
+		noticeSrc := string(src)
+		if m.Notice == "" {
+			noticeSrc = "" // cleared: any source may announce again
+		}
+		if _, err := q.SetMealNotice(ctx, dbq.SetMealNoticeParams{Notice: m.Notice, NoticeSource: noticeSrc, ID: mealID}); err != nil {
+			return 0, fmt.Errorf("set notice: %w", err)
+		}
+	}
+	if len(m.Items) == 0 {
+		if !noticeAllowed {
+			return Superseded, nil
+		}
+		return NoticeOnly, nil
+	}
+
 	cur, err := q.CurrentMenuVersion(ctx, mealID)
 	hasCur := err == nil
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, fmt.Errorf("current version: %w", err)
 	}
-
-	// The day page is the authority on cancellations; a stale RSS item must
-	// not clear or replace a notice when the page already gave the menu.
-	if !(src == SourceRSS && hasCur && Source(cur.Source) != SourceRSS) {
-		if err := q.SetMealNotice(ctx, dbq.SetMealNoticeParams{Notice: m.Notice, ID: mealID}); err != nil {
-			return 0, fmt.Errorf("set notice: %w", err)
-		}
+	hash, err := resolvedHash(ctx, q, m.Items)
+	if err != nil {
+		return 0, err
 	}
-	if len(m.Items) == 0 {
-		return NoticeOnly, nil
-	}
-
-	hash := scraper.Hash(m.Items)
 	if hasCur {
 		if bytes.Equal(cur.ContentHash, hash[:]) {
 			if err := q.TouchMenuVersion(ctx, dbq.TouchMenuVersionParams{LastSeenAt: now, ID: cur.ID}); err != nil {
 				return 0, fmt.Errorf("touch version: %w", err)
 			}
-			return Unchanged, nil
+			// The hash ignores spelling. A human correction, or the day page
+			// over an RSS version ("FRANGO GRELHADO"), fixes the dish names.
+			human := src == SourceAdmin || src == SourceReport
+			if !human && priority[src] <= priority[Source(cur.Source)] {
+				return Unchanged, nil
+			}
+			res, err := renameDishes(ctx, q, m.Items)
+			if err != nil || !human {
+				return Unchanged, err
+			}
+			return res, nil
 		}
 		if priority[src] < priority[Source(cur.Source)] {
 			return Superseded, nil
@@ -154,7 +185,7 @@ func (s *Store) save(ctx context.Context, q *dbq.Queries, m scraper.Menu, src So
 		return 0, fmt.Errorf("insert version: %w", err)
 	}
 	for i, it := range m.Items {
-		dishID, err := dishID(ctx, q, it.Dish, now)
+		dishID, err := dishID(ctx, q, it.Dish, m.Date, now)
 		if err != nil {
 			return 0, err
 		}
@@ -173,27 +204,99 @@ func (s *Store) save(ctx context.Context, q *dbq.Queries, m scraper.Menu, src So
 	return NewVersion, nil
 }
 
-// dishID resolves a dish by alias (admin merges), then by key, creating it if new.
-func dishID(ctx context.Context, q *dbq.Queries, d scraper.Dish, now time.Time) (int64, error) {
-	if id, err := q.DishIDByAlias(ctx, d.Key); err == nil {
-		return id, nil
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("dish alias %q: %w", d.Key, err)
+// resolvedHash hashes the items with each dish key replaced by the key of the
+// dish an admin merged it into, so two aliases of one dish hash the same.
+func resolvedHash(ctx context.Context, q *dbq.Queries, items []scraper.Item) ([32]byte, error) {
+	resolved := make([]scraper.Item, len(items))
+	for i, it := range items {
+		key, err := q.DishKeyByAlias(ctx, it.Dish.Key)
+		switch {
+		case err == nil:
+			it.Dish.Key = key
+		case !errors.Is(err, sql.ErrNoRows):
+			return [32]byte{}, fmt.Errorf("dish alias %q: %w", it.Dish.Key, err)
+		}
+		resolved[i] = it
 	}
-	if id, err := q.DishIDByKey(ctx, d.Key); err == nil {
-		// The dish keeps the tags it was last published with (allergens change).
-		if err := q.UpdateDishTags(ctx, dbq.UpdateDishTagsParams{Tags: tagsJSON(d.Tags), ID: id}); err != nil {
-			return 0, fmt.Errorf("update dish tags %q: %w", d.Key, err)
+	return scraper.Hash(resolved), nil
+}
+
+// renameDishes applies a human correction that only changes spelling, which
+// the hash ignores: the dishes take the names given. Aliased dishes keep
+// their own name.
+func renameDishes(ctx context.Context, q *dbq.Queries, items []scraper.Item) (Result, error) {
+	res := Unchanged
+	for _, it := range items {
+		id, err := q.DishIDByKey(ctx, it.Dish.Key)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue // reached through an alias
+		}
+		if err != nil {
+			return 0, fmt.Errorf("dish %q: %w", it.Dish.Key, err)
+		}
+		n, err := q.UpdateDishName(ctx, dbq.UpdateDishNameParams{DisplayName: it.Dish.Name, ID: id})
+		if err != nil {
+			return 0, fmt.Errorf("rename dish %q: %w", it.Dish.Key, err)
+		}
+		if n > 0 {
+			res = Renamed
+		}
+	}
+	return res, nil
+}
+
+// dishID resolves a dish by alias (admin merges), then by key, creating it if
+// new. An existing dish takes the tags (and, when found by key, the name) of
+// this publication if the meal is not older than its last publication, so a
+// correction to last week's menu does not undo today's allergen tags.
+func dishID(ctx context.Context, q *dbq.Queries, d scraper.Dish, date string, now time.Time) (int64, error) {
+	id, byAlias, err := findDish(ctx, q, d.Key)
+	if err != nil {
+		return 0, err
+	}
+	if id == 0 {
+		id, err = q.InsertDish(ctx, dbq.InsertDishParams{NormKey: d.Key, DisplayName: d.Name, Tags: tagsJSON(d.Tags), CreatedAt: now})
+		if err != nil {
+			return 0, fmt.Errorf("insert dish %q: %w", d.Key, err)
 		}
 		return id, nil
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("dish %q: %w", d.Key, err)
 	}
-	id, err := q.InsertDish(ctx, dbq.InsertDishParams{NormKey: d.Key, DisplayName: d.Name, Tags: tagsJSON(d.Tags), CreatedAt: now})
+	last, err := q.DishLastDate(ctx, id)
 	if err != nil {
-		return 0, fmt.Errorf("insert dish %q: %w", d.Key, err)
+		return 0, fmt.Errorf("dish %q last date: %w", d.Key, err)
+	}
+	if date < last {
+		return id, nil
+	}
+	if err := q.UpdateDishTags(ctx, dbq.UpdateDishTagsParams{Tags: tagsJSON(d.Tags), ID: id}); err != nil {
+		return 0, fmt.Errorf("update dish tags %q: %w", d.Key, err)
+	}
+	if !byAlias {
+		if _, err := q.UpdateDishName(ctx, dbq.UpdateDishNameParams{DisplayName: d.Name, ID: id}); err != nil {
+			return 0, fmt.Errorf("update dish name %q: %w", d.Key, err)
+		}
 	}
 	return id, nil
+}
+
+// findDish looks a key up in dish_aliases, then in dishes. id is 0 when the
+// dish does not exist yet.
+func findDish(ctx context.Context, q *dbq.Queries, key string) (id int64, byAlias bool, err error) {
+	id, err = q.DishIDByAlias(ctx, key)
+	if err == nil {
+		return id, true, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, false, fmt.Errorf("dish alias %q: %w", key, err)
+	}
+	id, err = q.DishIDByKey(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("dish %q: %w", key, err)
+	}
+	return id, false, nil
 }
 
 func tagsJSON(tags []string) string {
