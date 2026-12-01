@@ -1,0 +1,39 @@
+{{define "main"}}
+<div class="admin">
+<div class="admin-head">
+  <a class="back" href="/admin/usuarios"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Usuários</a>
+  <span class="pill">admin</span>
+</div>
+{{- with .Data}}
+<form class="card ban" method="post" action="/admin/usuarios/{{.ID}}/banir">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <h1>Banir {{.Username}}?</h1>
+  <ul>
+    <li>As sessões de {{.Username}} terminam agora, e a conta não consegue mais entrar.</li>
+    {{- if eq .Invites 0}}
+    <li>Não há convite ainda válido para revogar.</li>
+    {{- else if eq .Invites 1}}
+    <li>O convite ainda não usado é revogado (1).</li>
+    {{- else}}
+    <li>Os convites ainda não usados são revogados ({{.Invites}}).</li>
+    {{- end}}
+    {{- with .Invited}}
+    <li>Quem {{$.Data.Username}} já convidou continua com a conta ({{range $i, $u := .}}{{if $i}}, {{end}}{{$u}}{{end}}).</li>
+    {{- end}}
+    <li>As avaliações continuam; apague as que precisar pela moderação.</li>
+  </ul>
+  {{- with .Error}}
+  <p class="form-error" role="alert">{{.}}</p>
+  {{- end}}
+  {{- if not .Blocked}}
+  <label class="field">
+    <span class="label">Motivo (vai para o registro de moderação)</span>
+    <textarea name="motivo" rows="3" required maxlength="500">{{.Reason}}</textarea>
+  </label>
+  <button class="btn btn-block btn-danger" type="submit">Banir {{.Username}}</button>
+  {{- end}}
+  <a class="cancel" href="/admin/usuarios">Cancelar</a>
+</form>
+{{- end}}
+</div>
+{{end}}

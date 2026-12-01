@@ -19,6 +19,7 @@ type profileData struct {
 	ReviewCount int64
 	AvgX2       float64
 	InvitesText string // "1 de 2 usados · 1 aguardando cadastro"
+	Admin       bool   // shows the shortcut to /admin
 	Reviews     []profileReview
 	// Truncated tells the list stopped at profile.MaxReviews.
 	// TODO(#102): paginate instead.
@@ -96,6 +97,7 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		ReviewCount: p.ReviewCount,
 		AvgX2:       p.AvgX2,
 		InvitesText: invitesSummary(quota, pending),
+		Admin:       user.Role == accounts.RoleAdmin,
 		Truncated:   len(p.Reviews) == profile.MaxReviews,
 	}
 	for _, rv := range p.Reviews {

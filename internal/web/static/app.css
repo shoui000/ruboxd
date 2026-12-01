@@ -484,9 +484,52 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 }
 .link-card span { display: flex; flex-direction: column; }
 .link-card-title { font: 400 18px var(--font-display); }
+.link-card + .link-card { margin-top: 8px; }
 .link-card svg { flex: none; width: 18px; height: 18px; }
 .review-foot { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
 .review-foot a { text-underline-offset: 3px; }
+
+/* Admin (mockups B-admin-usuarios e B-admin-banir, SPEC §2). */
+.admin { max-width: 640px; }
+.admin-head { display: flex; align-items: center; justify-content: space-between; }
+.back { display: inline-flex; align-items: center; gap: 4px; min-height: var(--touch); color: var(--ink); text-decoration: none; }
+.back svg { width: 18px; height: 18px; }
+.admin h1 { margin: 8px 0 0; }
+.admin .meal-tabs { display: flex; }
+.admin > .muted { margin: 14px 0 0; }
+.user-tree { list-style: none; margin: 12px 0 0; padding: 0; }
+.user-tree li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.user-tree li:last-child { border-bottom: 0; }
+.user-tree .depth-1 { padding-left: 22px; }
+.user-tree .depth-2 { padding-left: 38px; }
+.user-tree .depth-3 { padding-left: 54px; }
+.user-tree .depth-4 { padding-left: 70px; }
+.branch { color: var(--dot); }
+.user-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.user-name { font-weight: 600; overflow-wrap: anywhere; }
+.user-name.is-banned { color: var(--muted); text-decoration: line-through; }
+.user-action {
+  flex: none;
+  min-height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  text-underline-offset: 3px;
+}
+.ban { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; border-left: 3px solid var(--danger); }
+.ban h1 { margin: 0; font-size: var(--fs-h2); font-weight: 700; }
+.ban ul { margin: 0; padding-left: 18px; line-height: 1.55; }
+.ban textarea { min-height: 88px; resize: vertical; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+.btn-danger:hover { background: var(--danger); opacity: .9; }
+.cancel { align-self: center; color: var(--muted); text-underline-offset: 3px; }
 
 @media (min-width: 960px) {
   h1 { font-size: var(--fs-h1-desktop); }

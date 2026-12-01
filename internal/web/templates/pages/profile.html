@@ -16,6 +16,12 @@
   <span><span class="link-card-title">Meus convites</span><span class="muted small">{{.InvitesText}}</span></span>
   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
 </a>
+{{- if .Admin}}
+<a class="card link-card admin-link" href="/admin">
+  <span><span class="link-card-title">Administração</span><span class="muted small">usuários e banimentos</span></span>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+</a>
+{{- end}}
 <h2 class="reviews-title">Minhas avaliações</h2>
 {{- if .Reviews}}
 {{- range .Reviews}}
