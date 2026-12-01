@@ -1,0 +1,311 @@
+package scraper
+
+import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+	_ "time/tzdata" // meal dates are in America/Sao_Paulo on any host
+	"unicode"
+
+	"github.com/PuerkitoBio/goquery"
+)
+
+// Kind is a meal of the day.
+type Kind string
+
+const (
+	Desjejum Kind = "desjejum"
+	Almoco   Kind = "almoco"
+	Jantar   Kind = "jantar"
+)
+
+// Item is one dish served in a meal, in page order.
+type Item struct {
+	Component    string // see components; "outro" for unknown sections
+	SectionTitle string // original title, kept for "outro"
+	Dish         Dish
+}
+
+// Menu is everything published for one meal.
+type Menu struct {
+	Date    string // YYYY-MM-DD, America/Sao_Paulo
+	Kind    Kind
+	Items   []Item
+	Notice  string   // free text published instead of a menu (e.g. meal cancelled)
+	Unknown []string // section titles that mapped to "outro", to be logged
+}
+
+// components maps normalized section titles to schema components (SPEC §3.2).
+var components = map[string]string{
+	"pao":             "pao",
+	"complemento":     "complemento",
+	"bebida":          "bebida",
+	"suco":            "suco",
+	"fruta":           "fruta",
+	"salada":          "salada",
+	"prato principal": "prato_principal",
+	"opcao":           "opcao",
+	"acompanhamento":  "acompanhamento",
+	"guarnicao":       "guarnicao",
+	"sobremesa":       "sobremesa",
+}
+
+// Lines of a shared menu sometimes carry a campus prefix, as in
+// "Goiabeiras: Melancia", "Maruípe - Pé de Moleque" or
+// "Goiabeiras e Maruípe: Melancia". This app is for Goiabeiras.
+var campusRe = regexp.MustCompile(`(?i)^(goiabeiras|maru[ií]pe)(?:\s+e\s+(goiabeiras|maru[ií]pe))?\s*[:\-–]\s*`)
+
+// footnoteRe matches lines that start like a legend: asterisks and a space.
+// A line like that is a footnote only after the blank paragraph that
+// separates the legend from the menu, or when its text is a known legend
+// ("* Cardápio sujeito a alterações."); otherwise "* Lasanha" is a dish.
+var (
+	footnoteRe = regexp.MustCompile(`^\*+\s`)
+	legendRe   = regexp.MustCompile(`(?i)^\*+\s*(o\s+)?(card[aá]pio|informamos|prepara[cç][aã]o|todas\s+as)`)
+)
+
+// lineBreak stands for <br> while a paragraph is split into lines.
+const lineBreak = "\uE000"
+
+// bodyLine is one line of a meal body: a paragraph, or part of one split at <br>.
+type bodyLine struct {
+	text  string
+	bold  bool // the whole paragraph is bold: a section title or a bold notice
+	blank bool
+}
+
+func bodyLines(sel *goquery.Selection) []bodyLine {
+	var out []bodyLine
+	sel.Find("p").Each(func(_ int, p *goquery.Selection) {
+		p.Find("br").ReplaceWithHtml(lineBreak)
+		raw := p.Text()
+		whole := cleanSpace(strings.ReplaceAll(raw, lineBreak, " "))
+		switch {
+		case whole == "":
+			out = append(out, bodyLine{blank: true})
+		case isBold(p, whole):
+			out = append(out, bodyLine{text: whole, bold: true})
+		default:
+			for _, part := range strings.Split(raw, lineBreak) {
+				if t := cleanSpace(part); t != "" {
+					out = append(out, bodyLine{text: t})
+				}
+			}
+		}
+	})
+	return out
+}
+
+// sectionComponent maps a section title ("Salada:", "Prato Principal") to
+// its component.
+func sectionComponent(title string) (string, bool) {
+	c, ok := components[NormKey(strings.TrimRight(title, ": "))]
+	return c, ok
+}
+
+// ParseBody reads the body of one meal: <p><strong>Section</strong></p>
+// followed by one <p> per dish (or several dishes split by <br>).
+//
+// A body with no known section title is a notice, which is how the site
+// announces a cancelled meal, also when the notice is in bold. In a menu,
+// footnotes close it and text after them is ignored, and text before the
+// first section ("Cardápio especial de Natal") is not a notice.
+func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []string) {
+	lines := bodyLines(sel)
+	isMenu := false
+	for _, l := range lines {
+		if _, ok := sectionComponent(l.text); l.bold && ok {
+			isMenu = true
+			break
+		}
+	}
+	if !isMenu {
+		var notes []string
+		for _, l := range lines {
+			if !l.blank && !legendRe.MatchString(l.text) {
+				notes = append(notes, strings.TrimSpace(strings.TrimLeft(l.text, "* ")))
+			}
+		}
+		return nil, strings.Join(notes, "\n"), nil
+	}
+
+	var component, title string
+	seenSection, sawBlank := false, false
+	for _, l := range lines {
+		switch {
+		case l.blank:
+			sawBlank = seenSection
+			continue
+		case l.bold:
+			title, seenSection = strings.TrimRight(l.text, ": "), true
+			var ok bool
+			if component, ok = sectionComponent(title); !ok {
+				component = "outro"
+				unknown = append(unknown, title)
+			}
+			continue
+		case !seenSection:
+			continue
+		case footnoteRe.MatchString(l.text) && (sawBlank || legendRe.MatchString(l.text)):
+			return items, "", unknown // the legend closes the menu
+		}
+		text := l.text
+		if m := campusRe.FindStringSubmatch(text); m != nil {
+			if !isGoiabeiras(m[1]) && !isGoiabeiras(m[2]) {
+				continue
+			}
+			text = text[len(m[0]):]
+		}
+		dish, ok := ParseDish(text)
+		if !ok {
+			continue
+		}
+		it := Item{Component: component, Dish: dish}
+		if component == "outro" {
+			it.SectionTitle = title
+		}
+		items = append(items, it)
+	}
+	return items, "", unknown
+}
+
+// isBold reports whether the paragraph is only bold text, also when the text
+// is split in several tags ("<strong>Prato</strong> <strong>Principal</strong>").
+func isBold(p *goquery.Selection, text string) bool {
+	bold := p.Find("strong, b").Map(func(_ int, s *goquery.Selection) string { return s.Text() })
+	joined := strings.Join(bold, "")
+	return removeSpace(joined) != "" && removeSpace(joined) == removeSpace(text)
+}
+
+func removeSpace(s string) string { return strings.Join(strings.FieldsFunc(s, unicode.IsSpace), "") }
+
+func isGoiabeiras(campus string) bool { return strings.EqualFold(campus, "goiabeiras") }
+
+var (
+	kindRe    = regexp.MustCompile(`^(desjejum|almoco|jantar)\b`)
+	titleDate = regexp.MustCompile(`(?:^|[^\d])(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?:[^\d]|$)`)
+	// ErrNotMeal is returned for posts that are not a meal menu, such as
+	// announcements published alongside the menus.
+	ErrNotMeal = errors.New("not a meal")
+	// ErrOtherCampus is returned for menus that are only for Maruípe.
+	ErrOtherCampus = errors.New("other campus")
+	// ErrNoDate is returned when a meal title has no valid date.
+	ErrNoDate = errors.New("no date")
+)
+
+// parseKind reads the meal from the first word of a title.
+func parseKind(title string) (Kind, error) {
+	key := NormKey(title)
+	m := kindRe.FindStringSubmatch(key)
+	if m == nil {
+		return "", fmt.Errorf("parse title %q: %w", title, ErrNotMeal)
+	}
+	if strings.Contains(key, "maruipe") && !strings.Contains(key, "goiabeiras") {
+		return "", fmt.Errorf("parse title %q: %w", title, ErrOtherCampus)
+	}
+	return Kind(m[1]), nil
+}
+
+// ParseTitle reads titles such as "Almoço (Goiabeiras e Maruipe) - 30/11/26".
+// The date may have a 2- or 4-digit year and 1- or 2-digit day and month.
+func ParseTitle(title string) (Kind, string, error) {
+	kind, err := parseKind(title)
+	if err != nil {
+		return "", "", err
+	}
+	m := titleDate.FindStringSubmatch(title)
+	if m == nil {
+		return "", "", fmt.Errorf("parse title %q: %w", title, ErrNoDate)
+	}
+	year := m[3]
+	if len(year) == 2 {
+		year = "20" + year
+	}
+	d, err := time.Parse("2/1/2006", m[1]+"/"+m[2]+"/"+year)
+	if err != nil {
+		return "", "", fmt.Errorf("parse title %q: %w: %w", title, ErrNoDate, err)
+	}
+	return kind, d.Format(time.DateOnly), nil
+}
+
+// ParseDayPage reads every meal on https://ru.ufes.br/cardapio/YYYY-MM-DD.
+// Posts that are not a meal menu (announcements, Maruípe-only menus) are not
+// an error: their titles come back in skipped, for the caller to log. The
+// error joins the rows that look like a meal but could not be read.
+func ParseDayPage(doc *goquery.Document) (menus []Menu, skipped []string, err error) {
+	var errs []error
+	doc.Find("#block-system-main .view-content > div").Each(func(_ int, row *goquery.Selection) {
+		titleSel := row.Find(".views-field-title .field-content").First()
+		title := cleanSpace(titleSel.Text())
+		kind, err := parseKind(title)
+		if err != nil {
+			skipped = append(skipped, title)
+			return
+		}
+		// The machine-readable date wins over the title text.
+		date := contentDate(titleSel)
+		if date == "" {
+			if _, date, err = ParseTitle(title); err != nil {
+				errs = append(errs, err)
+				return
+			}
+		}
+		items, notice, unknown := ParseBody(row.Find(".views-field-body .field-content"))
+		menus = append(menus, Menu{Date: date, Kind: kind, Items: items, Notice: notice, Unknown: unknown})
+	})
+	if err := errors.Join(errs...); err != nil {
+		return menus, skipped, fmt.Errorf("parse day page: %w", err)
+	}
+	return menus, skipped, nil
+}
+
+// saoPaulo is where meal dates are counted.
+var saoPaulo = mustLoadLocation("America/Sao_Paulo")
+
+func mustLoadLocation(name string) *time.Location {
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		panic(fmt.Sprintf("load %s: %v", name, err)) // tzdata is embedded, so this cannot fail
+	}
+	return loc
+}
+
+// contentDate returns the meal date in the content attribute
+// ("2026-11-30T00:00:00-03:00"), counted in America/Sao_Paulo, or "" when it
+// is missing or malformed.
+func contentDate(sel *goquery.Selection) string {
+	c, ok := sel.Find("[content]").Attr("content")
+	if !ok {
+		return ""
+	}
+	if t, err := time.Parse(time.RFC3339, c); err == nil {
+		return t.In(saoPaulo).Format(time.DateOnly)
+	}
+	if _, err := time.Parse(time.DateOnly, c); err == nil {
+		return c
+	}
+	return ""
+}
+
+// Hash identifies a menu's content (SPEC §3.4): same dishes, components,
+// order and tags give the same hash. Display-only differences (case,
+// accents, spacing) do not change it.
+func Hash(items []Item) [32]byte {
+	var b strings.Builder
+	for _, it := range items {
+		fmt.Fprintf(&b, "%s\x1f%s\x1f%s\x1f%s\x1e", it.Component, NormKey(it.SectionTitle), it.Dish.Key, strings.Join(tagKeys(it.Dish.Tags), "\x1d"))
+	}
+	return sha256.Sum256([]byte(b.String()))
+}
+
+// tagKeys folds tags so that spelling-only changes do not change the hash.
+func tagKeys(tags []string) []string {
+	out := make([]string, len(tags))
+	for i, t := range tags {
+		out[i] = NormKey(t)
+	}
+	return out
+}
