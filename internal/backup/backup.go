@@ -40,6 +40,12 @@ func Snapshot(ctx context.Context, conn *sql.DB, path string) error {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("backup to %s: %w", path, err)
 	}
+	// SQLite creates the file with the umask's mode (often 644); the copy
+	// holds password hashes, so only the owner reads it.
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("backup to %s: %w", path, err)
+	}
 	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("backup to %s: %w", path, err)

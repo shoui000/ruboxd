@@ -62,6 +62,13 @@ func TestSnapshotCopiesWhatIsStillInTheWAL(t *testing.T) {
 			t.Errorf("%s exists; the copy must be one file", filepath.Base(f))
 		}
 	}
+	info, err := os.Stat(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Errorf("copy mode = %o, want 600: it holds password hashes", perm)
+	}
 	if n := countUsers(t, openDB(t, out)); n != 1 {
 		t.Errorf("copy has %d users, want 1", n)
 	}
