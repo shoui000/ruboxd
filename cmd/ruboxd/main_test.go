@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/shoui000/ruboxd/internal/config"
 )
 
 func discardLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -127,5 +129,72 @@ func TestServeStopsOnCancel(t *testing.T) {
 		}
 	case <-time.After(20 * time.Second):
 		t.Fatal("server did not shut down")
+	}
+}
+
+// blockUntilDone is a background task that runs until its context ends.
+func blockUntilDone(started chan<- struct{}) func(context.Context) error {
+	return func(ctx context.Context) error {
+		close(started)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+}
+
+func TestServeFailsWhenPortIsTaken(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+
+	started := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		cfg := config.Config{Addr: l.Addr().String()}
+		done <- serve(context.Background(), cfg, discardLog(), blockUntilDone(started))
+	}()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "listen on") {
+			t.Errorf("serve = %v, want a listen error", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("serve hung with the port taken and the scheduler running")
+	}
+	<-started // the background task did run and was stopped
+}
+
+func TestServeStopsBackgroundOnCancel(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{})
+	stopped := make(chan struct{})
+	bg := func(ctx context.Context) error {
+		defer close(stopped)
+		return blockUntilDone(started)(ctx)
+	}
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, config.Config{Addr: addr}, discardLog(), bg) }()
+	<-started
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("serve = %v after cancel", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("serve did not return after cancel")
+	}
+	select {
+	case <-stopped:
+	default:
+		t.Error("serve returned before the background task stopped")
 	}
 }

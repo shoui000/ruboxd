@@ -2,6 +2,8 @@ package importer
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"time"
 )
 
@@ -27,24 +29,33 @@ type Scheduler struct {
 func NewScheduler(im *Importer) *Scheduler { return &Scheduler{im: im} }
 
 // Tick does whatever is due now and returns how long to wait before the
-// next call. Failures are logged and recorded; they never stop the schedule.
+// next call. Failures are logged (and recorded in scrape_runs when the run
+// got that far); they never stop the schedule. Runs are scheduled from the
+// time they started, so a slow run does not push the following ones back.
 func (s *Scheduler) Tick(ctx context.Context) time.Duration {
-	now := s.im.clock.Now()
+	start := s.im.clock.Now()
 	switch {
-	case !now.Before(s.nextFull):
-		_ = s.im.RunFull(ctx)
-		s.nextFull = now.Add(fullEvery)
-		s.nextQuick = now.Add(quickEvery) // the full run already read today
-	case s.inWindow(now) && !now.Before(s.nextQuick):
-		_ = s.im.RunToday(ctx)
-		s.nextQuick = now.Add(quickEvery)
+	case !start.Before(s.nextFull):
+		s.logFailure(ctx, "full", s.im.RunFull(ctx))
+		s.nextFull = start.Add(fullEvery)
+		s.nextQuick = start.Add(quickEvery) // the full run already read today
+	case s.inWindow(start) && !start.Before(s.nextQuick):
+		s.logFailure(ctx, "today", s.im.RunToday(ctx))
+		s.nextQuick = start.Add(quickEvery)
 	}
 
+	now := s.im.clock.Now() // the run itself took time
 	next := s.nextFull
 	if q := s.nextQuickCheck(now); q.Before(next) {
 		next = q
 	}
 	return max(next.Sub(now), time.Second)
+}
+
+func (s *Scheduler) logFailure(ctx context.Context, run string, err error) {
+	if err != nil && ctx.Err() == nil {
+		s.im.log.ErrorContext(ctx, "scheduled import failed", slog.String("run", run), slog.Any("error", err))
+	}
 }
 
 // nextQuickCheck is when the next quick run could happen: the scheduled
@@ -61,10 +72,11 @@ func (s *Scheduler) nextQuickCheck(now time.Time) time.Time {
 }
 
 // Run calls Tick until ctx is cancelled, sleeping with sleep between calls.
+// It returns the error that stopped the sleep, usually ctx.Err().
 func (s *Scheduler) Run(ctx context.Context, sleep func(context.Context, time.Duration) error) error {
 	for {
 		if err := sleep(ctx, s.Tick(ctx)); err != nil {
-			return nil // context cancelled: normal shutdown
+			return fmt.Errorf("scheduler: %w", err)
 		}
 	}
 }

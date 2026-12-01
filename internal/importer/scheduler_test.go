@@ -1,11 +1,18 @@
 package importer
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/shoui000/ruboxd/internal/clock"
+	"github.com/shoui000/ruboxd/internal/scraper"
 )
 
 func TestInWindow(t *testing.T) {
@@ -86,15 +93,65 @@ func TestRunStopsOnCancel(t *testing.T) {
 		}
 		return ctx.Err()
 	}
-	if err := s.Run(ctx, sleep); err != nil {
-		t.Fatalf("Run = %v", err)
+	if err := s.Run(ctx, sleep); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run = %v, want context.Canceled", err)
 	}
 	if ticks != 2 {
 		t.Errorf("ticks = %d, want 2", ticks)
 	}
 }
 
-// End to end: the real client against the saved RU pages.
+func TestNextWindowStart(t *testing.T) {
+	s := NewScheduler(mustImporter(t, &fakeFetcher{}, at(0, 0)))
+	dec1 := func(hh, mm int) time.Time { return time.Date(2026, 12, 1, hh, mm, 0, 0, sp) }
+	tests := []struct{ from, want time.Time }{
+		{at(3, 0), at(6, 30)},
+		{at(6, 30), at(10, 0)}, // a window that starts now is not "next"
+		{at(9, 0), at(10, 0)},
+		{at(13, 30), at(16, 0)},
+		{at(16, 0), dec1(6, 30)},
+		{at(20, 0), dec1(6, 30)},
+		{at(23, 59), dec1(6, 30)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.from.Format("15:04"), func(t *testing.T) {
+			if got := s.nextWindowStart(tt.from); !got.Equal(tt.want) {
+				t.Errorf("nextWindowStart(%s) = %s, want %s", tt.from.Format("15:04"), got, tt.want)
+			}
+		})
+	}
+}
+
+// slowFetcher advances the clock while fetching and fails every day page.
+type slowFetcher struct {
+	fc   *clock.Fake
+	took time.Duration
+}
+
+func (f *slowFetcher) RSS(context.Context) ([]scraper.Menu, []string, error) { return nil, nil, nil }
+
+func (f *slowFetcher) Day(context.Context, string) ([]scraper.Menu, []string, error) {
+	f.fc.Advance(f.took)
+	return nil, nil, errors.New("ru.ufes.br is down")
+}
+
+func TestTickDoesNotDriftAndLogsFailures(t *testing.T) {
+	f := &slowFetcher{took: 5 * time.Second}
+	var logs bytes.Buffer
+	im, fc, _ := newImporter(t, f, at(3, 0))
+	f.fc = fc
+	im.log = slog.New(slog.NewTextHandler(&logs, nil))
+	sch := NewScheduler(im)
+
+	// 7 day pages × 5 s: the run ends at 03:00:35, and the next full run is
+	// still at 04:00:00.
+	if wait := sch.Tick(context.Background()); wait != time.Hour-35*time.Second {
+		t.Errorf("wait = %v, want %v", wait, time.Hour-35*time.Second)
+	}
+	if !strings.Contains(logs.String(), "scheduled import failed") || !strings.Contains(logs.String(), "ru.ufes.br is down") {
+		t.Errorf("failure not logged:\n%s", logs.String())
+	}
+}
 
 func mustImporter(t *testing.T, f Fetcher, start time.Time) *Importer {
 	t.Helper()

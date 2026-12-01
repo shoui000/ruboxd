@@ -237,7 +237,7 @@ func TestClientCancelledWaitGivesSlotBack(t *testing.T) {
 	}
 }
 
-func TestSleepCtx(t *testing.T) {
+func TestSleepContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := SleepContext(ctx, time.Hour); !errors.Is(err, context.Canceled) {

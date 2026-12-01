@@ -69,7 +69,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 			}
 			return im.RunFull(ctx)
 		}
-		return serve(ctx, cfg, conn, log)
+		var background func(context.Context) error
+		if cfg.ScrapeEnabled {
+			im, err := newImporter(conn, log)
+			if err != nil {
+				return err
+			}
+			background = func(ctx context.Context) error {
+				return importer.NewScheduler(im).Run(ctx, scraper.SleepContext)
+			}
+		}
+		return serve(ctx, cfg, log, background)
 	case "createadmin":
 		return fmt.Errorf("command %q is not implemented yet", cmd)
 	case "help", "-h", "--help":
@@ -104,17 +114,20 @@ func newImporter(conn *sql.DB, log *slog.Logger) (*importer.Importer, error) {
 	return importer.New(scraper.NewClient(), conn, clock.Real{}, log)
 }
 
-func serve(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.Logger) error {
-	if cfg.ScrapeEnabled {
-		im, err := newImporter(conn, log)
-		if err != nil {
-			return err
-		}
+// serve runs the HTTP server until ctx is cancelled. background, if not nil,
+// runs alongside it (the scraper schedule) and is stopped and waited for
+// before serve returns, also when the server fails to start.
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background func(context.Context) error) error {
+	if background != nil {
+		bgCtx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})
-		defer func() { <-done }() // let an in-flight import finish recording its run
+		// Let an in-flight import finish recording its run before returning.
+		defer func() { cancel(); <-done }()
 		go func() {
 			defer close(done)
-			_ = importer.NewScheduler(im).Run(ctx, scraper.SleepContext)
+			if err := background(bgCtx); err != nil && !errors.Is(err, context.Canceled) {
+				log.Error("background task stopped", slog.Any("error", err))
+			}
 		}()
 	}
 
