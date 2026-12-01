@@ -59,6 +59,8 @@ make build && RUBOXD_DATA_DIR=./data ./bin/ruboxd createadmin <usuario>   # sem 
 
 A configuração é por variáveis de ambiente (veja [`.env.example`](.env.example) e o SPEC §10).
 
+Para pôr no ar (HTTPS, backup, atualização), veja [`docs/deploy.md`](docs/deploy.md).
+
 ## Licença
 
 [GNU AGPL-3.0](LICENSE). Quem rodar uma versão modificada deste site para outras pessoas precisa

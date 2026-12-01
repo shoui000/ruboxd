@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -144,4 +145,26 @@ func CSRFToken(ctx context.Context, sm *scs.SessionManager) (string, error) {
 func ValidCSRF(ctx context.Context, sm *scs.SessionManager, got string) bool {
 	want := sm.GetString(ctx, csrfKey)
 	return want != "" && subtle.ConstantTimeCompare([]byte(want), []byte(got)) == 1
+}
+
+// SessionCleanupEvery is how often expired sessions are deleted.
+const SessionCleanupEvery = time.Hour
+
+// CleanExpired deletes expired sessions now and then every
+// SessionCleanupEvery until ctx is cancelled, logging how many it removed.
+// A failed pass is logged and retried on the next one. sleep waits between
+// passes (scraper.SleepContext in production; tests pass a fake).
+func (s *SessionStore) CleanExpired(ctx context.Context, sleep func(context.Context, time.Duration) error, log *slog.Logger) error {
+	for {
+		n, err := s.DeleteExpired(ctx)
+		switch {
+		case err != nil && ctx.Err() == nil:
+			log.ErrorContext(ctx, "clean expired sessions", slog.Any("error", err))
+		case n > 0:
+			log.InfoContext(ctx, "expired sessions deleted", slog.Int64("sessions", n))
+		}
+		if err := sleep(ctx, SessionCleanupEvery); err != nil {
+			return err
+		}
+	}
 }

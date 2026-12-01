@@ -1,9 +1,13 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"errors"
+	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,5 +127,51 @@ func TestCSRFToken(t *testing.T) {
 	other, _ := sm.Load(context.Background(), "")
 	if ValidCSRF(other, sm, tok) {
 		t.Error("a token validated in another session")
+	}
+}
+
+func TestCleanExpired(t *testing.T) {
+	s, fc, conn := newSessionStore(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// One session expires in 30 min, the other in 3 h.
+	if err := s.CommitCtx(ctx, "curta", []byte("x"), sessT0.Add(30*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CommitCtx(ctx, "longa", []byte("x"), sessT0.Add(3*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, nil))
+
+	var waits []time.Duration
+	sleep := func(ctx context.Context, d time.Duration) error {
+		waits = append(waits, d)
+		fc.Advance(d) // each pass moves the clock one interval
+		if len(waits) == 3 {
+			cancel()
+			return ctx.Err()
+		}
+		return nil
+	}
+	err := s.CleanExpired(ctx, sleep, log)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("CleanExpired = %v, want context.Canceled", err)
+	}
+	for _, d := range waits {
+		if d != SessionCleanupEvery {
+			t.Errorf("waited %v between passes, want %v", d, SessionCleanupEvery)
+		}
+	}
+	// Passes at t0 (nothing), t0+1h (curta), t0+2h (nothing yet); longa lives.
+	var rows int
+	if err := conn.QueryRow(`SELECT count(*) FROM sessions`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 {
+		t.Errorf("%d sessions left in the table, want 1 (the long one)", rows)
+	}
+	if !strings.Contains(logs.String(), "expired sessions deleted") || !strings.Contains(logs.String(), "sessions=1") {
+		t.Errorf("log = %q, want the count of deleted sessions", logs.String())
 	}
 }
