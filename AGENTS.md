@@ -25,9 +25,10 @@ Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, co
 2. **Use git worktrees**, uma por tarefa, para não misturar trabalhos em paralelo:
    ```sh
    git fetch origin
-   git worktree add ../ruboxd-wt/<branch> -b <branch> origin/main
+   git worktree add .worktrees/<branch> -b <branch> origin/main
    ```
-   Remova a worktree depois do merge: `git worktree remove ../ruboxd-wt/<branch>`.
+   Remova a worktree depois do merge: `git worktree remove .worktrees/<branch>`.
+   As worktrees ficam **dentro do repositório**, em `.worktrees/` (já no `.gitignore`). Nunca crie worktrees fora da pasta do repo.
 3. **Nomes de branch**: `<tipo>/<descricao-curta>`, ex.: `feat/scraper-rss`, `fix/convite-expirado`.
    Tipos: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
 4. **Commits** em [Conventional Commits](https://www.conventionalcommits.org/), em português:
