@@ -43,7 +43,9 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
     primeira linha da entrada padrão (nunca como argumento, que apareceria na lista de processos e no histórico).
   - Valem as mesmas regras de username e senha do cadastro. Username já usado (sem diferenciar maiúsculas) é recusado.
   - O comando cria outros admins do mesmo jeito: quem tem acesso ao servidor já tem acesso ao banco.
-- Esqueci a senha: o admin gera um link de redefinição de uso único (expira em 24h).
+- Esqueci a senha: o admin gera um link de redefinição de uso único (expira em 24h), pelo menu da pessoa na aba
+  Usuários. O link aparece uma vez só e abre `/redefinir` (pública, como o cadastro, e com o mesmo limite de tentativas
+  por IP). Trocar a senha encerra todas as sessões abertas da conta e fecha os outros links ainda abertos dela.
 - **Convites**
   - Um link `/cadastro?convite=<token>`, de uso único. O token tem 32 bytes aleatórios em base64url.
   - Admin: ilimitados. Usuário: **2 no total** (convites revogados não devolvem a cota).

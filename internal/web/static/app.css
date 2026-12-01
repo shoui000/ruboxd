@@ -523,6 +523,47 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   font-size: var(--fs-small);
   text-underline-offset: 3px;
 }
+.user-menu { position: relative; flex: none; }
+.user-menu summary {
+  width: var(--touch);
+  height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.user-menu summary::-webkit-details-marker { display: none; }
+.user-menu summary svg { width: 18px; height: 18px; }
+.user-menu-items {
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  min-width: 200px;
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+.user-menu-items form { margin: 0; }
+.user-menu-items button, .user-menu-items a {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.user-menu-items .user-action { color: var(--danger); }
 .ban { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; border-left: 3px solid var(--danger); }
 .ban h1 { margin: 0; font-size: var(--fs-h2); font-weight: 700; }
 .ban ul { margin: 0; padding-left: 18px; line-height: 1.55; }
