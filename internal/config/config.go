@@ -4,8 +4,10 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shoui000/ruboxd/internal/meals"
@@ -21,6 +23,9 @@ type Config struct {
 	InviteTTL     time.Duration  // RUBOXD_INVITE_TTL
 	ScrapeEnabled bool           // RUBOXD_SCRAPE_ENABLED
 	MealOpens     meals.Schedule // RUBOXD_MEAL_OPENS
+	// TrustedProxies are the reverse proxies (IPs or CIDRs) whose
+	// X-Forwarded-For header is believed; empty means none.
+	TrustedProxies []netip.Prefix // RUBOXD_TRUSTED_PROXIES
 }
 
 // Defaults returns the configuration used when no variable is set.
@@ -87,6 +92,15 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	if v := getenv("RUBOXD_TRUSTED_PROXIES"); v != "" {
+		ps, err := parseProxies(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("RUBOXD_TRUSTED_PROXIES: %w", err))
+		} else {
+			c.TrustedProxies = ps
+		}
+	}
+
 	for _, u := range []struct{ name, value string }{
 		{"RUBOXD_BASE_URL", c.BaseURL},
 		{"RUBOXD_SOURCE_URL", c.SourceURL},
@@ -115,4 +129,29 @@ func checkURL(raw string) error {
 		return fmt.Errorf("invalid http(s) URL %q", raw)
 	}
 	return nil
+}
+
+// parseProxies reads "127.0.0.1, 10.0.0.0/8, ::1": addresses or CIDRs.
+func parseProxies(v string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, part := range strings.Split(v, ",") {
+		p := strings.TrimSpace(part)
+		if p == "" {
+			continue
+		}
+		if strings.Contains(p, "/") {
+			prefix, err := netip.ParsePrefix(p)
+			if err != nil {
+				return nil, fmt.Errorf("invalid CIDR %q", p)
+			}
+			out = append(out, prefix.Masked())
+			continue
+		}
+		a, err := netip.ParseAddr(p)
+		if err != nil {
+			return nil, fmt.Errorf("invalid address %q", p)
+		}
+		out = append(out, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
+	}
+	return out, nil
 }

@@ -117,7 +117,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 	token := r.PostFormValue("convite")
 	username := r.PostFormValue("username")
 	password := r.PostFormValue("password")
-	ipKey := "ip:" + clientIP(r)
+	ipKey := "ip:" + s.clientIP(r)
 
 	check, err := s.accounts.CheckInvite(ctx, token)
 	if p, ok := inviteProblemFor(err); ok {

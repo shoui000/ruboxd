@@ -59,8 +59,20 @@ ruboxd.example.org {
 
 O Caddy tira e renova o certificado sozinho.
 
-> Atrás de um proxy, todo pedido chega ao ruboxd com o IP do proxy. Enquanto o login não ler o IP real de um proxy
-> confiável, o limite de tentativas por IP (SPEC §7) vale para o site inteiro, e não por pessoa.
+No `.env`, diga ao ruboxd que o Caddy é um proxy confiável, para o limite de tentativas por IP (SPEC §7) contar o IP
+de cada pessoa e não o do proxy:
+
+```
+RUBOXD_TRUSTED_PROXIES=172.16.0.0/12
+```
+
+Com o ruboxd no Docker e o Caddy no servidor, o pedido do Caddy não chega ao container como `127.0.0.1`: chega pelo
+gateway da rede do compose (um endereço como `172.18.0.1`, dentro de `172.16.0.0/12`). Confira com
+`docker network inspect ruboxd_default` (campo `Gateway`) e use o endereço exato, se preferir. Sem Docker, com o
+ruboxd e o Caddy na mesma máquina, é `127.0.0.1`.
+
+Sem isso, todo pedido chega com o IP do Caddy e o limite de 50 tentativas de login vale para o site inteiro. Só liste
+proxies seus: quem estiver na lista pode dizer qualquer IP no `X-Forwarded-For`.
 
 ## Dados e backup
 

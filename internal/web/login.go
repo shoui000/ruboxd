@@ -3,7 +3,6 @@ package web
 import (
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
 	"time"
 
@@ -55,7 +54,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	username := r.PostFormValue("username")
 	password := r.PostFormValue("password")
-	ipKey := "ip:" + clientIP(r)
+	ipKey := "ip:" + s.clientIP(r)
 	// Only a well-formed username is a limiter key: a made-up one cannot
 	// exist, and keying on it would let a script fill the limiter's map with
 	// huge strings. The IP still counts.
@@ -129,14 +128,4 @@ func fail(l Limiter, key string) {
 	if l != nil && key != "" {
 		l.Fail(key)
 	}
-}
-
-// clientIP is the address the request came from. Behind a reverse proxy it
-// is the proxy's (issue #67 will read the real one from a trusted proxy).
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }

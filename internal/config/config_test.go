@@ -1,6 +1,7 @@
 package config
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -36,14 +37,15 @@ func TestLoad(t *testing.T) {
 		{
 			name: "every variable overrides its default",
 			env: map[string]string{
-				"RUBOXD_ADDR":           "127.0.0.1:9000",
-				"RUBOXD_DATA_DIR":       "/tmp/ruboxd",
-				"RUBOXD_SECURE_COOKIES": "false",
-				"RUBOXD_BASE_URL":       "https://ru.example.org",
-				"RUBOXD_SOURCE_URL":     "https://git.example.org/fork",
-				"RUBOXD_INVITE_TTL":     "48h",
-				"RUBOXD_SCRAPE_ENABLED": "0",
-				"RUBOXD_MEAL_OPENS":     "07:00,11:00,17:30",
+				"RUBOXD_ADDR":            "127.0.0.1:9000",
+				"RUBOXD_DATA_DIR":        "/tmp/ruboxd",
+				"RUBOXD_SECURE_COOKIES":  "false",
+				"RUBOXD_BASE_URL":        "https://ru.example.org",
+				"RUBOXD_SOURCE_URL":      "https://git.example.org/fork",
+				"RUBOXD_INVITE_TTL":      "48h",
+				"RUBOXD_SCRAPE_ENABLED":  "0",
+				"RUBOXD_MEAL_OPENS":      "07:00,11:00,17:30",
+				"RUBOXD_TRUSTED_PROXIES": "127.0.0.1, 10.0.0.0/8, ::1",
 			},
 			want: func(c *Config) {
 				c.Addr = "127.0.0.1:9000"
@@ -54,6 +56,11 @@ func TestLoad(t *testing.T) {
 				c.InviteTTL = 48 * time.Hour
 				c.ScrapeEnabled = false
 				c.MealOpens, _ = meals.ParseSchedule("07:00,11:00,17:30")
+				c.TrustedProxies = []netip.Prefix{
+					netip.MustParsePrefix("127.0.0.1/32"),
+					netip.MustParsePrefix("10.0.0.0/8"),
+					netip.MustParsePrefix("::1/128"),
+				}
 			},
 		},
 	}
@@ -65,7 +72,7 @@ func TestLoad(t *testing.T) {
 			}
 			want := Defaults()
 			tt.want(&want)
-			if diff := cmp.Diff(want, got, sameSchedule); diff != "" {
+			if diff := cmp.Diff(want, got, sameSchedule, cmp.Comparer(func(a, b netip.Prefix) bool { return a == b })); diff != "" {
 				t.Errorf("config mismatch (-want +got):\n%s", diff)
 			}
 		})
@@ -82,6 +89,8 @@ func TestLoadErrors(t *testing.T) {
 		{"invalid duration", map[string]string{"RUBOXD_INVITE_TTL": "14 dias"}, []string{"RUBOXD_INVITE_TTL"}},
 		{"non-positive duration", map[string]string{"RUBOXD_INVITE_TTL": "-1h"}, []string{"must be positive"}},
 		{"meal times out of order", map[string]string{"RUBOXD_MEAL_OPENS": "10:30,06:30,17:00"}, []string{"RUBOXD_MEAL_OPENS", "increasing"}},
+		{"trusted proxy that is not an address", map[string]string{"RUBOXD_TRUSTED_PROXIES": "127.0.0.1, caddy"}, []string{"RUBOXD_TRUSTED_PROXIES", "caddy"}},
+		{"trusted proxy with a bad CIDR", map[string]string{"RUBOXD_TRUSTED_PROXIES": "10.0.0.0/99"}, []string{"RUBOXD_TRUSTED_PROXIES"}},
 		{"meal times missing one", map[string]string{"RUBOXD_MEAL_OPENS": "06:30,10:30"}, []string{"RUBOXD_MEAL_OPENS"}},
 		{"base URL without scheme", map[string]string{"RUBOXD_BASE_URL": "ru.example.org"}, []string{"RUBOXD_BASE_URL"}},
 		{"source URL with other scheme", map[string]string{"RUBOXD_SOURCE_URL": "ftp://example.org/x"}, []string{"RUBOXD_SOURCE_URL"}},
