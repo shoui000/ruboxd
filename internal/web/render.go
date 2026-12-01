@@ -44,9 +44,11 @@ func newRenderer(a *assets, sourceURL string) (*renderer, error) {
 		"static":    a.url,
 		"sourceURL": func() string { return sourceURL },
 		"initials":  initials,
+		"stars":     formatStars,
+		"avgStars":  formatAvgStars,
 	}
 	var err error
-	r.base, err = template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html")
+	r.base, err = template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/partials/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse layout: %w", err)
 	}
