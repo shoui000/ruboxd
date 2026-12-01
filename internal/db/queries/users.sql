@@ -12,3 +12,8 @@ WHERE username = ?;
 
 -- name: UpdateUserPasswordHash :exec
 UPDATE users SET password_hash = ? WHERE id = ?;
+
+-- name: GetUserByID :one
+SELECT id, username, password_hash, role, invited_by, banned_at, created_at
+FROM users
+WHERE id = ?;

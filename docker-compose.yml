@@ -6,8 +6,10 @@ services:
     ports:
       - "8080:8080"
     environment:
-      # Local development over plain HTTP. In production, keep the default (true).
-      RUBOXD_SECURE_COOKIES: "false"
+      # "environment" wins over env_file, so the value comes from .env (or the
+      # shell) and only defaults to false for local development over plain
+      # HTTP. In production, set RUBOXD_SECURE_COOKIES=true in .env.
+      RUBOXD_SECURE_COOKIES: "${RUBOXD_SECURE_COOKIES:-false}"
     env_file:
       - path: .env
         required: false

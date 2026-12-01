@@ -124,10 +124,14 @@ func TestRevokeInvite(t *testing.T) {
 	if err := f.s.RevokeInvite(ctx, f.user, 1); !errors.Is(err, ErrForbidden) {
 		t.Errorf("regular user revoking: error = %v, want ErrForbidden", err)
 	}
-	banned := f.admin
-	banned.BannedAt.Valid = true
-	if err := f.s.RevokeInvite(ctx, banned, 1); !errors.Is(err, ErrForbidden) {
+	if _, err := f.s.db.Exec(`UPDATE users SET banned_at = ? WHERE id = ?`, t0, f.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.RevokeInvite(ctx, f.admin, 1); !errors.Is(err, ErrForbidden) {
 		t.Errorf("banned admin revoking: error = %v, want ErrForbidden", err)
+	}
+	if _, err := f.s.db.Exec(`UPDATE users SET banned_at = NULL WHERE id = ?`, f.admin.ID); err != nil {
+		t.Fatal(err)
 	}
 
 	if err := f.s.RevokeInvite(ctx, f.admin, 1); err != nil {
@@ -155,5 +159,33 @@ func TestRevokeInvite(t *testing.T) {
 	}
 	if n != 1 || action != "invite.revoke" || target != "invite" || actor != f.admin.ID || id != 1 {
 		t.Errorf("audit log = %d rows, %s %s by %d on %d", n, action, target, actor, id)
+	}
+}
+
+func TestInviteRulesReadTheCurrentUser(t *testing.T) {
+	// The caller's dbq.User may be stale (read before a ban or a role
+	// change): the rules must use what the database says now.
+	ctx := context.Background()
+	f := newInviteFixture(t)
+
+	staleAdmin := f.user
+	staleAdmin.Role = RoleAdmin // leo_ec is a regular user in the database
+	f.invite(t, staleAdmin)
+	f.invite(t, staleAdmin)
+	if _, _, err := f.s.CreateInvite(ctx, staleAdmin); !errors.Is(err, ErrQuotaExhausted) {
+		t.Errorf("a stale admin role skipped the quota: error = %v", err)
+	}
+	if err := f.s.RevokeInvite(ctx, staleAdmin, 1); !errors.Is(err, ErrForbidden) {
+		t.Errorf("a stale admin role revoked: error = %v", err)
+	}
+
+	if _, err := f.s.db.Exec(`UPDATE users SET banned_at = ? WHERE id = ?`, t0, f.admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.s.CreateInvite(ctx, f.admin); !errors.Is(err, ErrBanned) {
+		t.Errorf("banned after the struct was read, still invited: error = %v", err)
+	}
+	if err := f.s.RevokeInvite(ctx, f.admin, 1); !errors.Is(err, ErrForbidden) {
+		t.Errorf("banned after the struct was read, still revoked: error = %v", err)
 	}
 }

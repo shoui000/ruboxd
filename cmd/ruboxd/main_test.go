@@ -158,7 +158,7 @@ func TestServeFailsWhenPortIsTaken(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		cfg := config.Config{Addr: l.Addr().String()}
-		done <- serve(context.Background(), cfg, discardLog(), blockUntilDone(started))
+		done <- serve(context.Background(), cfg, discardLog(), nil, blockUntilDone(started))
 	}()
 	select {
 	case err := <-done:
@@ -187,7 +187,7 @@ func TestServeDoesNotWaitForeverForBackground(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, config.Config{Addr: "127.0.0.1:0"}, discardLog(), bg) }()
+	go func() { done <- serve(ctx, config.Config{Addr: "127.0.0.1:0"}, discardLog(), nil, bg) }()
 	<-started
 	cancel()
 	select {
@@ -239,7 +239,7 @@ func TestServeStopsBackgroundOnCancel(t *testing.T) {
 		return blockUntilDone(started)(ctx)
 	}
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, config.Config{Addr: addr}, discardLog(), bg) }()
+	go func() { done <- serve(ctx, config.Config{Addr: addr}, discardLog(), nil, bg) }()
 	<-started
 	cancel()
 	select {
@@ -254,6 +254,29 @@ func TestServeStopsBackgroundOnCancel(t *testing.T) {
 	case <-stopped:
 	default:
 		t.Error("serve returned before the background task stopped")
+	}
+}
+
+func TestTogether(t *testing.T) {
+	if together(nil, nil) != nil {
+		t.Error("together of no task is not nil")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{}, 2)
+	wait := func(ctx context.Context) error { started <- struct{}{}; <-ctx.Done(); return ctx.Err() }
+	done := make(chan error, 1)
+	go func() { done <- together(wait, nil, wait)(ctx) }()
+	<-started
+	<-started // both run at the same time
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("cancelled tasks returned %v, want nil", err)
+	}
+
+	boom := errors.New("boom")
+	err := together(func(context.Context) error { return boom }, func(context.Context) error { return nil })(context.Background())
+	if !errors.Is(err, boom) {
+		t.Errorf("together = %v, want the task's error", err)
 	}
 }
 
