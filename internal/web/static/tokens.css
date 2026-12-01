@@ -1,0 +1,84 @@
+/*
+ * ruboxd — tokens de design (direção "Cantina", paleta Berinjela).
+ * Fonte da verdade das cores e da tipografia. A interface (internal/web/static)
+ * deve importar ou copiar estes tokens; não use cores soltas no CSS.
+ * Referência visual: docs/design/mockups/ e docs/SPEC.md §11.
+ */
+
+:root {
+  /* Cores — claro (aprovado) */
+  --accent: #6B2D5C;        /* berinjela: ações principais, notas, estrelas, item ativo */
+  --accent-strong: #521F46; /* hover/pressed do accent */
+  --accent-soft: #F2E6EF;   /* fundo de item ativo na navegação, trilho de barras */
+  --on-accent: #FFFFFF;     /* texto sobre accent */
+  --paper: #FAF6F3;         /* fundo da página */
+  --surface: #FFFFFF;       /* cards, inputs, barras de navegação */
+  --ink: #26191F;           /* texto principal */
+  --muted: #6B5A60;         /* texto secundário, rótulos (contraste ≥ 4.5:1 sobre --paper) */
+  --line: #E6DAD6;          /* bordas de cards e inputs, divisórias */
+  --dot: #D2C2BF;           /* pontilhado do cardápio (decorativo) */
+  --star-empty: #9A858D;    /* estrela vazia, radio desmarcado: ≥ 3:1 sobre --surface e --paper (WCAG 1.4.11) */
+  --photo-placeholder: #EEE2E0;
+  --tag-veg: #3E5520;       /* tags "vegano"/"vegetariano"/"sem lactose" */
+  --danger: #A3302A;        /* erros: texto, borda do campo inválido (6,5:1 sobre --paper) */
+  --danger-soft: #FBEDEA;   /* fundo da mensagem de erro */
+
+  /* Tipografia */
+  --font-display: "Fraunces", Georgia, serif;           /* títulos, nomes de pratos, números de nota */
+  --font-body: "Work Sans", system-ui, sans-serif;      /* todo o resto */
+
+  /* Escala (px) */
+  --fs-label: 11px;   /* rótulo de componente: maiúsculas, letter-spacing 1.5px */
+  --fs-small: 13px;
+  --fs-body: 15px;
+  --fs-dish: 17px;    /* nome do prato (display) */
+  --fs-h2: 22px;
+  --fs-h1-mobile: 40px;
+  --fs-h1-desktop: 52px;
+  --fs-score: 56px;   /* nota grande (display, 700) */
+
+  /* Forma e espaço */
+  --radius-card: 4px;     /* cards e inputs: cantos quase retos, cara de cardápio impresso */
+  --radius-pill: 999px;   /* botões principais, chips, botões redondos */
+  --gutter: 16px;         /* margem lateral no celular */
+  --touch: 44px;          /* alvo mínimo de toque */
+  --container: 1200px;    /* largura máxima no desktop */
+}
+
+/* Escuro — validado em docs/design/mockups/B-temas.html (contraste AA em todos os pares de texto). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: #D9A2CB;
+    --accent-strong: #E8C1DD;
+    --accent-soft: #3A2734;
+    --on-accent: #22161D;
+    --paper: #1C1619;
+    --surface: #261E22;
+    --ink: #F3ECEF;
+    --muted: #B9A9B1;
+    --line: #3A2E34;
+    --dot: #4E3F46;
+    --star-empty: #7D6A73;
+    --photo-placeholder: #33282D;
+    --tag-veg: #A9C88A;
+    --danger: #F0A39C;
+    --danger-soft: #3A2224;
+  }
+}
+:root[data-theme="dark"] {
+  --accent: #D9A2CB;
+  --accent-strong: #E8C1DD;
+  --accent-soft: #3A2734;
+  --on-accent: #22161D;
+  --paper: #1C1619;
+  --surface: #261E22;
+  --ink: #F3ECEF;
+  --muted: #B9A9B1;
+  --line: #3A2E34;
+  --dot: #4E3F46;
+  --star-empty: #7D6A73;
+  --photo-placeholder: #33282D;
+  --tag-veg: #A9C88A;
+  --danger: #F0A39C;
+  --danger-soft: #3A2224;
+}
