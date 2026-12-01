@@ -59,11 +59,25 @@ type Scheduler struct {
 	Sleep func(ctx context.Context, d time.Duration) error
 }
 
-// Run copies the database right away and then every s.Every, until ctx
-// ends. A failed copy is logged and retried at the next turn.
+// Run copies the database every s.Every until ctx ends. The first copy
+// waits until the newest one in s.Dir is s.Every old, so restarts (even a
+// crash loop over a broken database) do not push the good copies out. A
+// failed copy is logged and retried at the next turn.
 func (s Scheduler) Run(ctx context.Context) error {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return fmt.Errorf("backup dir: %w", err)
+	}
+	existing, err := copies(s.Dir)
+	if err != nil {
+		return err
+	}
+	if n := len(existing); n > 0 {
+		last := copyTime(existing[n-1])
+		if wait := s.Every - s.Clock.Now().Sub(last); wait > 0 {
+			if err := s.Sleep(ctx, wait); err != nil {
+				return err
+			}
+		}
 	}
 	for {
 		if path, err := s.Once(ctx); err != nil {
@@ -97,19 +111,12 @@ func Prune(dir string, keep int) error {
 	if keep < 1 {
 		return fmt.Errorf("prune backups: keep must be at least 1, got %d", keep)
 	}
-	entries, err := os.ReadDir(dir)
+	names, err := copies(dir)
 	if err != nil {
-		return fmt.Errorf("prune backups: %w", err)
+		return err
 	}
-	var copies []string
-	for _, e := range entries {
-		if e.Type().IsRegular() && isCopy(e.Name()) {
-			copies = append(copies, e.Name())
-		}
-	}
-	slices.Sort(copies)
 	var errs []error
-	for _, name := range copies[:max(0, len(copies)-keep)] {
+	for _, name := range names[:max(0, len(names)-keep)] {
 		if err := os.Remove(filepath.Join(dir, name)); err != nil {
 			errs = append(errs, err)
 		}
@@ -120,16 +127,36 @@ func Prune(dir string, keep int) error {
 	return nil
 }
 
-// isCopy reports whether name is "ruboxd-<stamp>.db".
-func isCopy(name string) bool {
+// copies lists the copies made by Scheduler in dir, oldest first.
+func copies(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("list backups: %w", err)
+	}
+	var out []string
+	for _, e := range entries {
+		if e.Type().IsRegular() && !copyTime(e.Name()).IsZero() {
+			out = append(out, e.Name())
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+// copyTime is when the copy named "ruboxd-<stamp>.db" was made, or the zero
+// time when name is not such a copy.
+func copyTime(name string) time.Time {
 	s, ok := strings.CutPrefix(name, prefix)
 	if !ok {
-		return false
+		return time.Time{}
 	}
 	s, ok = strings.CutSuffix(s, suffix)
 	if !ok {
-		return false
+		return time.Time{}
 	}
-	_, err := time.Parse(stamp, s)
-	return err == nil
+	t, err := time.Parse(stamp, s)
+	if err != nil {
+		return time.Time{}
+	}
+	return t
 }

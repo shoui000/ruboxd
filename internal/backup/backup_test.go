@@ -219,3 +219,57 @@ func TestSchedulerKeepsGoingAfterAFailure(t *testing.T) {
 		t.Errorf("logged %d failures, want 2 (one per turn):\n%s", got, logs)
 	}
 }
+
+// A crash loop must not replace the good copies with copies of a broken
+// database: a restart only copies when the newest copy is old enough.
+func TestSchedulerRestartWaitsForTheNewestCopy(t *testing.T) {
+	dir := t.TempDir()
+	conn := openDB(t, filepath.Join(dir, "live.db"))
+	backups := filepath.Join(dir, "backups")
+	if err := os.Mkdir(backups, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"ruboxd-20261130T060000Z.db", "ruboxd-20261201T060000Z.db"} {
+		if err := os.WriteFile(filepath.Join(backups, f), []byte("good"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name      string
+		now       time.Time
+		wantSleep []time.Duration
+		wantFiles []string
+	}{
+		{
+			name:      "newest copy is 1h old: wait 23h, then copy",
+			now:       time.Date(2026, 12, 1, 7, 0, 0, 0, time.UTC),
+			wantSleep: []time.Duration{23 * time.Hour, 24 * time.Hour},
+			wantFiles: []string{"ruboxd-20261201T060000Z.db", "ruboxd-20261202T060000Z.db"},
+		},
+		{
+			name:      "newest copy is older than a day: copy now",
+			now:       time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC),
+			wantSleep: []time.Duration{24 * time.Hour},
+			wantFiles: []string{"ruboxd-20261202T060000Z.db", "ruboxd-20261203T090000Z.db"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fc := clock.NewFake(tt.now)
+			var slept []time.Duration
+			s := Scheduler{
+				DB: conn, Dir: backups, Every: 24 * time.Hour, Keep: 2, Clock: fc,
+				Log: slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), Sleep: sleeper(fc, len(tt.wantSleep), &slept),
+			}
+			if err := s.Run(context.Background()); !errors.Is(err, context.Canceled) {
+				t.Fatalf("Run = %v", err)
+			}
+			if diff := cmp.Diff(tt.wantSleep, slept); diff != "" {
+				t.Errorf("sleeps (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.wantFiles, names(t, backups)); diff != "" {
+				t.Errorf("backups (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
