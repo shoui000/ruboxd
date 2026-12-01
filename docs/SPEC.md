@@ -128,7 +128,12 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 
 - Cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` (configurável para desenvolvimento local).
 - CSRF: token por sessão em todo POST (também no HTMX via `hx-headers`).
-- Rate limit no login e no cadastro (por IP e por username).
+- Rate limit no login e no cadastro (por IP e por username), em memória, com janela deslizante:
+  - login: 5 falhas por username e 50 por IP a cada 15 min. O limite por IP é folgado porque muita gente sai pelo mesmo
+    IP (Wi-Fi do campus, NAT da operadora); o por username é o que segura tentativa de senha. Um login certo zera o
+    contador do username;
+  - cadastro: 10 tentativas por IP por hora;
+  - bloqueado, a resposta diz quanto tempo falta e não confere a senha. Reiniciar o app zera os contadores.
 - Senhas com bcrypt de custo 12, entre 10 caracteres e **72 bytes** (acima disso o bcrypt cortaria a senha sem avisar,
   então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
   tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
