@@ -177,3 +177,80 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request, status int, 
 	p.Data = d
 	s.page(w, r, status, "review", p)
 }
+
+// Messages of the review form (SPEC §4).
+const (
+	msgReviewNoRating    = "Escolha a nota geral, de meia a cinco estrelas."
+	msgReviewComment     = "O comentário pode ter até 2000 caracteres."
+	msgReviewMenuChanged = "O cardápio mudou enquanto você avaliava. Confira as notas e envie de novo."
+)
+
+// handleSaveReview saves the user's review and goes back to the Today page.
+func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
+	meal, versions, ok := s.reviewMeal(w, r)
+	if !ok {
+		return
+	}
+	versionID := r.PostFormValue("versao")
+	d := s.reviewForm(meal, versions, nil, versionID)
+	in := reviews.Input{
+		VersionID: d.VersionID,
+		RatingX2:  formRating(r.PostFormValue("nota")),
+		Comment:   r.PostFormValue("comentario"),
+	}
+	if versionID != strconv.FormatInt(d.VersionID, 10) {
+		in.VersionID = -1 // a version the meal does not have: rejected below
+	}
+	var selected reviews.Version
+	for _, v := range versions {
+		if v.ID == d.VersionID {
+			selected = v
+		}
+	}
+	for i, it := range selected.Items {
+		v := formRating(r.PostFormValue(dishFieldName(it.Component, it.DishID)))
+		in.Dishes = append(in.Dishes, reviews.DishRating{Component: it.Component, DishID: it.DishID, RatingX2: v})
+		d.Dishes[i].Input.Value = v
+	}
+
+	user := userFrom(r)
+	_, err := s.reviews.Save(r.Context(), user.ID, meal.ID, in)
+	if err != nil {
+		mine, _ := s.reviews.Mine(r.Context(), user.ID, meal.ID)
+		d.Editing = mine != nil
+		d.Overall.Value = in.RatingX2
+		d.Comment = in.Comment
+		switch {
+		case errors.Is(err, reviews.ErrRating):
+			d.Error = msgReviewNoRating
+		case errors.Is(err, reviews.ErrCommentTooLong):
+			d.Error = msgReviewComment
+		case errors.Is(err, reviews.ErrWrongVersion), errors.Is(err, reviews.ErrDishNotInMenu), errors.Is(err, reviews.ErrNoMenu):
+			d.Error = msgReviewMenuChanged
+		case errors.Is(err, reviews.ErrNotOpen):
+			http.Redirect(w, r, todayHref(meal), http.StatusSeeOther)
+			return
+		default:
+			s.serverError(w, r, err)
+			return
+		}
+		s.reviewPage(w, r, http.StatusUnprocessableEntity, d)
+		return
+	}
+	s.log.InfoContext(r.Context(), "review saved", "user_id", user.ID, "meal_id", meal.ID)
+	http.Redirect(w, r, todayHref(meal), http.StatusSeeOther)
+}
+
+// formRating reads a star input: "" (Sem nota) or a number from 1 to 10.
+// Anything else is 0, which Save turns into "no rating" (dishes) or an
+// error (overall).
+func formRating(v string) int {
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return 0
+	}
+	if n < 1 || n > 10 {
+		return -1 // out of range: Save rejects it
+	}
+	return n
+}

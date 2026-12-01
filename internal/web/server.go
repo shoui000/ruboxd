@@ -66,6 +66,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("GET /convites", s.handleInvites)
 		if s.reviews != nil {
 			s.mux.HandleFunc("GET /avaliar/{id}", s.handleReviewForm)
+			s.mux.HandleFunc("POST /avaliar/{id}", s.handleSaveReview)
 		}
 		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
 	}
