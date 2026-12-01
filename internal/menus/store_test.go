@@ -588,3 +588,23 @@ func TestSaveSpellingCorrections(t *testing.T) {
 		t.Errorf("menu versions = %d, want only the first", n)
 	}
 }
+
+func TestSaveDayPageRenameRespectsLatestPublication(t *testing.T) {
+	// Issue #34: the RSS published the dish on an old meal, then a newer meal
+	// spelled it better. Re-reading the old day page must not bring back the
+	// old spelling, just as dishID does for new versions.
+	s, conn, _ := newStore(t)
+	seedAdmin(t, conn)
+	mustSave(t, s, menuOn("2026-11-24", "PUDIM DE LEITE"), SourceRSS, NewVersion)
+	mustSave(t, s, menuOn("2026-12-01", "Pudim de Leite"), SourceHTML, NewVersion)
+	mustSave(t, s, menuOn("2026-11-24", "PUDIM de leite"), SourceHTML, Unchanged)
+	if name, _ := dishRow(t, conn, "pudim de leite"); name != "Pudim de Leite" {
+		t.Errorf("name = %q after re-reading an old day page, want the newer spelling kept", name)
+	}
+
+	// A human correction of the old meal still renames: it is deliberate.
+	mustSave(t, s, menuOn("2026-11-24", "Pudim de leite"), SourceAdmin, Renamed)
+	if name, _ := dishRow(t, conn, "pudim de leite"); name != "Pudim de leite" {
+		t.Errorf("name = %q after the admin's correction, want it applied", name)
+	}
+}

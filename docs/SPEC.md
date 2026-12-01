@@ -134,7 +134,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   Consequência: se o site mudar o cardápio depois de uma correção do admin, a mudança não aparece até o admin
   refazer a correção; e o RSS nunca substitui uma versão vinda da página do dia, mesmo que o RSS esteja mais novo.
 - O hash ignora grafia. Com o mesmo hash, uma correção do admin (ou a página do dia sobre uma versão do RSS)
-  corrige o nome exibido dos pratos sem criar versão.
+  corrige o nome exibido dos pratos sem criar versão. A página do dia segue a regra da data abaixo (não renomeia um prato
+  publicado numa refeição mais nova); a correção do admin renomeia sempre.
 - Página sem pratos (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e não cria versão.
   Se já havia uma versão, ela continua atual, para as avaliações seguirem apontando para o que foi publicado.
   Página sem pratos e sem aviso não muda nada.
