@@ -335,6 +335,13 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .pill.off { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
 .small { font-size: 12px; }
 
+/* Segredo mostrado uma vez (SPEC §11.2): card --accent-soft com borda --accent. */
+.secret { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--accent-soft); border-color: var(--accent); }
+.secret h2 { margin: 0; font-weight: 700; font-size: 20px; }
+.secret p { margin: 0; font-size: var(--fs-small); }
+.field input.mono { font-family: ui-monospace, monospace; font-size: 14px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
 @media (min-width: 960px) {
   h1 { font-size: var(--fs-h1-desktop); }
   .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }

@@ -168,6 +168,7 @@ func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) we
 	users.InviteTTL = cfg.InviteTTL
 	return web.Options{
 		SourceURL: cfg.SourceURL,
+		BaseURL:   cfg.BaseURL,
 		Sessions:  auth.NewSessionManager(sessions, cfg.SecureCookies),
 		Accounts:  users,
 		// SPEC §7. Kept in memory: a restart clears the counts.

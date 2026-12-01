@@ -16,10 +16,11 @@ import (
 
 // Server is the application's HTTP handler.
 type Server struct {
-	app      http.Handler // mux wrapped in sessions and CSRF
-	sessions *scs.SessionManager
-	accounts *accounts.Store
-	clock    clock.Clock
+	app       http.Handler // mux wrapped in sessions and CSRF
+	sessions  *scs.SessionManager
+	accounts  *accounts.Store
+	clock     clock.Clock
+	publicURL string
 
 	loginPerIP, loginPerUser, signupPerIP Limiter
 	log                                   *slog.Logger
@@ -38,8 +39,8 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		clock: opts.Clock,
-		log:   log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
+		clock: opts.Clock, publicURL: opts.BaseURL,
+		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
 	if s.clock == nil {
@@ -55,6 +56,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("GET /cadastro", s.handleSignupPage)
 		s.mux.HandleFunc("POST /cadastro", s.handleSignup)
 		s.mux.HandleFunc("GET /convites", s.handleInvites)
+		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
@@ -84,6 +86,9 @@ type Options struct {
 	// Clock is the time of pages that show durations; nil means the wall
 	// clock.
 	Clock clock.Clock
+	// BaseURL is the public address for links sent outside the site
+	// (invites); empty means the address of the request.
+	BaseURL string
 	// LoginPerIP and LoginPerUsername limit failed sign-ins (SPEC §7);
 	// nil means no limit.
 	LoginPerIP, LoginPerUsername Limiter

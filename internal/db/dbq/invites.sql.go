@@ -25,16 +25,17 @@ func (q *Queries) CountInvitesCreatedBy(ctx context.Context, createdBy int64) (i
 
 const createInvite = `-- name: CreateInvite :one
 
-INSERT INTO invites (token_hash, created_by, created_at, expires_at)
-VALUES (?, ?, ?, ?)
+INSERT INTO invites (token_hash, created_by, created_at, expires_at, request_key)
+VALUES (?, ?, ?, ?, ?)
 RETURNING id
 `
 
 type CreateInviteParams struct {
-	TokenHash []byte
-	CreatedBy int64
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	TokenHash  []byte
+	CreatedBy  int64
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	RequestKey sql.NullString
 }
 
 // Invites (docs/SPEC.md section 2, ADR 0001). Only the SHA-256 of the token
@@ -46,6 +47,7 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) (int
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.ExpiresAt,
+		arg.RequestKey,
 	)
 	var id int64
 	err := row.Scan(&id)
