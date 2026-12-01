@@ -79,8 +79,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		if err != nil {
 			return err
 		}
-		sessions := auth.NewSessionManager(auth.NewSessionStore(conn, clock.Real{}), cfg.SecureCookies)
-		return serve(ctx, cfg, log, sessions, background)
+		store := auth.NewSessionStore(conn, clock.Real{})
+		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
+		sessions := auth.NewSessionManager(store, cfg.SecureCookies)
+		return serve(ctx, cfg, log, sessions, together(background, cleanup))
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -160,6 +162,34 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 	return func(ctx context.Context) error {
 		return importer.NewScheduler(im).Run(ctx, scraper.SleepContext)
 	}, nil
+}
+
+// together runs the non-nil tasks side by side and returns when all have
+// returned, with the first error that is not a cancellation. It returns nil
+// when there is no task.
+func together(tasks ...func(context.Context) error) func(context.Context) error {
+	var live []func(context.Context) error
+	for _, t := range tasks {
+		if t != nil {
+			live = append(live, t)
+		}
+	}
+	if len(live) == 0 {
+		return nil
+	}
+	return func(ctx context.Context) error {
+		errs := make(chan error, len(live))
+		for _, t := range live {
+			go func() { errs <- t(ctx) }()
+		}
+		var first error
+		for range live {
+			if err := <-errs; err != nil && !errors.Is(err, context.Canceled) && first == nil {
+				first = err
+			}
+		}
+		return first
+	}
 }
 
 // backgroundStopTimeout bounds how long serve waits for the background task

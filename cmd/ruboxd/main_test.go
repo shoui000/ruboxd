@@ -257,6 +257,29 @@ func TestServeStopsBackgroundOnCancel(t *testing.T) {
 	}
 }
 
+func TestTogether(t *testing.T) {
+	if together(nil, nil) != nil {
+		t.Error("together of no task is not nil")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{}, 2)
+	wait := func(ctx context.Context) error { started <- struct{}{}; <-ctx.Done(); return ctx.Err() }
+	done := make(chan error, 1)
+	go func() { done <- together(wait, nil, wait)(ctx) }()
+	<-started
+	<-started // both run at the same time
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("cancelled tasks returned %v, want nil", err)
+	}
+
+	boom := errors.New("boom")
+	err := together(func(context.Context) error { return boom }, func(context.Context) error { return nil })(context.Background())
+	if !errors.Is(err, boom) {
+		t.Errorf("together = %v, want the task's error", err)
+	}
+}
+
 func TestCreateAdmin(t *testing.T) {
 	dir := t.TempDir()
 	getenv := func(k string) string {
