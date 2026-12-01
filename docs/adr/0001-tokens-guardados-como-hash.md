@@ -22,5 +22,5 @@ Não foi usado bcrypt/argon2: o token já tem 256 bits de entropia, então um at
 ## Consequências
 
 - Um vazamento do banco não entrega convites nem resets utilizáveis.
-- O link **não pode ser mostrado de novo** depois. Se o usuário perder o link, o caminho é revogar e gerar outro. Isso gasta a cota de 2 convites do usuário comum (revogados não devolvem a cota, SPEC §2), então a tela de geração precisa deixar claro que o link aparece uma vez só.
+- O link **não pode ser mostrado de novo** depois. Se o usuário perder o link, só resta gerar outro: o usuário comum tem 2 convites **no total**, e revogar é coisa do admin (SPEC §2), que pode revogar o perdido, mas a vaga não volta. Por isso a tela de geração precisa deixar claro que o link aparece uma vez só.
 - Os tokens nunca vão para o log (AGENTS.md), nem como hash.
