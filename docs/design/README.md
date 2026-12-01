@@ -19,6 +19,9 @@ Prévias:
 - `mockups/B-desktop-avaliar.html`: avaliação no desktop.
 - `mockups/B-desktop-avaliar-diferente.html`: avaliação no desktop, com "comeu algo diferente" aberto.
 
+- `mockups/B-pratos.html`: lista de pratos (filtro "Opção", ordem pela nota do prato). `B-pratos-refeicao.html`: ordem pela nota das refeições.
+- `mockups/B-prato.html`: página do prato. `B-prato-poucas.html`: prato com menos de 3 avaliações (sem média).
+
 Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 
 ## Canvas
@@ -38,6 +41,10 @@ for f in B-hoje B-avaliar B-desktop-hoje B-desktop-avaliar; do
 done
 node render.mjs mockups/src/B-avaliar.dc.html mockups/B-avaliar-diferente.html '{"different":true}'
 node render.mjs mockups/src/B-desktop-avaliar.dc.html mockups/B-desktop-avaliar-diferente.html '{"different":true}'
+node render.mjs mockups/src/B-pratos.dc.html mockups/B-pratos.html
+node render.mjs mockups/src/B-pratos.dc.html mockups/B-pratos-refeicao.html '{"sort":"refeicao"}'
+node render.mjs mockups/src/B-prato.dc.html mockups/B-prato.html
+node render.mjs mockups/src/B-prato.dc.html mockups/B-prato-poucas.html '{"state":"poucas"}'
 ```
 
 O terceiro argumento sobrescreve o estado inicial da tela (JSON) e o quarto, as props.
