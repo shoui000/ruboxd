@@ -205,7 +205,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - só JPEG, PNG e WebP;
   - qualquer falha de decodificação → rejeitar.
 - Processamento:
-  - redimensiona para no máximo 1600 px no lado maior;
+  - redimensiona para no máximo 1600 px no lado maior (imagem menor não é ampliada);
+  - transparência (PNG, WebP) vira fundo branco, porque o JPEG não tem canal alfa;
   - **recodifica para JPEG** com qualidade 82 (o EXIF/GPS some, junto com qualquer conteúdo embutido);
   - gera uma miniatura de 400 px.
 - Nome do arquivo: chave aleatória gerada pelo servidor, nunca o nome original. Caminho: `/data/uploads/ab/cd/<chave>.jpg`.
