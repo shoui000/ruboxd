@@ -67,6 +67,10 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - Refeição cancelada: o corpo não tem nenhum título de seção conhecido (pode ter texto em negrito). Ele é guardado como
   aviso da refeição, sem pratos. Por isso um corpo só com seções desconhecidas também vira aviso.
   Texto antes das seções de um cardápio completo ("Cardápio especial de Natal") não é aviso.
+- Aviso da refeição (`meals.notice`, até 2000 caracteres):
+  - **gravado** quando a importação traz um aviso;
+  - **exibido** na tela Hoje no lugar do cardápio, ou acima dele se ainda houver uma versão atual;
+  - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele.
 - Posts que não são cardápio (avisos de funcionamento) e cardápios só de Maruípe são ignorados e registrados no log.
 - Data: a do atributo `content` da página, convertida para America/Sao_Paulo; se faltar ou for inválida, a do título
   (`d/m/aa` ou `dd/mm/aaaa`).
@@ -185,7 +189,7 @@ invites(id, token_hash UNIQUE, created_by -> users, created_at, expires_at,
 password_resets(id, token_hash UNIQUE, user_id, created_by, created_at, expires_at, used_at)
 sessions(token PK, data, expiry)                       -- scs
 
-meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), UNIQUE(date, kind))
+meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), notice, UNIQUE(date, kind))
 menu_versions(id, meal_id, version_no, content_hash, source, created_at, last_seen_at,
               created_by NULL, is_current, UNIQUE(meal_id, version_no))
 menu_items(id, menu_version_id, component, section_title NULL, dish_id, position, tags)
