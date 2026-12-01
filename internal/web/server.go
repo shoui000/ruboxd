@@ -81,6 +81,9 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("GET /admin/usuarios", s.handleAdminUsers)
 		s.mux.HandleFunc("GET /admin/usuarios/{id}/banir", s.handleBanPage)
 		s.mux.HandleFunc("POST /admin/usuarios/{id}/banir", s.handleBan)
+		s.mux.HandleFunc("POST /admin/usuarios/{id}/senha", s.handleCreateReset)
+		s.mux.HandleFunc("GET /redefinir", s.handleResetPage)
+		s.mux.HandleFunc("POST /redefinir", s.handleReset)
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)

@@ -118,7 +118,7 @@ As [issues](https://github.com/shoui000/ruboxd/issues) são o backlog do projeto
 
 ## Segurança
 
-- Todo POST exige token CSRF. Toda rota fora de `/login`, `/cadastro` e `/static` exige sessão.
+- Todo POST exige token CSRF. Toda rota fora de `/login`, `/cadastro`, `/redefinir` (link de troca de senha) e `/static` exige sessão.
 - Rotas de admin verificam o papel no servidor, nunca só escondendo o botão.
 - Uploads: siga a seção §6 do SPEC (limite de tamanho, checagem de dimensões antes de decodificar, recodificação para JPEG, nome aleatório).
 - Templates: use só `html/template`. `template.HTML` exige justificativa em comentário.

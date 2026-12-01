@@ -17,7 +17,18 @@
     <span class="user-text"><span class="user-name{{if .Banned}} is-banned{{end}}">{{.Username}}</span><span class="muted small">{{.Detail}}</span></span>
     {{- if .Admin}}<span class="pill">admin</span>{{end}}
     {{- if .Banned}}<span class="pill off">banido</span>{{end}}
-    {{- if .CanBeBanned}}<a class="user-action" href="/admin/usuarios/{{.ID}}/banir" aria-label="Banir {{.Username}}">Banir</a>{{end}}
+    {{- if not .Banned}}
+    <details class="user-menu">
+      <summary aria-label="Ações para {{.Username}}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary>
+      <div class="user-menu-items">
+        <form method="post" action="/admin/usuarios/{{.ID}}/senha">
+          <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+          <button type="submit">Gerar link de senha</button>
+        </form>
+        {{- if .CanBeBanned}}<a class="user-action" href="/admin/usuarios/{{.ID}}/banir" aria-label="Banir {{.Username}}">Banir</a>{{end}}
+      </div>
+    </details>
+    {{- end}}
   </li>
   {{- end}}
 </ul>

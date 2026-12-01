@@ -168,3 +168,46 @@ func (s *Server) handleBan(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, "/admin/usuarios", http.StatusSeeOther)
 }
+
+// resetLinkData is the page with a new password reset link, shown once.
+type resetLinkData struct {
+	Username string
+	Link     string
+}
+
+// handleCreateReset makes a password reset link for the user and shows it
+// once (ADR 0001: only the hash is stored). The page is the POST's answer,
+// so the link never goes to the session table.
+func (s *Server) handleCreateReset(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.handleNotFound(w, r)
+		return
+	}
+	ctx := r.Context()
+	admin := userFrom(r)
+	token, _, err := s.accounts.CreatePasswordReset(ctx, *admin, id)
+	switch {
+	case errors.Is(err, accounts.ErrUserNotFound):
+		s.handleNotFound(w, r)
+		return
+	case errors.Is(err, accounts.ErrBanned):
+		http.Redirect(w, r, "/admin/usuarios", http.StatusSeeOther)
+		return
+	case errors.Is(err, accounts.ErrForbidden):
+		s.page(w, r, http.StatusForbidden, "forbidden", s.pageFor(r, "Acesso negado", ""))
+		return
+	case err != nil:
+		s.serverError(w, r, err)
+		return
+	}
+	target, err := s.accounts.ByID(ctx, id)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.log.InfoContext(ctx, "password reset link created", slog.Int64("admin_id", admin.ID), slog.Int64("user_id", id))
+	p := s.pageFor(r, "Link de senha", "")
+	p.Data = resetLinkData{Username: target.Username, Link: s.baseURL(r) + "/redefinir?token=" + token}
+	s.page(w, r, http.StatusOK, "admin_reset_link", p)
+}

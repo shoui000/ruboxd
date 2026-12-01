@@ -76,7 +76,10 @@ func TestAdminUsersPage(t *testing.T) {
 	for _, want := range []string{
 		"3 contas.",
 		`<li class="depth-0"><span class="user-text"><span class="user-name">ana.l</span><span class="muted small">0 avaliações · 1 convite</span></span><span class="pill">admin</span>`,
-		`<li class="depth-1"><span class="branch" aria-hidden="true">└</span><span class="user-text"><span class="user-name">leo_ec</span><span class="muted small">0 avaliações · 2 convites</span></span><a class="user-action" href="/admin/usuarios/` + leoID + `/banir" aria-label="Banir leo_ec">Banir</a>`,
+		`<li class="depth-1"><span class="branch" aria-hidden="true">└</span><span class="user-text"><span class="user-name">leo_ec</span><span class="muted small">0 avaliações · 2 convites</span></span>`,
+		`<summary aria-label="Ações para leo_ec">`,
+		`<form method="post" action="/admin/usuarios/` + leoID + `/senha">`,
+		`<a class="user-action" href="/admin/usuarios/` + leoID + `/banir" aria-label="Banir leo_ec">Banir</a>`,
 		`<li class="depth-2">`, ">bia_m<",
 	} {
 		if !strings.Contains(body, want) {
