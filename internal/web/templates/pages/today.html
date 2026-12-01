@@ -45,17 +45,29 @@
     <section class="score">
       {{- if .ReviewCount}}
       <div class="score-number">{{avgStars .AvgX2}}</div>
-      <div class="score-text">média de {{.ReviewCount}} {{if eq .ReviewCount 1}}avaliação{{else}}avaliações{{end}}</div>
+      <div class="score-text">média de {{.ReviewCount}} {{if eq .ReviewCount 1}}avaliação{{else}}avaliações{{end}}<br>{{if .MyRatingX2}}você deu {{stars .MyRatingX2}}{{else}}você ainda não avaliou{{end}}</div>
       {{- else}}
       <div class="score-number">–</div>
-      <div class="score-text">ninguém avaliou ainda</div>
+      <div class="score-text">sem média ainda<br>{{if .MyRatingX2}}você deu {{stars .MyRatingX2}}{{else}}você ainda não avaliou{{end}}</div>
       {{- end}}
       {{- if and .Open .ID}}
-      <a class="score-action" href="/avaliar/{{.ID}}">Avaliar</a>
+      <a class="score-action" href="/avaliar/{{.ID}}">{{if .MyRatingX2}}Editar{{else}}Avaliar{{end}}</a>
       {{- else if not .Open}}
       <span class="score-action is-closed">abre às {{hhmm .Opens}}</span>
       {{- end}}
     </section>
+    {{- with .Reviews}}
+    <h2 class="reviews-title">Na fila disseram…</h2>
+    <div class="review-list">
+      {{- range .}}
+      <article class="review">
+        <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota {{stars .RatingX2}}">★ {{stars .RatingX2}}</span></div>
+        {{- with .Comment}}<p>“{{.}}”</p>{{end}}
+        {{- if eq .Status "pending"}}<span class="pill off">aguardando revisão</span>{{else if eq .Status "invalid"}}<span class="pill off">fora das médias</span>{{end}}
+      </article>
+      {{- end}}
+    </div>
+    {{- end}}
   </div>
   {{- end}}
 </div>

@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -71,7 +72,21 @@ type Meal struct {
 	AvgX2       float64 // average of valid reviews, rating_x2; 0 without reviews
 	Opens       time.Time
 	Open        bool // accepts reviews now
+	MyRatingX2  int  // the viewer's overall rating, 0 when they did not review
+	Reviews     []ReviewItem
 }
+
+// ReviewItem is a review in the "Na fila disseram…" list.
+type ReviewItem struct {
+	Username  string
+	RatingX2  int
+	Comment   string
+	Status    string // valid, pending or invalid
+	UpdatedAt time.Time
+}
+
+// ReviewsPerMeal is how many recent reviews the Today page lists per meal.
+const ReviewsPerMeal = 10
 
 // Item is one dish of a menu.
 type Item struct {
@@ -94,8 +109,9 @@ func NewReader(conn *sql.DB, schedule meals.Schedule) *Reader {
 	return &Reader{db: conn, schedule: schedule}
 }
 
-// Load returns date (YYYY-MM-DD) as seen at now.
-func (r *Reader) Load(ctx context.Context, date string, now time.Time) (Day, error) {
+// Load returns date (YYYY-MM-DD) as seen at now by the user viewerID (0
+// for nobody).
+func (r *Reader) Load(ctx context.Context, date string, now time.Time, viewerID int64) (Day, error) {
 	q := dbq.New(r.db)
 	rows, err := q.ListDayMeals(ctx, date)
 	if err != nil {
@@ -118,6 +134,16 @@ func (r *Reader) Load(ctx context.Context, date string, now time.Time) (Day, err
 			m.Notice = row.Notice
 			m.ReviewCount = row.ReviewCount
 			m.AvgX2 = row.AvgRatingX2.Float64
+			if m.Reviews, err = reviewsOf(ctx, q, row.ID); err != nil {
+				return Day{}, fmt.Errorf("load day %s %s: %w", date, kind, err)
+			}
+			mine, err := q.GetUserMealRating(ctx, dbq.GetUserMealRatingParams{MealID: row.ID, UserID: viewerID})
+			switch {
+			case err == nil:
+				m.MyRatingX2 = int(mine)
+			case !errors.Is(err, sql.ErrNoRows):
+				return Day{}, fmt.Errorf("load day %s %s: %w", date, kind, err)
+			}
 			if row.VersionID.Valid {
 				m.VersionID = row.VersionID.Int64
 				m.Changed = row.VersionNo.Int64 > 1
@@ -139,6 +165,21 @@ func (r *Reader) currentFor(date string, now time.Time) scraper.Kind {
 		return r.schedule.Current(now)
 	}
 	return scraper.Desjejum
+}
+
+func reviewsOf(ctx context.Context, q *dbq.Queries, mealID int64) ([]ReviewItem, error) {
+	rows, err := q.ListMealReviews(ctx, dbq.ListMealReviewsParams{MealID: mealID, Limit: ReviewsPerMeal})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ReviewItem, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ReviewItem{
+			Username: row.Username, RatingX2: int(row.RatingX2), Comment: row.Comment,
+			Status: row.Status, UpdatedAt: row.UpdatedAt,
+		})
+	}
+	return out, nil
 }
 
 func (r *Reader) items(ctx context.Context, q *dbq.Queries, versionID int64) ([]Item, error) {

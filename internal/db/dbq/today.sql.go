@@ -8,7 +8,24 @@ package dbq
 import (
 	"context"
 	"database/sql"
+	"time"
 )
+
+const getUserMealRating = `-- name: GetUserMealRating :one
+SELECT rating_x2 FROM reviews WHERE meal_id = ? AND user_id = ?
+`
+
+type GetUserMealRatingParams struct {
+	MealID int64
+	UserID int64
+}
+
+func (q *Queries) GetUserMealRating(ctx context.Context, arg GetUserMealRatingParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getUserMealRating, arg.MealID, arg.UserID)
+	var rating_x2 int64
+	err := row.Scan(&rating_x2)
+	return rating_x2, err
+}
 
 const listDayMeals = `-- name: ListDayMeals :many
 
@@ -63,6 +80,61 @@ func (q *Queries) ListDayMeals(ctx context.Context, date string) ([]ListDayMeals
 			&i.VersionCreatedAt,
 			&i.ReviewCount,
 			&i.AvgRatingX2,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMealReviews = `-- name: ListMealReviews :many
+SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at
+FROM reviews r
+JOIN users u ON u.id = r.user_id
+WHERE r.meal_id = ?
+ORDER BY r.updated_at DESC, r.id DESC
+LIMIT ?
+`
+
+type ListMealReviewsParams struct {
+	MealID int64
+	Limit  int64
+}
+
+type ListMealReviewsRow struct {
+	ID        int64
+	Username  string
+	RatingX2  int64
+	Comment   string
+	Status    string
+	UpdatedAt time.Time
+}
+
+// Recent reviews of a meal for the Today page, newest first. Pending and
+// invalid reviews stay visible (docs/SPEC.md section 4) but are marked.
+func (q *Queries) ListMealReviews(ctx context.Context, arg ListMealReviewsParams) ([]ListMealReviewsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMealReviews, arg.MealID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMealReviewsRow{}
+	for rows.Next() {
+		var i ListMealReviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.RatingX2,
+			&i.Comment,
+			&i.Status,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
