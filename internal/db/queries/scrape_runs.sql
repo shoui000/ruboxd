@@ -17,8 +17,9 @@ ORDER BY id DESC
 LIMIT ?;
 
 -- Runs left "running" by a process that died mid-fetch never finish; close
--- them when the app starts.
+-- them. Only runs started before the cutoff are closed, so a run that
+-- another process (serve while scrape-once starts) is still doing is kept.
 -- name: CloseInterruptedScrapeRuns :execrows
 UPDATE scrape_runs
-SET finished_at = ?, status = 'error', error = 'interrupted'
-WHERE status = 'running';
+SET finished_at = sqlc.arg(finished_at), status = 'error', error = 'interrupted'
+WHERE status = 'running' AND started_at < sqlc.arg(started_before);
