@@ -31,6 +31,18 @@ var componentLabels = map[string]string{
 	"sobremesa":       "Sobremesa",
 }
 
+// ComponentLabel is the section title shown for a menu item: the Portuguese
+// name of the component, or the original title of an unknown section.
+func ComponentLabel(component, sectionTitle string) string {
+	if l, ok := componentLabels[component]; ok && component != "outro" {
+		return l
+	}
+	return sectionTitle
+}
+
+// KindLabel names a meal in Portuguese ("Almoço").
+func KindLabel(k scraper.Kind) string { return kindLabels[k] }
+
 // kindLabels name the meals in Portuguese.
 var kindLabels = map[scraper.Kind]string{
 	scraper.Desjejum: "Desjejum",
@@ -136,10 +148,7 @@ func (r *Reader) items(ctx context.Context, q *dbq.Queries, versionID int64) ([]
 	}
 	items := make([]Item, 0, len(rows))
 	for _, row := range rows {
-		label := componentLabels[row.Component]
-		if row.Component == "outro" || label == "" {
-			label = row.SectionTitle.String
-		}
+		label := ComponentLabel(row.Component, row.SectionTitle.String)
 		var tags []string
 		if err := json.Unmarshal([]byte(row.Tags), &tags); err != nil {
 			return nil, fmt.Errorf("tags of dish %d: %w", row.DishID, err)

@@ -408,6 +408,32 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .logout { margin-top: 24px; }
 .link-button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
+/* Avaliar (mockup B-avaliar). */
+.form-head { display: flex; align-items: center; gap: 12px; }
+.form-head h1 { margin: 0; }
+.versions { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.versions .section-label { margin: 0 0 4px; }
+.version { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: var(--ink); text-decoration: none; }
+.version > span:last-child { display: flex; flex-direction: column; font-size: var(--fs-small); }
+.version-title { font-size: var(--fs-body); font-weight: 600; }
+.version-dot { flex: none; width: 18px; height: 18px; border-radius: var(--radius-pill); border: 2px solid var(--star-empty); }
+.version.is-selected { border: 2px solid var(--accent); }
+.version.is-selected .version-dot { border: 6px solid var(--accent); }
+.review-form { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.dishes h2 { margin: 0 0 8px; font-size: var(--fs-h2); }
+.dish-rating { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px dotted var(--dot); }
+.dish-rating:first-of-type { border-top: 0; }
+.dish-rating .stars legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.field textarea {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 var(--fs-body)/1.5 var(--font-body);
+  resize: vertical;
+}
+
 @media (min-width: 960px) {
   h1 { font-size: var(--fs-h1-desktop); }
   .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }

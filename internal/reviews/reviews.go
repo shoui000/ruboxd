@@ -209,3 +209,45 @@ func (s *Store) Save(ctx context.Context, userID, mealID int64, in Input) (int64
 	}
 	return id, nil
 }
+
+// Version is a menu version the user can say they ate.
+type Version struct {
+	ID        int64
+	No        int64
+	Current   bool
+	CreatedAt time.Time
+	Items     []VersionItem
+}
+
+// VersionItem is a dish of a version.
+type VersionItem struct {
+	Component    string
+	SectionTitle string
+	DishID       int64
+	Name         string
+}
+
+// Versions returns the meal's menu versions, newest first.
+func (s *Store) Versions(ctx context.Context, mealID int64) ([]Version, error) {
+	q := dbq.New(s.db)
+	rows, err := q.ListMenuVersions(ctx, mealID)
+	if err != nil {
+		return nil, fmt.Errorf("versions of meal %d: %w", mealID, err)
+	}
+	out := make([]Version, 0, len(rows))
+	for i := len(rows) - 1; i >= 0; i-- {
+		row := rows[i]
+		items, err := q.ListMenuItems(ctx, row.ID)
+		if err != nil {
+			return nil, fmt.Errorf("items of version %d: %w", row.ID, err)
+		}
+		v := Version{ID: row.ID, No: row.VersionNo, Current: row.IsCurrent == 1, CreatedAt: row.CreatedAt}
+		for _, it := range items {
+			v.Items = append(v.Items, VersionItem{
+				Component: it.Component, SectionTitle: it.SectionTitle.String, DishID: it.DishID, Name: it.DisplayName,
+			})
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
