@@ -106,6 +106,9 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Evolução da nota média (semanal) ao longo do tempo.
 - Página de cada prato: histórico de quando foi servido, notas e distribuição.
 - Social: nota média sozinho vs. acompanhado; "com quem mais comeu" (no próprio perfil).
+- Tela Estatísticas (celular, de cima para baixo): média por refeição (3 cards), média por dia da semana (barras),
+  evolução semanal das últimas 12 semanas (linha), sozinho × acompanhado e o melhor e o pior prato da semana
+  (só entre pratos com pelo menos N avaliações na semana), com link para o ranking completo em Pratos.
 
 ## 6. Fotos e armazenamento
 
@@ -246,6 +249,11 @@ O modo escuro está definido no `tokens.css` como **provisório** e ainda precis
 - **Rodapé**: em toda página, depois do conteúdo, separado por uma linha `--line`, texto 12–13px em `--muted`:
   "Projeto independente, sem vínculo com a UFES." e o link sublinhado "Código-fonte" com "AGPL-3.0" (§7.1).
   No celular fica acima da navegação inferior; no desktop, alinhado à largura do conteúdo.
+- **Gráfico de linha** (evolução semanal): Chart.js (§1) com uma linha `--accent` de 2px, grade horizontal em `--line`
+  só em 1, 3 e 5, sem legenda, e o último valor destacado com ponto e rótulo. A escala é fixa de 1 a 5. O `<canvas>` tem
+  `aria-label` com o resumo da série e uma tabela com os mesmos dados para leitores de tela e para quem está sem JavaScript.
+- **Barras horizontais** (média por dia da semana): trilho `--accent-soft` de 10px, preenchimento `--accent` com a escala
+  começando em 1, rótulo à esquerda e o valor à direita.
 - **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
 
 ### 11.3 Layout
