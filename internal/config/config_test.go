@@ -46,6 +46,8 @@ func TestLoad(t *testing.T) {
 				"RUBOXD_SCRAPE_ENABLED":  "0",
 				"RUBOXD_MEAL_OPENS":      "07:00,11:00,17:30",
 				"RUBOXD_TRUSTED_PROXIES": "127.0.0.1, 10.0.0.0/8, ::1",
+				"RUBOXD_BACKUP_INTERVAL": "6h",
+				"RUBOXD_BACKUP_KEEP":     "14",
 			},
 			want: func(c *Config) {
 				c.Addr = "127.0.0.1:9000"
@@ -61,7 +63,14 @@ func TestLoad(t *testing.T) {
 					netip.MustParsePrefix("10.0.0.0/8"),
 					netip.MustParsePrefix("::1/128"),
 				}
+				c.BackupEvery = 6 * time.Hour
+				c.BackupKeep = 14
 			},
+		},
+		{
+			name: "backup interval 0 turns the copies off",
+			env:  map[string]string{"RUBOXD_BACKUP_INTERVAL": "0"},
+			want: func(c *Config) { c.BackupEvery = 0 },
 		},
 	}
 	for _, tt := range tests {
@@ -88,6 +97,11 @@ func TestLoadErrors(t *testing.T) {
 		{"invalid boolean", map[string]string{"RUBOXD_SECURE_COOKIES": "talvez"}, []string{"RUBOXD_SECURE_COOKIES"}},
 		{"invalid duration", map[string]string{"RUBOXD_INVITE_TTL": "14 dias"}, []string{"RUBOXD_INVITE_TTL"}},
 		{"non-positive duration", map[string]string{"RUBOXD_INVITE_TTL": "-1h"}, []string{"must be positive"}},
+		{"backup interval not a duration", map[string]string{"RUBOXD_BACKUP_INTERVAL": "diário"}, []string{"RUBOXD_BACKUP_INTERVAL", "invalid duration"}},
+		{"negative backup interval", map[string]string{"RUBOXD_BACKUP_INTERVAL": "-1h"}, []string{"must not be negative"}},
+		{"backup interval under a minute", map[string]string{"RUBOXD_BACKUP_INTERVAL": "59s"}, []string{"at least 1m"}},
+		{"backup keep not a number", map[string]string{"RUBOXD_BACKUP_KEEP": "sete"}, []string{"RUBOXD_BACKUP_KEEP", "invalid number"}},
+		{"backup keep zero", map[string]string{"RUBOXD_BACKUP_KEEP": "0"}, []string{"at least 1"}},
 		{"meal times out of order", map[string]string{"RUBOXD_MEAL_OPENS": "10:30,06:30,17:00"}, []string{"RUBOXD_MEAL_OPENS", "increasing"}},
 		{"trusted proxy that is not an address", map[string]string{"RUBOXD_TRUSTED_PROXIES": "127.0.0.1, caddy"}, []string{"RUBOXD_TRUSTED_PROXIES", "caddy"}},
 		{"trusted proxy with a bad CIDR", map[string]string{"RUBOXD_TRUSTED_PROXIES": "10.0.0.0/99"}, []string{"RUBOXD_TRUSTED_PROXIES"}},
@@ -112,5 +126,13 @@ func TestLoadErrors(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The backup defaults are documented in docs/SPEC.md §10 and docs/deploy.md.
+func TestBackupDefaults(t *testing.T) {
+	c := Defaults()
+	if c.BackupEvery != 24*time.Hour || c.BackupKeep != 7 {
+		t.Errorf("BackupEvery, BackupKeep = %s, %d; want 24h, 7 as documented", c.BackupEvery, c.BackupKeep)
 	}
 }

@@ -338,7 +338,10 @@ docker-compose.yml
 `RUBOXD_ADDR` (:8080), `RUBOXD_DATA_DIR` (/data), `RUBOXD_SECURE_COOKIES` (true),
 `RUBOXD_BASE_URL`, `RUBOXD_SOURCE_URL` (https://github.com/shoui000/ruboxd), `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true),
 `RUBOXD_MEAL_OPENS` (06:30,10:30,17:00: início do desjejum, do almoço e do jantar, em horário de Brasília e em ordem crescente),
-`RUBOXD_TRUSTED_PROXIES` (vazio: proxies reversos, IPs ou CIDRs, cujo `X-Forwarded-For` vale para o IP do limite de tentativas).
+`RUBOXD_TRUSTED_PROXIES` (vazio: proxies reversos, IPs ou CIDRs, cujo `X-Forwarded-For` vale para o IP do limite de tentativas),
+`RUBOXD_BACKUP_INTERVAL` (24h: de quanto em quanto tempo o `serve` copia o banco para `<data>/backups`, com `VACUUM INTO`;
+no mínimo 1m, e `0` desliga), `RUBOXD_BACKUP_KEEP` (7: quantas cópias automáticas manter).
+`ruboxd backup <arquivo>` faz uma cópia na hora, com o servidor rodando.
 
 ## 11. Design
 
