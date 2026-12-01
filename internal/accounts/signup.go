@@ -83,9 +83,6 @@ func (s *Store) SignUp(ctx context.Context, token, username, password string) (d
 // quota is not given back. Revoking twice is not an error; revoking a used
 // invite is ErrInviteUsed. The action goes to the audit log.
 func (s *Store) RevokeInvite(ctx context.Context, actor dbq.User, inviteID int64) error {
-	if actor.Role != RoleAdmin || actor.BannedAt.Valid {
-		return ErrForbidden
-	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("revoke invite %d: %w", inviteID, err)
@@ -93,6 +90,13 @@ func (s *Store) RevokeInvite(ctx context.Context, actor dbq.User, inviteID int64
 	defer tx.Rollback()
 	q := dbq.New(tx)
 	now := s.clock.Now().UTC()
+	actor, err = currentUser(ctx, q, actor.ID)
+	if err != nil {
+		return fmt.Errorf("revoke invite %d: %w", inviteID, err)
+	}
+	if actor.Role != RoleAdmin || actor.BannedAt.Valid {
+		return ErrForbidden
+	}
 
 	inv, err := q.GetInvite(ctx, inviteID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -121,4 +125,14 @@ func (s *Store) RevokeInvite(ctx context.Context, actor dbq.User, inviteID int64
 		return fmt.Errorf("revoke invite %d: commit: %w", inviteID, err)
 	}
 	return nil
+}
+
+// currentUser reads a user inside a transaction, so role and ban are the ones
+// in force now, not those of a copy read earlier in the request.
+func currentUser(ctx context.Context, q *dbq.Queries, id int64) (dbq.User, error) {
+	u, err := q.GetUserByID(ctx, id)
+	if err != nil {
+		return dbq.User{}, fmt.Errorf("user %d: %w", id, err)
+	}
+	return u, nil
 }
