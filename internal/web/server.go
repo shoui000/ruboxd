@@ -44,13 +44,19 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 	if s.sessions != nil && s.accounts != nil {
 		s.mux.HandleFunc("GET /login", s.handleLoginPage)
 		s.mux.HandleFunc("POST /login", s.handleLogin)
+		s.mux.HandleFunc("POST /sair", s.handleLogout)
+		s.mux.HandleFunc("GET /{$}", s.handleHome)
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
 
 	s.app = s.mux
 	if s.sessions != nil {
-		s.app = s.sessions.LoadAndSave(s.csrf(s.mux))
+		var h http.Handler = s.mux
+		if s.accounts != nil {
+			h = s.gate(h)
+		}
+		s.app = s.sessions.LoadAndSave(s.csrf(h))
 	}
 	return s, nil
 }
