@@ -25,6 +25,7 @@ Prévias:
 - `mockups/B-estatisticas.html`: tela Estatísticas no celular.
 - `mockups/B-perfil.html`: Perfil no celular.
 - `mockups/B-convites.html`: convites (1 de 2 usados). `B-convites-gerado.html`: link recém-gerado. `B-convites-esgotado.html`: cota esgotada.
+- `mockups/B-admin.html`: admin, aba Pendentes. `B-admin-usuarios.html`: árvore de convites. `B-admin-banir.html`: confirmação de banimento.
 
 Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 
@@ -62,6 +63,9 @@ node render.mjs mockups/src/B-perfil.dc.html mockups/B-perfil.html
 node render.mjs mockups/src/B-convites.dc.html mockups/B-convites.html
 for st in gerado esgotado; do
   node render.mjs mockups/src/B-convites.dc.html mockups/B-convites-$st.html "{\"state\":\"$st\"}"
+node render.mjs mockups/src/B-admin.dc.html mockups/B-admin.html
+for st in usuarios banir; do
+  node render.mjs mockups/src/B-admin.dc.html mockups/B-admin-$st.html "{\"state\":\"$st\"}"
 done
 ```
 

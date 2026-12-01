@@ -51,6 +51,15 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados**.
   - Usuários já cadastrados pelos convites do banido não são afetados.
 - Toda ação de moderação vai para o `audit_log`.
+- **Telas de admin** (`/admin`, acessível pelo Perfil só para admin; o papel é conferido no servidor), em abas:
+  - **Pendentes**: uma card por review `pending`, com o comentário e uma tabela componente × cardápio oficial × relatado
+    (o que difere em `--accent`), quantas outras reviews da mesma refeição relataram o mesmo, e as ações
+    "Validar com o que foi relatado", "Promover a cardápio oficial e validar" e "Invalidar" (§4).
+  - **Usuários**: a árvore de convites (indentada por quem convidou), com contagem de avaliações e de convites, pílulas
+    `admin`/`banido` e um menu por usuário: gerar link de redefinição de senha, revogar convites pendentes e banir.
+  - **Banir** pede confirmação numa tela que lista as consequências (sessões encerradas, convites não usados revogados,
+    convidados e avaliações mantidos) e exige um motivo, gravado no `audit_log`. O botão usa `--danger`.
+  - **Pratos**: juntar duplicatas e editar o cardápio à mão (desenho fica para o M4).
 
 ## 3. Cardápio
 
