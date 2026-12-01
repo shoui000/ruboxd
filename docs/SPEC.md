@@ -55,21 +55,30 @@ seguidas de um `<p>` por prato. Cardápio compartilhado "Goiabeiras e Maruípe".
 Seção desconhecida → salva como `outro` com o título original e gera um aviso no log.
 
 Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`):
-- Títulos de seção com espaço não separável (NBSP) ou espaço sobrando ("Opção ").
+- Títulos de seção com espaço não separável (NBSP), espaço ou `:` sobrando ("Opção ", "Salada:"),
+  ou divididos em vários `<strong>`.
 - Vários pratos na mesma seção, um `<p>` cada ("Café" e "Café com Leite").
-- Linhas por campus ("Goiabeiras: Melancia" / "Maruípe: Pé de Moleque"): fica só a de Goiabeiras.
-- Linhas começando com `*` depois das seções são notas de rodapé e são ignoradas.
+- Linhas por campus ("Goiabeiras: Melancia", "Maruípe - Pé de Moleque"): fica só a de Goiabeiras.
+  Um prefixo que cita os dois campi ("Goiabeiras e Maruípe: …") é removido e o prato fica.
+- Notas de rodapé têm o formato "asteriscos, espaço, texto" (`*** Preparação vegana.`). Elas encerram
+  o cardápio: o texto depois delas é ignorado. Um prato que começa com `*` colado ("*Lasanha") continua prato.
 - Refeição cancelada: o corpo traz só um aviso, sem seções. Ele é guardado como aviso da refeição, sem pratos.
+  Texto antes das seções de um cardápio completo ("Cardápio especial de Natal") não é aviso.
+- Posts que não são cardápio (avisos de funcionamento) e cardápios só de Maruípe são ignorados e registrados no log.
+- Data: a do atributo `content` da página; se faltar ou for inválida, a do título (`d/m/aa` ou `dd/mm/aaaa`).
 
 ### 3.3 Agenda do scraper (goroutine dentro do app)
 - A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
 - A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
 - Requisições com timeout (20 s), User-Agent genérico, corpo de no máximo 4 MB e no máximo 1 req/s ao site do RU.
-- O RSS mistura cardápios e avisos; itens cujo título não é uma refeição são ignorados.
+  Redirecionamentos contam como requisições (passam pelo mesmo limite), até 5 por busca.
+- O RSS mistura cardápios e avisos; itens cujo título não é uma refeição (ou que são só de Maruípe) são ignorados
+  e registrados no log. Refeição cancelada é lida da página do dia, onde aparece como aviso da refeição.
 
 ### 3.4 Versionamento
 - Cada importação gera o conjunto normalizado de itens da refeição e calcula um hash (SHA-256)
-  sobre componente, chave do prato, tags e ordem. Diferenças só de maiúsculas, acentos ou espaços não geram versão nova.
+  sobre componente, chave do prato, tags e ordem. Diferenças só de maiúsculas, acentos ou espaços (no nome ou nas tags)
+  não geram versão nova.
 - Hash igual ao da versão atual: só atualiza `last_seen_at`.
 - Hash diferente: cria uma **nova versão** (a anterior continua guardada), marcada como atual.
   A página da refeição mostra "cardápio alterado às HH:MM".
