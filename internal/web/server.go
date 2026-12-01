@@ -12,6 +12,7 @@ import (
 
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/clock"
+	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/today"
 )
 
@@ -23,6 +24,7 @@ type Server struct {
 	clock     clock.Clock
 	publicURL string
 	today     *today.Reader
+	reviews   *reviews.Store
 
 	loginPerIP, loginPerUser, signupPerIP Limiter
 	log                                   *slog.Logger
@@ -41,7 +43,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today,
+		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
@@ -62,6 +64,9 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("GET /cadastro", s.handleSignupPage)
 		s.mux.HandleFunc("POST /cadastro", s.handleSignup)
 		s.mux.HandleFunc("GET /convites", s.handleInvites)
+		if s.reviews != nil {
+			s.mux.HandleFunc("GET /avaliar/{id}", s.handleReviewForm)
+		}
 		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
 	}
 	// GET only, so a wrong method on a known path stays 405.
@@ -94,6 +99,8 @@ type Options struct {
 	Clock clock.Clock
 	// Today loads the Today page; nil shows the placeholder home page.
 	Today *today.Reader
+	// Reviews enables the review form.
+	Reviews *reviews.Store
 	// BaseURL is the public address for links sent outside the site
 	// (invites); empty means the address of the request.
 	BaseURL string

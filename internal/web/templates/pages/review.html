@@ -1,0 +1,46 @@
+{{define "main"}}
+{{- with .Data}}
+<div class="form-head">
+  <a class="round" href="{{.Back}}" aria-label="Voltar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+  <div>
+    <div class="kicker">{{.Kicker}}</div>
+    <h1>Como foi?</h1>
+  </div>
+</div>
+{{- with .Versions}}
+<nav class="versions" aria-label="Qual cardápio você comeu?">
+  <h2 class="section-label">Qual cardápio você comeu?</h2>
+  {{- range .}}
+  <a class="card version{{if .Selected}} is-selected{{end}}" href="{{.Href}}"{{if .Selected}} aria-current="true"{{end}}>
+    <span class="version-dot" aria-hidden="true"></span>
+    <span><span class="version-title">{{.Title}}</span><span class="muted">{{.Detail}}</span></span>
+  </a>
+  {{- end}}
+</nav>
+{{- end}}
+<form class="review-form" method="post" action="/avaliar/{{.MealID}}">
+  {{- with .Error}}
+  <div class="form-error" role="alert"><span>{{.}}</span></div>
+  {{- end}}
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <input type="hidden" name="versao" value="{{.VersionID}}">
+  <section class="card overall">{{template "stars" .Overall}}</section>
+  {{- if .Dishes}}
+  <section class="card dishes">
+    <h2>Prato a prato <span class="muted">(opcional)</span></h2>
+    {{- range .Dishes}}
+    <div class="dish-rating">
+      <div><div class="label">{{.Label}}</div><div class="dish">{{.Name}}</div></div>
+      {{template "stars" .Input}}
+    </div>
+    {{- end}}
+  </section>
+  {{- end}}
+  <label class="card field">
+    <span>Comentário <span class="muted">(opcional)</span></span>
+    <textarea name="comentario" rows="4" maxlength="2000">{{.Comment}}</textarea>
+  </label>
+  <button class="btn btn-block" type="submit">{{if .Editing}}Atualizar avaliação{{else}}Enviar avaliação{{end}}</button>
+</form>
+{{- end}}
+{{end}}

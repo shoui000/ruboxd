@@ -20,6 +20,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/today"
 )
 
@@ -50,6 +51,7 @@ type loginFixture struct {
 	logs         *bytes.Buffer
 	exec         func(q string, args ...any)
 	users        *accounts.Store
+	reviews      *reviews.Store
 	clock        *clock.Fake
 }
 
@@ -76,6 +78,7 @@ func newLoginFixture(t *testing.T) loginFixture {
 	}
 	logs := &bytes.Buffer{}
 	f := loginFixture{byIP: &fakeLimiter{block: map[string]bool{}}, byUser: &fakeLimiter{block: map[string]bool{}}, logs: logs, users: users, clock: fc, bySignup: &fakeLimiter{block: map[string]bool{}}}
+	f.reviews = reviews.NewStore(conn, fc, meals.DefaultSchedule())
 	f.srv, err = NewServer(slog.New(slog.NewTextHandler(logs, nil)), Options{
 		SourceURL:        testSourceURL,
 		Sessions:         auth.NewSessionManager(auth.NewSessionStore(conn, clock.Real{}), true),
@@ -85,6 +88,7 @@ func newLoginFixture(t *testing.T) loginFixture {
 		SignupPerIP:      f.bySignup,
 		Clock:            fc,
 		Today:            today.NewReader(conn, meals.DefaultSchedule()),
+		Reviews:          f.reviews,
 	})
 	if err != nil {
 		t.Fatal(err)

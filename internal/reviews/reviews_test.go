@@ -195,3 +195,21 @@ func TestSaveConcurrentSameUser(t *testing.T) {
 		t.Errorf("%d reviews after concurrent saves, want 1", n)
 	}
 }
+
+func TestVersions(t *testing.T) {
+	f := newFixture(t)
+	vs, err := f.s.Versions(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vs) != 2 || vs[0].ID != 2 || !vs[0].Current || vs[1].ID != 1 || vs[1].Current {
+		t.Fatalf("versions = %+v, want 2 (current) then 1", vs)
+	}
+	want := []VersionItem{{Component: "prato_principal", DishID: 3, Name: "Peixe"}, {Component: "salada", DishID: 2, Name: "Alface"}}
+	if diff := cmp.Diff(want, vs[0].Items); diff != "" {
+		t.Errorf("items of version 2 (-want +got):\n%s", diff)
+	}
+	if vs, err := f.s.Versions(context.Background(), 99); err != nil || len(vs) != 0 {
+		t.Errorf("unknown meal = %v, %v; want none", vs, err)
+	}
+}
