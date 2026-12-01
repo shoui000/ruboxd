@@ -26,8 +26,12 @@ type Fetcher interface {
 
 type fetchFunc func(context.Context) ([]scraper.Menu, []string, error)
 
-// daysAhead is how many days after today a full run reads.
-const daysAhead = 6
+const (
+	// daysAhead is how many days after today a full run reads.
+	daysAhead = 6
+	// finishTimeout bounds recording a run's outcome after ctx is cancelled.
+	finishTimeout = 5 * time.Second
+)
 
 // Importer fetches menus and saves them, recording every fetch in scrape_runs.
 type Importer struct {
@@ -46,6 +50,19 @@ func New(f Fetcher, conn *sql.DB, clk clock.Clock, log *slog.Logger) (*Importer,
 		return nil, fmt.Errorf("load timezone: %w", err)
 	}
 	return &Importer{fetch: f, store: menus.NewStore(conn, clk), q: dbq.New(conn), clock: clk, log: log, loc: loc}, nil
+}
+
+// CloseInterrupted marks runs left "running" by a process that died mid-fetch
+// as errors ("interrupted"). Call it once at startup, before any import.
+func (im *Importer) CloseInterrupted(ctx context.Context) error {
+	n, err := im.q.CloseInterruptedScrapeRuns(ctx, sql.NullTime{Time: im.clock.Now().UTC(), Valid: true})
+	if err != nil {
+		return fmt.Errorf("close interrupted scrape runs: %w", err)
+	}
+	if n > 0 {
+		im.log.WarnContext(ctx, "closed interrupted scrape runs", slog.Int64("runs", n))
+	}
+	return nil
 }
 
 // RunFull imports the day pages for today and the next six days, then the
@@ -104,8 +121,18 @@ func (im *Importer) importOne(ctx context.Context, src menus.Source, path string
 		im.log.InfoContext(ctx, "post is not a menu, skipped", slog.String("path", path), slog.String("title", title))
 	}
 	for _, m := range got {
+		if err := ctx.Err(); err != nil {
+			errs = append(errs, err) // once, instead of one per remaining menu
+			break
+		}
+		meal := []any{slog.String("date", m.Date), slog.String("kind", string(m.Kind)), slog.String("source", string(src))}
 		for _, title := range m.Unknown {
-			im.log.WarnContext(ctx, "unknown menu section", slog.String("date", m.Date), slog.String("kind", string(m.Kind)), slog.String("section", title))
+			im.log.WarnContext(ctx, "unknown menu section", append(meal, slog.String("section", title))...)
+		}
+		for _, it := range m.Items {
+			for _, mark := range it.Dish.Unknown {
+				im.log.WarnContext(ctx, "unknown dish marker", append(meal, slog.String("dish", it.Dish.Name), slog.String("marker", mark))...)
+			}
 		}
 		res, err := im.store.Save(ctx, m, src, sql.NullInt64{})
 		if err != nil {
@@ -115,9 +142,11 @@ func (im *Importer) importOne(ctx context.Context, src menus.Source, path string
 		switch res {
 		case menus.NewVersion:
 			created++
-			im.log.InfoContext(ctx, "new menu version", slog.String("date", m.Date), slog.String("kind", string(m.Kind)), slog.String("source", string(src)))
+			im.log.InfoContext(ctx, "new menu version", meal...)
+		case menus.NoticeOnly:
+			im.log.InfoContext(ctx, "meal notice stored", append(meal, slog.String("notice", m.Notice))...)
 		case menus.Superseded:
-			im.log.DebugContext(ctx, "menu differs from a higher-priority version, kept", slog.String("date", m.Date), slog.String("kind", string(m.Kind)), slog.String("source", string(src)))
+			im.log.DebugContext(ctx, "menu differs from a higher-priority version, kept", meal...)
 		}
 	}
 
@@ -127,8 +156,10 @@ func (im *Importer) importOne(ctx context.Context, src menus.Source, path string
 		status, msg = "error", sql.NullString{String: runErr.Error(), Valid: true}
 		im.log.WarnContext(ctx, "scrape failed", slog.String("path", path), slog.Any("error", runErr))
 	}
-	// Record the outcome even if ctx was cancelled mid-run.
-	finishCtx := context.WithoutCancel(ctx)
+	// Record the outcome even if ctx was cancelled mid-run, but never let a
+	// stuck database hold the shutdown.
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer cancel()
 	err = im.q.FinishScrapeRun(finishCtx, dbq.FinishScrapeRunParams{
 		FinishedAt: sql.NullTime{Time: im.clock.Now().UTC(), Valid: true}, Status: status, Error: msg, VersionsCreated: created, ID: runID,
 	})

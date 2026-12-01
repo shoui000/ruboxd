@@ -2,7 +2,6 @@ package scraper
 
 import (
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -19,10 +18,12 @@ type rssDoc struct {
 }
 
 // ParseRSS reads https://ru.ufes.br/rss.xml. The feed mixes menus with news
-// (e.g. "Funcionamento do desjejum…"); items whose title is not a Goiabeiras
-// meal come back in skipped, for the caller to log. A cancelled meal is read
-// from its day page, where it shows up as a menu with a notice.
-// Each item's description holds the same HTML body as the day page.
+// (e.g. "Funcionamento do desjejum…"). Items that are not a Goiabeiras meal,
+// that have no date, or whose body has neither dishes nor a notice (an empty
+// or summary-only description) come back in skipped, for the caller to log;
+// they are not errors, so one bad item never blocks the rest of the week.
+// A cancelled meal is read from its day page, where it shows up as a menu
+// with a notice. Each item's description holds the same HTML body as the day page.
 func ParseRSS(r io.Reader) (menus []Menu, skipped []string, err error) {
 	var doc rssDoc
 	dec := xml.NewDecoder(r)
@@ -32,7 +33,6 @@ func ParseRSS(r io.Reader) (menus []Menu, skipped []string, err error) {
 	if err := dec.Decode(&doc); err != nil {
 		return nil, nil, fmt.Errorf("parse rss: %w", err)
 	}
-	var errs []error
 	for _, it := range doc.Items {
 		title := cleanSpace(it.Title)
 		kind, err := parseKind(title)
@@ -48,15 +48,16 @@ func ParseRSS(r io.Reader) (menus []Menu, skipped []string, err error) {
 		date := contentDate(body.Find(".field-name-field-data"))
 		if date == "" {
 			if _, date, err = ParseTitle(title); err != nil {
-				errs = append(errs, err)
+				skipped = append(skipped, title)
 				continue
 			}
 		}
 		items, notice, unknown := ParseBody(body.Find(".field-name-body"))
+		if len(items) == 0 && notice == "" {
+			skipped = append(skipped, title)
+			continue
+		}
 		menus = append(menus, Menu{Date: date, Kind: kind, Items: items, Notice: notice, Unknown: unknown})
-	}
-	if err := errors.Join(errs...); err != nil {
-		return menus, skipped, fmt.Errorf("parse rss: %w", err)
 	}
 	return menus, skipped, nil
 }

@@ -2,8 +2,8 @@
 
 FROM golang:1.27 AS build
 WORKDIR /src
-# No "go mod download": it would fetch the dev tools' modules (sqlc,
-# staticcheck) too. The build fetches only what the binary imports, and the
+# No "go mod download": it would fetch the dev tools' modules (staticcheck)
+# too. The build fetches only what the binary imports, and the
 # cache mounts keep those modules between builds.
 COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \

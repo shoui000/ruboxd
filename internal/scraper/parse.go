@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	_ "time/tzdata" // meal dates are in America/Sao_Paulo on any host
 	"unicode"
 
 	"github.com/PuerkitoBio/goquery"
@@ -57,71 +58,125 @@ var components = map[string]string{
 // "Goiabeiras e Maruípe: Melancia". This app is for Goiabeiras.
 var campusRe = regexp.MustCompile(`(?i)^(goiabeiras|maru[ií]pe)(?:\s+e\s+(goiabeiras|maru[ií]pe))?\s*[:\-–]\s*`)
 
-// footnoteRe matches the legend lines under a menu: asterisks, a space and
-// the text ("*** Preparação vegana."). "*Lasanha" (no space) is a dish.
-var footnoteRe = regexp.MustCompile(`^\*+\s`)
+// footnoteRe matches lines that start like a legend: asterisks and a space.
+// A line like that is a footnote only after the blank paragraph that
+// separates the legend from the menu, or when its text is a known legend
+// ("* Cardápio sujeito a alterações."); otherwise "* Lasanha" is a dish.
+var (
+	footnoteRe = regexp.MustCompile(`^\*+\s`)
+	legendRe   = regexp.MustCompile(`(?i)^\*+\s*(o\s+)?(card[aá]pio|informamos|prepara[cç][aã]o|todas\s+as)`)
+)
+
+// lineBreak stands for <br> while a paragraph is split into lines.
+const lineBreak = "\uE000"
+
+// bodyLine is one line of a meal body: a paragraph, or part of one split at <br>.
+type bodyLine struct {
+	text  string
+	bold  bool // the whole paragraph is bold: a section title or a bold notice
+	blank bool
+}
+
+func bodyLines(sel *goquery.Selection) []bodyLine {
+	var out []bodyLine
+	sel.Find("p").Each(func(_ int, p *goquery.Selection) {
+		p.Find("br").ReplaceWithHtml(lineBreak)
+		raw := p.Text()
+		whole := cleanSpace(strings.ReplaceAll(raw, lineBreak, " "))
+		switch {
+		case whole == "":
+			out = append(out, bodyLine{blank: true})
+		case isBold(p, whole):
+			out = append(out, bodyLine{text: whole, bold: true})
+		default:
+			for _, part := range strings.Split(raw, lineBreak) {
+				if t := cleanSpace(part); t != "" {
+					out = append(out, bodyLine{text: t})
+				}
+			}
+		}
+	})
+	return out
+}
+
+// sectionComponent maps a section title ("Salada:", "Prato Principal") to
+// its component.
+func sectionComponent(title string) (string, bool) {
+	c, ok := components[NormKey(strings.TrimRight(title, ": "))]
+	return c, ok
+}
 
 // ParseBody reads the body of one meal: <p><strong>Section</strong></p>
-// followed by one <p> per dish. Footnotes close the menu, and text after them
-// is ignored. Text before the first section is a notice, which is how the site
-// announces a cancelled meal, but only when no section follows it.
+// followed by one <p> per dish (or several dishes split by <br>).
+//
+// A body with no known section title is a notice, which is how the site
+// announces a cancelled meal, also when the notice is in bold. In a menu,
+// footnotes close it and text after them is ignored, and text before the
+// first section ("Cardápio especial de Natal") is not a notice.
 func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []string) {
-	var component, title string
-	var notes []string
-	seenSection, inFootnotes := false, false
-	sel.Find("p").Each(func(_ int, p *goquery.Selection) {
-		text := cleanSpace(p.Text())
-		if text == "" {
-			return
+	lines := bodyLines(sel)
+	isMenu := false
+	for _, l := range lines {
+		if _, ok := sectionComponent(l.text); l.bold && ok {
+			isMenu = true
+			break
 		}
-		if isSectionTitle(p, text) {
-			title, seenSection, inFootnotes = text, true, false
+	}
+	if !isMenu {
+		var notes []string
+		for _, l := range lines {
+			if !l.blank && !legendRe.MatchString(l.text) {
+				notes = append(notes, strings.TrimSpace(strings.TrimLeft(l.text, "* ")))
+			}
+		}
+		return nil, strings.Join(notes, "\n"), nil
+	}
+
+	var component, title string
+	seenSection, sawBlank := false, false
+	for _, l := range lines {
+		switch {
+		case l.blank:
+			sawBlank = seenSection
+			continue
+		case l.bold:
+			title, seenSection = strings.TrimRight(l.text, ": "), true
 			var ok bool
-			if component, ok = components[NormKey(strings.TrimRight(title, ": "))]; !ok {
+			if component, ok = sectionComponent(title); !ok {
 				component = "outro"
 				unknown = append(unknown, title)
 			}
-			return
+			continue
+		case !seenSection:
+			continue
+		case footnoteRe.MatchString(l.text) && (sawBlank || legendRe.MatchString(l.text)):
+			return items, "", unknown // the legend closes the menu
 		}
-		if inFootnotes {
-			return
-		}
-		if !seenSection {
-			notes = append(notes, strings.TrimSpace(strings.TrimLeft(text, "* ")))
-			return
-		}
-		if footnoteRe.MatchString(text) {
-			inFootnotes = true
-			return
-		}
+		text := l.text
 		if m := campusRe.FindStringSubmatch(text); m != nil {
 			if !isGoiabeiras(m[1]) && !isGoiabeiras(m[2]) {
-				return
+				continue
 			}
 			text = text[len(m[0]):]
 		}
-		// A leading "*" points to a footnote; it is not part of the name.
-		dish, ok := ParseDish(strings.TrimLeft(text, "*"))
+		dish, ok := ParseDish(text)
 		if !ok {
-			return
+			continue
 		}
 		it := Item{Component: component, Dish: dish}
 		if component == "outro" {
 			it.SectionTitle = title
 		}
 		items = append(items, it)
-	})
-	if seenSection {
-		notes = nil // greetings or headings around a full menu are not a notice
 	}
-	return items, strings.Join(notes, "\n"), unknown
+	return items, "", unknown
 }
 
-// isSectionTitle reports whether the paragraph is only bold text, also when
-// the title is split in several <strong> ("<strong>Prato</strong> <strong>Principal</strong>").
-func isSectionTitle(p *goquery.Selection, text string) bool {
-	strong := p.Find("strong").Map(func(_ int, s *goquery.Selection) string { return s.Text() })
-	joined := strings.Join(strong, "")
+// isBold reports whether the paragraph is only bold text, also when the text
+// is split in several tags ("<strong>Prato</strong> <strong>Principal</strong>").
+func isBold(p *goquery.Selection, text string) bool {
+	bold := p.Find("strong, b").Map(func(_ int, s *goquery.Selection) string { return s.Text() })
+	joined := strings.Join(bold, "")
 	return removeSpace(joined) != "" && removeSpace(joined) == removeSpace(text)
 }
 
@@ -179,7 +234,8 @@ func ParseTitle(title string) (Kind, string, error) {
 // ParseDayPage reads every meal on https://ru.ufes.br/cardapio/YYYY-MM-DD.
 // Posts that are not a meal menu (announcements, Maruípe-only menus) are not
 // an error: their titles come back in skipped, for the caller to log. The
-// error joins the rows that look like a meal but could not be read.
+// error joins the rows that look like a meal but could not be read; the
+// menus returned with it are valid and should still be saved.
 func ParseDayPage(doc *goquery.Document) (menus []Menu, skipped []string, err error) {
 	var errs []error
 	doc.Find("#block-system-main .view-content > div").Each(func(_ int, row *goquery.Selection) {
@@ -207,17 +263,32 @@ func ParseDayPage(doc *goquery.Document) (menus []Menu, skipped []string, err er
 	return menus, skipped, nil
 }
 
-// contentDate returns the date in the content attribute
-// ("2026-11-30T00:00:00-03:00"), or "" when it is missing or malformed.
+// saoPaulo is where meal dates are counted.
+var saoPaulo = mustLoadLocation("America/Sao_Paulo")
+
+func mustLoadLocation(name string) *time.Location {
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		panic(fmt.Sprintf("load %s: %v", name, err)) // tzdata is embedded, so this cannot fail
+	}
+	return loc
+}
+
+// contentDate returns the meal date in the content attribute
+// ("2026-11-30T00:00:00-03:00"), counted in America/Sao_Paulo, or "" when it
+// is missing or malformed.
 func contentDate(sel *goquery.Selection) string {
 	c, ok := sel.Find("[content]").Attr("content")
-	if !ok || len(c) < 10 {
+	if !ok {
 		return ""
 	}
-	if _, err := time.Parse(time.DateOnly, c[:10]); err != nil {
-		return ""
+	if t, err := time.Parse(time.RFC3339, c); err == nil {
+		return t.In(saoPaulo).Format(time.DateOnly)
 	}
-	return c[:10]
+	if _, err := time.Parse(time.DateOnly, c); err == nil {
+		return c
+	}
+	return ""
 }
 
 // Hash identifies a menu's content (SPEC §3.4): same dishes, components,

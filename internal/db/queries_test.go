@@ -13,8 +13,17 @@ import (
 
 func TestUpsertMealAndNotice(t *testing.T) {
 	ctx := context.Background()
-	q := dbq.New(newTestDB(t))
+	conn := newTestDB(t)
+	q := dbq.New(conn)
 	lunch := dbq.UpsertMealParams{Date: "2026-11-30", Kind: "almoco"}
+	mealNotice := func() string {
+		t.Helper()
+		m, err := q.GetMeal(ctx, dbq.GetMealParams{Date: "2026-11-30", Kind: "almoco"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Notice
+	}
 
 	id1, err := q.UpsertMeal(ctx, lunch)
 	if err != nil {
@@ -42,8 +51,11 @@ func TestUpsertMealAndNotice(t *testing.T) {
 	if meal.Notice != "" {
 		t.Errorf("new meal notice = %q, want empty", meal.Notice)
 	}
-	if err := q.SetMealNotice(ctx, dbq.SetMealNoticeParams{ID: id1, Notice: "Não haverá almoço hoje."}); err != nil {
-		t.Fatal(err)
+	if n, err := q.SetMealNotice(ctx, dbq.SetMealNoticeParams{ID: id1, Notice: "Não haverá almoço hoje."}); err != nil || n != 1 {
+		t.Fatalf("SetMealNotice = %d, %v; want 1 row", n, err)
+	}
+	if n, err := q.SetMealNotice(ctx, dbq.SetMealNoticeParams{ID: 999, Notice: "x"}); err != nil || n != 0 {
+		t.Errorf("SetMealNotice on an unknown meal = %d, %v; want 0 rows", n, err)
 	}
 	meal, err = q.GetMeal(ctx, dbq.GetMealParams{Date: "2026-11-30", Kind: "almoco"})
 	if err != nil {
@@ -53,9 +65,17 @@ func TestUpsertMealAndNotice(t *testing.T) {
 		t.Errorf("notice = %q", meal.Notice)
 	}
 
-	err = q.SetMealNotice(ctx, dbq.SetMealNoticeParams{ID: id1, Notice: strings.Repeat("a", 2001)})
-	if err == nil || !strings.Contains(err.Error(), "CHECK") {
-		t.Errorf("notice over 2000 characters: err = %v, want CHECK", err)
+	// A notice over the limit is cut, not rejected: a bad page must not abort the import.
+	long := strings.Repeat("é", 2001)
+	if _, err := q.SetMealNotice(ctx, dbq.SetMealNoticeParams{ID: id1, Notice: long}); err != nil {
+		t.Fatal(err)
+	}
+	if got := mealNotice(); got != long[:len(long)-len("é")] {
+		t.Errorf("long notice stored with %d characters, want 2000", len([]rune(got)))
+	}
+	// The CHECK still guards writes that bypass the query.
+	if _, err := conn.Exec(`UPDATE meals SET notice = ? WHERE id = ?`, long, id1); err == nil || !strings.Contains(err.Error(), "CHECK") {
+		t.Errorf("raw notice over 2000 characters: err = %v, want CHECK", err)
 	}
 }
 

@@ -56,37 +56,48 @@ Seção desconhecida → salva como `outro` com o título original e gera um avi
 
 Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`):
 - Títulos de seção com espaço não separável (NBSP), espaço ou `:` sobrando ("Opção ", "Salada:"),
-  ou divididos em vários `<strong>`.
-- Vários pratos na mesma seção, um `<p>` cada ("Café" e "Café com Leite").
+  ou divididos em vários `<strong>`/`<b>`.
+- Vários pratos na mesma seção, um `<p>` cada ("Café" e "Café com Leite") ou separados por `<br>` no mesmo `<p>`.
 - Linhas por campus ("Goiabeiras: Melancia", "Maruípe - Pé de Moleque"): fica só a de Goiabeiras.
   Um prefixo que cita os dois campi ("Goiabeiras e Maruípe: …") é removido e o prato fica.
-- Notas de rodapé têm o formato "asteriscos, espaço, texto" (`*** Preparação vegana.`). Elas encerram
-  o cardápio: o texto depois delas é ignorado. Um prato que começa com `*` colado ("*Lasanha") continua prato.
-- Refeição cancelada: o corpo traz só um aviso, sem seções. Ele é guardado como aviso da refeição, sem pratos.
+- Notas de rodapé têm o formato "asteriscos, espaço, texto" (`*** Preparação vegana.`) e vêm depois de um `<p>` vazio
+  ou têm o texto de uma legenda conhecida ("Cardápio sujeito a alterações", "Informamos…", "Preparação…"). Elas encerram
+  o cardápio: tudo depois delas é ignorado, inclusive títulos em negrito. Fora disso, uma linha que começa com `*`
+  ("*Lasanha", "* Lasanha", "***Lasanha") é prato.
+- Refeição cancelada: o corpo não tem nenhum título de seção conhecido (pode ter texto em negrito). Ele é guardado como
+  aviso da refeição, sem pratos. Por isso um corpo só com seções desconhecidas também vira aviso.
   Texto antes das seções de um cardápio completo ("Cardápio especial de Natal") não é aviso.
 - Aviso da refeição (`meals.notice`, até 2000 caracteres):
   - **gravado** quando a importação traz um aviso;
   - **exibido** na tela Hoje no lugar do cardápio, ou acima dele se ainda houver uma versão atual;
-  - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele.
+  - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele;
+  - o aviso guarda a fonte que o gravou (`meals.notice_source`): uma fonte de prioridade menor (§3.4) nunca grava nem limpa
+    o aviso de uma maior. Depois de limpo, qualquer fonte pode avisar de novo.
 - Posts que não são cardápio (avisos de funcionamento) e cardápios só de Maruípe são ignorados e registrados no log.
-- Data: a do atributo `content` da página; se faltar ou for inválida, a do título (`d/m/aa` ou `dd/mm/aaaa`).
+- Data: a do atributo `content` da página, convertida para America/Sao_Paulo; se faltar ou for inválida, a do título
+  (`d/m/aa` ou `dd/mm/aaaa`).
 
 ### 3.3 Agenda do scraper (goroutine dentro do app)
 - A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
 - A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
   As janelas valem no horário de Brasília e incluem o início, mas não o fim (09:00 já está fora).
-- Toda busca vira uma linha em `scrape_runs` (`ok`/`error`, versões criadas). Página de dia futuro ainda não publicada (404)
-  conta como `ok` sem versões. A execução completa lê as páginas do dia antes do RSS. Falhas não param o agendador.
+- Toda busca vira uma linha em `scrape_runs` (`ok`/`error`, versões criadas; `url` guarda o caminho no site, como
+  `/rss.xml`). Página de dia futuro ainda não publicada (404) conta como `ok` sem versões. A execução completa lê as
+  páginas do dia antes do RSS. Linhas que ficaram `running` porque o processo morreu no meio viram `error`
+  ("interrupted") quando o app sobe. Falhas não param o agendador.
 - `ruboxd scrape-once` roda uma passada completa e sai; `RUBOXD_SCRAPE_ENABLED=false` desliga o agendador do `serve`.
-- Requisições com timeout (20 s), User-Agent genérico, corpo de no máximo 4 MB e no máximo 1 req/s ao site do RU.
-  Redirecionamentos contam como requisições (passam pelo mesmo limite), até 5 por busca.
-- O RSS mistura cardápios e avisos; itens cujo título não é uma refeição (ou que são só de Maruípe) são ignorados
-  e registrados no log. Refeição cancelada é lida da página do dia, onde aparece como aviso da refeição.
+- Requisições com timeout (20 s por busca, corpo incluído), User-Agent genérico, corpo de no máximo 4 MB e no máximo
+  1 req/s ao site do RU. Redirecionamentos contam como requisições (passam pelo mesmo limite), até 5 por busca; a espera
+  do limite não conta nos 20 s. A página do dia é lida no charset que o servidor declarar.
+- O RSS mistura cardápios e avisos; itens cujo título não é uma refeição (ou que são só de Maruípe), sem data, ou sem
+  pratos nem aviso são ignorados e registrados no log, sem atrapalhar os outros itens. Refeição cancelada é lida da
+  página do dia, onde aparece como aviso da refeição.
 
 ### 3.4 Versionamento
 - Cada importação gera o conjunto normalizado de itens da refeição e calcula um hash (SHA-256)
   sobre componente, chave do prato, tags e ordem. Diferenças só de maiúsculas, acentos ou espaços (no nome ou nas tags)
-  não geram versão nova.
+  não geram versão nova. O aviso da refeição não entra no hash: ele só existe em refeição sem pratos, que não gera
+  versão, e é gravado direto em `meals.notice` a cada leitura (um aviso novo substitui o anterior).
 - Hash igual ao da versão atual: só atualiza `last_seen_at`.
 - Hash diferente: cria uma **nova versão** (a anterior continua guardada), marcada como atual.
   A página da refeição mostra "cardápio alterado às HH:MM".
@@ -95,15 +106,25 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - **Prioridade das fontes:** `rss` < `html` < `admin` = `report`. Uma fonte nunca substitui a versão atual de uma fonte
   de prioridade maior: o scraper não desfaz a correção do admin, e um RSS atrasado não fica alternando com a página do dia.
   Se o conteúdo for igual, só atualiza `last_seen_at`; se for diferente, a importação é descartada.
+  Consequência: se o site mudar o cardápio depois de uma correção do admin, a mudança não aparece até o admin
+  refazer a correção; e o RSS nunca substitui uma versão vinda da página do dia, mesmo que o RSS esteja mais novo.
+- O hash ignora grafia. Com o mesmo hash, uma correção do admin (ou a página do dia sobre uma versão do RSS)
+  corrige o nome exibido dos pratos sem criar versão.
 - Página sem pratos (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e não cria versão.
   Se já havia uma versão, ela continua atual, para as avaliações seguirem apontando para o que foi publicado.
-  Página sem pratos e sem aviso não muda nada. O RSS não mexe no aviso quando a versão atual não veio dele.
+  Página sem pratos e sem aviso não muda nada.
 - O prato é resolvido primeiro por `dish_aliases` (junções feitas pelo admin), depois pela chave normalizada; se não existir, é criado.
-  As tags do prato (`dishes.tags`) acompanham a última publicação dele.
+  O hash usa a chave já resolvida, então dois nomes do mesmo prato não geram versão nova.
+- Tags e nome exibido do prato (`dishes.tags`, `dishes.display_name`) acompanham a publicação mais recente pela **data da
+  refeição**: corrigir o cardápio da semana passada não desfaz as tags de hoje. Um prato achado por alias só atualiza as tags.
 
 ### 3.5 Normalização de pratos
-- O texto do prato é separado em nome e tags. Tags vêm de parênteses (ex.: "não contém glúten")
-  e de asteriscos (`***` = vegano, `****` = vegetariano).
+- O texto do prato é separado em nome e tags. Tags vêm de parênteses com restrição alimentar (ex.: "não contém glúten",
+  "sem lactose", "vegana") e de asteriscos em qualquer posição (`***` = vegano, `****` = vegetariano). Outros asteriscos
+  saem do nome e vão para o log.
+- Parênteses que não são restrição alimentar fazem parte do nome: "Suco (Caju)" e "Suco (Goiaba)" são pratos diferentes,
+  assim como "Café" e "Café (sem açúcar)". Num parêntese misto ("contém glúten / Caju"), só a restrição vira tag.
+- Tags com grafias diferentes ("nao contem gluten", "vegetariana") viram uma só, na forma canônica.
 - Chave normalizada: minúsculas, sem acentos, espaços colapsados, sem tags.
 - `dishes` guarda um prato por chave. `dish_aliases` permite que o admin junte duplicatas
   ("Frango grelhado" + "Filé de frango grelhado").

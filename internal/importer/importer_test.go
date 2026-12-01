@@ -1,6 +1,7 @@
 package importer
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -258,4 +259,97 @@ func TestRunFullStopsWhenCancelled(t *testing.T) {
 	if diff := cmp.Diff([]string{"2026-11-30"}, f.calls); diff != "" {
 		t.Errorf("fetches after cancel (-want +got):\n%s", diff)
 	}
+}
+
+func TestCloseInterrupted(t *testing.T) {
+	im, _, conn := newImporter(t, &fakeFetcher{}, at(12, 0))
+	ctx := context.Background()
+	q := dbq.New(conn)
+	// A process died mid-fetch and left this run open.
+	if _, err := q.StartScrapeRun(ctx, dbq.StartScrapeRunParams{StartedAt: at(11, 0).UTC(), Source: "html", Url: "/cardapio/2026-11-30"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := im.RunToday(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := im.CloseInterrupted(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var status, msg string
+	var finished bool
+	if err := conn.QueryRow(`SELECT status, error, finished_at IS NOT NULL FROM scrape_runs WHERE id = 1`).Scan(&status, &msg, &finished); err != nil {
+		t.Fatal(err)
+	}
+	if status != "error" || msg != "interrupted" || !finished {
+		t.Errorf("left-over run = %s %q finished=%v, want a finished interrupted error", status, msg, finished)
+	}
+	var ok int
+	if err := conn.QueryRow(`SELECT count(*) FROM scrape_runs WHERE status = 'ok'`).Scan(&ok); err != nil {
+		t.Fatal(err)
+	}
+	if ok != 1 {
+		t.Errorf("finished runs touched: ok = %d, want 1", ok)
+	}
+}
+
+// weekFetcher returns many menus and cancels ctx while returning them.
+type weekFetcher struct{ cancel context.CancelFunc }
+
+func (f weekFetcher) RSS(context.Context) ([]scraper.Menu, []string, error) {
+	f.cancel()
+	var out []scraper.Menu
+	for d := 1; d <= 5; d++ {
+		out = append(out, scraper.Menu{Date: fmt.Sprintf("2026-12-0%d", d), Kind: scraper.Almoco, Items: []scraper.Item{{Component: "salada", Dish: dish("Alface")}}})
+	}
+	return out, nil, nil
+}
+
+func (f weekFetcher) Day(context.Context, string) ([]scraper.Menu, []string, error) {
+	return nil, nil, nil
+}
+
+func TestImportStopsSavingWhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	im, _, conn := newImporter(t, weekFetcher{cancel}, at(12, 0))
+	err := im.importOne(ctx, "rss", "/rss.xml", im.fetch.RSS)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if n := strings.Count(err.Error(), "context canceled"); n != 1 {
+		t.Errorf("error repeats the cancellation %d times: %v", n, err)
+	}
+	var meals int
+	if err := conn.QueryRow(`SELECT count(*) FROM meals`).Scan(&meals); err != nil {
+		t.Fatal(err)
+	}
+	if meals != 0 {
+		t.Errorf("saved %d meals after cancel", meals)
+	}
+}
+
+func TestNoticeIsLogged(t *testing.T) {
+	f := &noticeFetcher{}
+	var logs bytes.Buffer
+	im, _, _ := newImporter(t, f, at(12, 0))
+	im.log = slog.New(slog.NewTextHandler(&logs, nil))
+	if err := im.RunToday(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logs.String(), "meal notice stored") || !strings.Contains(logs.String(), "greve") {
+		t.Errorf("notice not logged:\n%s", logs.String())
+	}
+	if !strings.Contains(logs.String(), "unknown dish marker") {
+		t.Errorf("unknown marker not logged:\n%s", logs.String())
+	}
+}
+
+type noticeFetcher struct{}
+
+func (noticeFetcher) RSS(context.Context) ([]scraper.Menu, []string, error) { return nil, nil, nil }
+
+func (noticeFetcher) Day(_ context.Context, date string) ([]scraper.Menu, []string, error) {
+	return []scraper.Menu{
+		{Date: date, Kind: scraper.Jantar, Notice: "Não haverá jantar devido à greve."},
+		{Date: date, Kind: scraper.Almoco, Items: []scraper.Item{{Component: "salada", Dish: dish("Farofa**")}}},
+	}, nil, nil
 }

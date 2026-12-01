@@ -67,6 +67,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 			if err != nil {
 				return err
 			}
+			if err := im.CloseInterrupted(ctx); err != nil {
+				return err
+			}
 			return im.RunFull(ctx)
 		}
 		var background func(context.Context) error

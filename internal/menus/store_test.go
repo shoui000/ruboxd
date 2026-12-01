@@ -430,3 +430,161 @@ func TestSaveRejectsInvalidInput(t *testing.T) {
 		t.Errorf("%d rows left behind by failed saves", n)
 	}
 }
+
+func cancelled(notice string) scraper.Menu {
+	return scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco, Notice: notice}
+}
+
+// TestSaveNoticeFollowsItsSource: the notice has its own source (SPEC §3.4).
+func TestSaveNoticeFollowsItsSource(t *testing.T) {
+	type step struct {
+		menu scraper.Menu
+		src  Source
+		want Result
+	}
+	tests := []struct {
+		name       string
+		steps      []step
+		wantNotice string
+	}{
+		{
+			name: "stale RSS with dishes does not clear a cancellation from the page",
+			steps: []step{
+				{lunch("Peixe"), SourceRSS, NewVersion},
+				{cancelled("Não haverá almoço."), SourceHTML, NoticeOnly},
+				{lunch("Peixe"), SourceRSS, Unchanged},
+			},
+			wantNotice: "Não haverá almoço.",
+		},
+		{
+			name: "superseded page does not touch the admin notice",
+			steps: []step{
+				{scraper.Menu{Date: "2026-11-30", Kind: scraper.Almoco, Notice: "Almoço servido às 12h.", Items: lunch("Frango").Items}, SourceAdmin, NewVersion},
+				{lunch("Peixe"), SourceHTML, Superseded},
+				{cancelled("Outro aviso"), SourceHTML, Superseded},
+			},
+			wantNotice: "Almoço servido às 12h.",
+		},
+		{
+			name: "the page replaces and clears its own notice",
+			steps: []step{
+				{cancelled("Não haverá almoço."), SourceHTML, NoticeOnly},
+				{cancelled("Almoço servido normalmente."), SourceHTML, NoticeOnly},
+				{lunch("Peixe"), SourceHTML, NewVersion},
+			},
+			wantNotice: "",
+		},
+		{
+			name: "after the page clears it, RSS may announce again",
+			steps: []step{
+				{cancelled("Não haverá almoço."), SourceHTML, NoticeOnly},
+				{lunch("Peixe"), SourceHTML, NewVersion},
+				{cancelled("Aviso do feed"), SourceRSS, NoticeOnly},
+			},
+			wantNotice: "Aviso do feed",
+		},
+		{
+			name: "page cancels a meal whose dishes the admin corrected",
+			steps: []step{
+				{lunch("Frango"), SourceAdmin, NewVersion},
+				{cancelled("Não haverá almoço."), SourceHTML, NoticeOnly},
+			},
+			wantNotice: "Não haverá almoço.",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, conn, _ := newStore(t)
+			seedAdmin(t, conn)
+			for i, st := range tt.steps {
+				got, err := s.Save(context.Background(), st.menu, st.src, author(st.src))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got != st.want {
+					t.Errorf("step %d (%s): Save = %d, want %d", i, st.src, got, st.want)
+				}
+			}
+			if got := notice(t, dbq.New(conn)); got != tt.wantNotice {
+				t.Errorf("notice = %q, want %q", got, tt.wantNotice)
+			}
+		})
+	}
+}
+
+func dishRow(t *testing.T, conn *sql.DB, key string) (name, tags string) {
+	t.Helper()
+	if err := conn.QueryRow(`SELECT display_name, tags FROM dishes WHERE norm_key = ?`, key).Scan(&name, &tags); err != nil {
+		t.Fatal(err)
+	}
+	return name, tags
+}
+
+func menuOn(date string, raw string) scraper.Menu {
+	return scraper.Menu{Date: date, Kind: scraper.Almoco, Items: []scraper.Item{{Component: "sobremesa", Dish: dish(raw)}}}
+}
+
+func TestSaveDishFollowsLatestPublication(t *testing.T) {
+	s, conn, _ := newStore(t)
+	seedAdmin(t, conn)
+	mustSave(t, s, menuOn("2026-12-01", "Rabanada (contém glúten)"), SourceHTML, NewVersion)
+	// An admin fixes last week's menu, without tags: today's tags stay.
+	mustSave(t, s, menuOn("2026-11-24", "rabanada"), SourceAdmin, NewVersion)
+	if name, tags := dishRow(t, conn, "rabanada"); name != "Rabanada" || tags != `["contém glúten"]` {
+		t.Errorf("dish = %q %s, want the newer publication kept", name, tags)
+	}
+	// A newer publication updates both.
+	mustSave(t, s, menuOn("2026-12-08", "Rabanada Assada"), SourceHTML, NewVersion)
+	mustSave(t, s, menuOn("2026-12-09", "RABANADA"), SourceHTML, NewVersion)
+	if name, tags := dishRow(t, conn, "rabanada"); name != "RABANADA" || tags != "[]" {
+		t.Errorf("dish = %q %s, want the newest publication", name, tags)
+	}
+}
+
+func TestSaveAliasedDishUpdatesTagsOnly(t *testing.T) {
+	s, conn, _ := newStore(t)
+	mustSave(t, s, menuOn("2026-12-01", "Frango Grelhado"), SourceHTML, NewVersion)
+	if _, err := conn.Exec(`INSERT INTO dish_aliases (norm_key, dish_id) VALUES ('file de frango grelhado', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	mustSave(t, s, menuOn("2026-12-02", "Filé de Frango Grelhado (não contém lactose)"), SourceHTML, NewVersion)
+	if name, tags := dishRow(t, conn, "frango grelhado"); name != "Frango Grelhado" || tags != `["não contém lactose"]` {
+		t.Errorf("dish = %q %s, want the name kept and the tags updated", name, tags)
+	}
+}
+
+func TestSaveAliasesHashTheSame(t *testing.T) {
+	s, conn, _ := newStore(t)
+	mustSave(t, s, menuOn("2026-12-01", "Frango Grelhado"), SourceHTML, NewVersion)
+	if _, err := conn.Exec(`INSERT INTO dish_aliases (norm_key, dish_id) VALUES ('file de frango grelhado', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	// The same dish under its alias is not a menu change.
+	mustSave(t, s, menuOn("2026-12-01", "Filé de Frango Grelhado"), SourceHTML, Unchanged)
+}
+
+func TestSaveSpellingCorrections(t *testing.T) {
+	s, conn, _ := newStore(t)
+	seedAdmin(t, conn)
+	mustSave(t, s, menuOn("2026-12-01", "GRAO DE BICO"), SourceRSS, NewVersion)
+	// The page has the same dish, spelled better: the name is fixed, no new version.
+	mustSave(t, s, menuOn("2026-12-01", "Grao de Bico"), SourceHTML, Unchanged)
+	if name, _ := dishRow(t, conn, "grao de bico"); name != "Grao de Bico" {
+		t.Errorf("name after the page = %q", name)
+	}
+	// RSS does not undo it.
+	mustSave(t, s, menuOn("2026-12-01", "GRAO DE BICO"), SourceRSS, Unchanged)
+	// An admin fixes the accents: Renamed.
+	mustSave(t, s, menuOn("2026-12-01", "Grão de Bico"), SourceAdmin, Renamed)
+	mustSave(t, s, menuOn("2026-12-01", "Grão de Bico"), SourceAdmin, Unchanged)
+	if name, _ := dishRow(t, conn, "grao de bico"); name != "Grão de Bico" {
+		t.Errorf("name after the admin = %q", name)
+	}
+	var n int
+	if err := conn.QueryRow(`SELECT count(*) FROM menu_versions`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("menu versions = %d, want only the first", n)
+	}
+}
