@@ -1,0 +1,111 @@
+package web
+
+import (
+	"html"
+	"net/http"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+// seedToday puts on 2026-12-01 (the fixture's "today", noon in Brasília) a
+// lunch whose menu changed at 11:20, with two dishes and one review, and a
+// cancelled dinner.
+func (f loginFixture) seedToday(t *testing.T) {
+	t.Helper()
+	at := time.Date(2026, 12, 1, 14, 20, 0, 0, time.UTC)
+	h1, h2 := make([]byte, 32), make([]byte, 32)
+	h2[0] = 1
+	f.exec(`INSERT INTO dishes (id, norm_key, display_name, created_at) VALUES (1, 'frango', 'Frango grelhado', ?), (2, 'x', '<script>alert(1)</script>', ?)`, at, at)
+	f.exec(`INSERT INTO meals (id, date, kind, notice) VALUES (1, '2026-12-01', 'almoco', ''), (2, '2026-12-01', 'jantar', 'Não haverá jantar hoje.')`)
+	f.exec(`INSERT INTO menu_versions (id, meal_id, version_no, content_hash, source, created_at, last_seen_at, is_current) VALUES (1, 1, 1, ?, 'rss', ?, ?, 0), (2, 1, 2, ?, 'html', ?, ?, 1)`,
+		h1, at.Add(-time.Hour), at, h2, at, at)
+	f.exec(`INSERT INTO menu_items (menu_version_id, component, dish_id, position, tags) VALUES (2, 'prato_principal', 1, 0, '["sem lactose"]'), (2, 'sobremesa', 2, 1, '[]')`)
+	f.exec(`INSERT INTO reviews (user_id, meal_id, menu_version_id, rating_x2, created_at, updated_at) VALUES (1, 1, 2, 7, ?, ?)`, at, at)
+	f.exec(`INSERT INTO review_item_ratings (review_id, component, dish_id, rating_x2) VALUES (1, 'prato_principal', 1, 8)`)
+}
+
+func TestTodayPage(t *testing.T) {
+	f := newLoginFixture(t)
+	f.seedToday(t)
+	cookie := f.signIn(t, "ana.l", anaPassword)
+	rec := f.get(t, cookie, "/")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := html.UnescapeString(rec.Body.String())
+	for _, want := range []string{
+		"terça-feira", "1 dez.", "1 de dezembro",
+		`refeicao=almoco" aria-current="page">Almoço</a>`,
+		"alterado 11:20",
+		"Frango grelhado", `aria-label="média 4,0">4,0</span>`, `<span class="tag">sem lactose</span>`,
+		"média de 1 avaliação", `<a class="score-action" href="/avaliar/1">Avaliar</a>`,
+		"Não haverá jantar hoje.", "abre às 17:00",
+		`<a href="/" aria-current="page">Hoje</a>`,
+		`action="/sair"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	if !strings.Contains(body, `href="/?dia=2026-11-30" aria-label="Dia anterior"`) || !strings.Contains(body, `href="/?dia=2026-12-02" aria-label="Próximo dia"`) {
+		t.Error("day navigation links are wrong")
+	}
+	if strings.Contains(rec.Body.String(), "<script>alert(1)") {
+		t.Error("a dish name was not escaped")
+	}
+	if strings.Contains(body, "voltar para hoje") {
+		t.Error("today offers to go back to today")
+	}
+	// The breakfast has no menu yet; it is already open (06:30) but has no
+	// meal to review, so no Avaliar button for it.
+	if n := strings.Count(body, `class="score-action" href=`); n != 1 {
+		t.Errorf("%d Avaliar buttons, want 1 (lunch)", n)
+	}
+	if !strings.Contains(body, "O cardápio ainda não foi publicado.") {
+		t.Error("the empty breakfast has no message")
+	}
+}
+
+func TestTodayPageParams(t *testing.T) {
+	f := newLoginFixture(t)
+	f.seedToday(t)
+	cookie := f.signIn(t, "ana.l", anaPassword)
+	selected := regexp.MustCompile(`refeicao=(\w+)" aria-current="page"`)
+
+	tests := []struct {
+		query, wantDay, wantMeal string
+		back                     bool
+	}{
+		{"", "terça-feira", "almoco", false},
+		{"?refeicao=jantar", "terça-feira", "jantar", false},
+		{"?refeicao=ceia", "terça-feira", "almoco", false},     // unknown meal: default
+		{"?dia=2026-11-30", "segunda-feira", "desjejum", true}, // other day opens on breakfast
+		{"?dia=30-11-2026", "terça-feira", "almoco", false},    // bad date: today
+		{"?dia=2026-12-02&refeicao=jantar", "quarta-feira", "jantar", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.query, func(t *testing.T) {
+			body := html.UnescapeString(f.get(t, cookie, "/"+tt.query).Body.String())
+			if !strings.Contains(body, tt.wantDay) {
+				t.Errorf("page lacks %q", tt.wantDay)
+			}
+			if m := selected.FindStringSubmatch(body); m == nil || m[1] != tt.wantMeal {
+				t.Errorf("selected meal = %v, want %s", m, tt.wantMeal)
+			}
+			if strings.Contains(body, "voltar para hoje") != tt.back {
+				t.Errorf("'voltar para hoje' shown = %v, want %v", !tt.back, tt.back)
+			}
+		})
+	}
+}
+
+func TestLongDate(t *testing.T) {
+	if got := longDate(time.Date(2026, 3, 9, 0, 0, 0, 0, time.UTC)); got != "9 de março" {
+		t.Errorf("longDate = %q", got)
+	}
+	if got := hhmm(time.Date(2026, 12, 1, 20, 5, 0, 0, time.UTC)); got != "17:05" {
+		t.Errorf("hhmm = %q, want Brasília time", got)
+	}
+}

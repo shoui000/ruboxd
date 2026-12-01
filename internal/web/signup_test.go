@@ -159,7 +159,7 @@ func TestSignup(t *testing.T) {
 	}
 	// Signed in right away.
 	home := f.get(t, rec.Result().Cookies()[0], "/")
-	if home.Code != http.StatusOK || !strings.Contains(home.Body.String(), "Olá, bia_m") {
+	if home.Code != http.StatusOK || !strings.Contains(home.Body.String(), `aria-label="Perfil de bia_m"`) {
 		t.Errorf("after sign-up, home = %d", home.Code)
 	}
 	// The invite is spent: the same link now shows the "used" page.

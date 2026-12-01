@@ -1,0 +1,67 @@
+{{define "main"}}
+{{- with .Data}}
+<div class="day-head">
+  <div>
+    <div class="kicker">{{.Weekday}}{{if not .IsToday}} <a class="today-link" href="/">voltar para hoje</a>{{end}}</div>
+    <h1><span class="date-short">{{.ShortDate}}</span><span class="date-long">{{.LongDate}}</span></h1>
+  </div>
+  <nav class="day-nav" aria-label="Dias">
+    <a class="round" href="/?dia={{.Prev}}" aria-label="Dia anterior"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <a class="round" href="/?dia={{.Next}}" aria-label="Próximo dia"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></a>
+  </nav>
+</div>
+{{- $d := .}}
+<nav class="meal-tabs" aria-label="Refeições">
+  {{- range .Day.Meals}}
+  <a href="/?dia={{$d.Day.Date}}&amp;refeicao={{.Kind}}"{{if eq .Kind $d.Selected}} aria-current="page"{{end}}>{{.Label}}</a>
+  {{- end}}
+</nav>
+<div class="meals">
+  {{- range .Day.Meals}}
+  <div class="meal{{if eq .Kind $d.Selected}} is-selected{{end}}">
+    <section class="card menu" aria-labelledby="menu-{{.Kind}}">
+      <div class="menu-head">
+        <h2 id="menu-{{.Kind}}">{{.Label}}</h2>
+        {{- if .Changed}}<span class="changed">alterado {{hhmm .ChangedAt}}</span>{{end}}
+      </div>
+      <hr class="rule">
+      {{- with .Notice}}
+      <p class="meal-notice" role="note">{{.}}</p>
+      {{- end}}
+      {{- range .Items}}
+      <div class="item">
+        <div class="label">{{.Label}}</div>
+        <div class="row">
+          <span class="dish">{{.Name}}</span>
+          <span class="leader" aria-hidden="true"></span>
+          {{- if .Count}}<span class="avg" aria-label="média {{avgStars .AvgX2}}">{{avgStars .AvgX2}}</span>{{else}}<span class="avg none" aria-label="sem notas">–</span>{{end}}
+        </div>
+        {{- range .Tags}}<span class="tag">{{.}}</span>{{end}}
+      </div>
+      {{- else}}
+      {{- if not .Notice}}<p class="muted">O cardápio ainda não foi publicado.</p>{{end}}
+      {{- end}}
+    </section>
+    <section class="score">
+      {{- if .ReviewCount}}
+      <div class="score-number">{{avgStars .AvgX2}}</div>
+      <div class="score-text">média de {{.ReviewCount}} {{if eq .ReviewCount 1}}avaliação{{else}}avaliações{{end}}</div>
+      {{- else}}
+      <div class="score-number">–</div>
+      <div class="score-text">ninguém avaliou ainda</div>
+      {{- end}}
+      {{- if and .Open .ID}}
+      <a class="score-action" href="/avaliar/{{.ID}}">Avaliar</a>
+      {{- else if not .Open}}
+      <span class="score-action is-closed">abre às {{hhmm .Opens}}</span>
+      {{- end}}
+    </section>
+  </div>
+  {{- end}}
+</div>
+<form class="logout" method="post" action="/sair">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <button class="link-button" type="submit">Sair da conta</button>
+</form>
+{{- end}}
+{{end}}

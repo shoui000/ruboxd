@@ -1,0 +1,71 @@
+package web
+
+import (
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/scraper"
+	"github.com/shoui000/ruboxd/internal/today"
+)
+
+var (
+	weekdaysPT = [...]string{"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"}
+	monthsLong = [...]string{"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"}
+)
+
+// todayData is what the Today page shows (SPEC §11.3, mockups B-hoje and
+// B-desktop-hoje).
+type todayData struct {
+	Day        today.Day
+	Selected   scraper.Kind // tab shown on phones; desktop shows all three
+	Weekday    string       // "segunda-feira"
+	ShortDate  string       // "30 nov."
+	LongDate   string       // "30 de novembro"
+	Prev, Next string       // YYYY-MM-DD of the neighbour days
+	IsToday    bool
+}
+
+// handleToday shows a day (?dia=YYYY-MM-DD, default today) with the meal in
+// ?refeicao= selected (default: Day.Current).
+func (s *Server) handleToday(w http.ResponseWriter, r *http.Request) {
+	now := s.clock.Now()
+	date := meals.Today(now)
+	if d := r.URL.Query().Get("dia"); d != "" {
+		if _, err := time.ParseInLocation(meals.DateLayout, d, meals.Location); err == nil {
+			date = d
+		}
+	}
+	day, err := s.today.Load(r.Context(), date, now)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	selected := day.Current
+	if k := scraper.Kind(r.URL.Query().Get("refeicao")); k == scraper.Desjejum || k == scraper.Almoco || k == scraper.Jantar {
+		selected = k
+	}
+	t, _ := time.ParseInLocation(meals.DateLayout, date, meals.Location)
+	d := todayData{
+		Day:       day,
+		Selected:  selected,
+		Weekday:   weekdaysPT[t.Weekday()],
+		ShortDate: shortDate(t),
+		LongDate:  longDate(t),
+		Prev:      t.AddDate(0, 0, -1).Format(meals.DateLayout),
+		Next:      t.AddDate(0, 0, 1).Format(meals.DateLayout),
+		IsToday:   date == meals.Today(now),
+	}
+	p := s.pageFor(r, "Hoje", "hoje")
+	p.Data = d
+	s.page(w, r, http.StatusOK, "today", p)
+}
+
+// longDate formats a local date as "30 de novembro".
+func longDate(t time.Time) string {
+	return strconv.Itoa(t.Day()) + " de " + monthsLong[t.Month()-1]
+}
+
+// hhmm formats an instant as "11:20" in America/Sao_Paulo.
+func hhmm(t time.Time) string { return t.In(meals.Location).Format("15:04") }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/clock"
+	"github.com/shoui000/ruboxd/internal/today"
 )
 
 // Server is the application's HTTP handler.
@@ -21,6 +22,7 @@ type Server struct {
 	accounts  *accounts.Store
 	clock     clock.Clock
 	publicURL string
+	today     *today.Reader
 
 	loginPerIP, loginPerUser, signupPerIP Limiter
 	log                                   *slog.Logger
@@ -39,7 +41,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		clock: opts.Clock, publicURL: opts.BaseURL,
+		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
@@ -52,7 +54,11 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("GET /login", s.handleLoginPage)
 		s.mux.HandleFunc("POST /login", s.handleLogin)
 		s.mux.HandleFunc("POST /sair", s.handleLogout)
-		s.mux.HandleFunc("GET /{$}", s.handleHome)
+		if s.today != nil {
+			s.mux.HandleFunc("GET /{$}", s.handleToday)
+		} else {
+			s.mux.HandleFunc("GET /{$}", s.handleHome)
+		}
 		s.mux.HandleFunc("GET /cadastro", s.handleSignupPage)
 		s.mux.HandleFunc("POST /cadastro", s.handleSignup)
 		s.mux.HandleFunc("GET /convites", s.handleInvites)
@@ -86,6 +92,8 @@ type Options struct {
 	// Clock is the time of pages that show durations; nil means the wall
 	// clock.
 	Clock clock.Clock
+	// Today loads the Today page; nil shows the placeholder home page.
+	Today *today.Reader
 	// BaseURL is the public address for links sent outside the site
 	// (invites); empty means the address of the request.
 	BaseURL string

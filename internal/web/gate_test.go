@@ -91,7 +91,7 @@ func TestGate(t *testing.T) {
 	}
 
 	home := f.get(t, user, "/").Body.String()
-	if !strings.Contains(home, "Olá, leo_ec") || !strings.Contains(home, `aria-label="Perfil de leo_ec"`) {
+	if !strings.Contains(home, `aria-label="Perfil de leo_ec"`) {
 		t.Error("home page does not show the signed-in user")
 	}
 	if !strings.Contains(home, `action="/sair"`) || !strings.Contains(home, `name="csrf_token"`) {
