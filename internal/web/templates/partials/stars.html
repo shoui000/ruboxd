@@ -1,0 +1,17 @@
+{{/* Half-star rating input; the data is a web.StarInput. */}}
+{{define "stars" -}}
+<fieldset class="stars{{if .Small}} stars-sm{{end}}">
+  <legend>{{.Legend}}{{if .Required}} <span class="muted">· obrigatória</span>{{end}}</legend>
+  <div class="stars-row">
+    {{- $s := .}}
+    {{- range .Options}}
+    <input type="radio" id="{{.ID}}" name="{{$s.Name}}" value="{{.Value}}"{{if .Checked}} checked{{end}}{{if $s.Required}} required{{end}}>
+    <label for="{{.ID}}" class="star-half"><span class="sr-only">{{.Label}}</span></label>
+    {{- end}}
+    {{- if .Clearable}}
+    <input type="radio" id="{{.ClearID}}" name="{{.Name}}" value=""{{if eq .Value 0}} checked{{end}}>
+    <label for="{{.ClearID}}" class="star-clear">Sem nota</label>
+    {{- end}}
+  </div>
+</fieldset>
+{{- end}}

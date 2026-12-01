@@ -17,6 +17,8 @@ import (
 	"time"
 	_ "time/tzdata" // meal dates always use America/Sao_Paulo, even on distroless
 
+	"github.com/alexedwards/scs/v2"
+
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/auth"
 	"github.com/shoui000/ruboxd/internal/clock"
@@ -77,7 +79,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		if err != nil {
 			return err
 		}
-		return serve(ctx, cfg, log, background)
+		store := auth.NewSessionStore(conn, clock.Real{})
+		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
+		sessions := auth.NewSessionManager(store, cfg.SecureCookies)
+		return serve(ctx, cfg, log, sessions, together(background, cleanup))
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -159,6 +164,34 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 	}, nil
 }
 
+// together runs the non-nil tasks side by side and returns when all have
+// returned, with the first error that is not a cancellation. It returns nil
+// when there is no task.
+func together(tasks ...func(context.Context) error) func(context.Context) error {
+	var live []func(context.Context) error
+	for _, t := range tasks {
+		if t != nil {
+			live = append(live, t)
+		}
+	}
+	if len(live) == 0 {
+		return nil
+	}
+	return func(ctx context.Context) error {
+		errs := make(chan error, len(live))
+		for _, t := range live {
+			go func() { errs <- t(ctx) }()
+		}
+		var first error
+		for range live {
+			if err := <-errs; err != nil && !errors.Is(err, context.Canceled) && first == nil {
+				first = err
+			}
+		}
+		return first
+	}
+}
+
 // backgroundStopTimeout bounds how long serve waits for the background task
 // after asking it to stop.
 var backgroundStopTimeout = 10 * time.Second
@@ -167,7 +200,7 @@ var backgroundStopTimeout = 10 * time.Second
 // starts once the port is taken (so a busy port never triggers a scrape),
 // runs alongside the server, and is stopped and waited for before serve
 // returns, for at most backgroundStopTimeout.
-func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background func(context.Context) error) error {
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, sessions *scs.SessionManager, background func(context.Context) error) error {
 	l, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
@@ -192,9 +225,14 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background 
 		}()
 	}
 
+	handler, err := web.NewServer(log, web.Options{SourceURL: cfg.SourceURL, Sessions: sessions})
+	if err != nil {
+		l.Close()
+		return err
+	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           web.NewServer(log),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second, // photo uploads on slow mobile links
 		WriteTimeout:      60 * time.Second,
