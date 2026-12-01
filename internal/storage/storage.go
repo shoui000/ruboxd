@@ -118,11 +118,15 @@ func (d *Disk) Put(ctx context.Context, key string, r io.Reader) (err error) {
 	// The caller stores the key in the database once Put returns, so the new
 	// name must survive a crash too: drop the temporary name, then sync the
 	// key's directory and the two above it (MkdirAll may have created them).
+	// On failure the final name is removed too, so a failed Put never leaves
+	// a file behind.
 	if err := os.Remove(tmp.Name()); err != nil {
+		_ = os.Remove(dst)
 		return fmt.Errorf("put %s: %w", key, err)
 	}
 	for dir, i := filepath.Dir(dst), 0; i < 3; dir, i = filepath.Dir(dir), i+1 {
 		if err := syncDir(dir); err != nil {
+			_ = os.Remove(dst)
 			return fmt.Errorf("put %s: sync dir: %w", key, err)
 		}
 	}
