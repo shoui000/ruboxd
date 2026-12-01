@@ -168,6 +168,12 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Nota média por dia da semana e por tipo de refeição.
 - Evolução da nota média (semanal) ao longo do tempo.
 - Página de cada prato: histórico de quando foi servido, notas e distribuição.
+  - Mostra a média do prato, a média das refeições em que ele apareceu e a posição no ranking do componente.
+  - Distribuição em 5 faixas (★ 1 a ★ 5); meia estrela conta na faixa de cima (4,5 entra em ★ 5).
+  - Histórico: data, refeição, média e contagem daquele dia, e se o prato veio de uma troca de cardápio.
+  - Lista os outros nomes do prato (`dish_aliases`) e as avaliações recentes com comentário.
+  - Com menos de N avaliações não há média: a página explica que a nota aparece a partir de N, e na lista o prato fica
+    no fim, sem posição.
 - Social: nota média sozinho vs. acompanhado; "com quem mais comeu" (no próprio perfil).
 
 ## 6. Fotos e armazenamento
@@ -321,6 +327,13 @@ O modo escuro está definido no `tokens.css` como **provisório** e ainda precis
 - **Rodapé**: em toda página, depois do conteúdo, separado por uma linha `--line`, texto 12–13px em `--muted`:
   "Projeto independente, sem vínculo com a UFES." e o link sublinhado "Código-fonte" com "AGPL-3.0" (§7.1).
   No celular fica acima da navegação inferior; no desktop, alinhado à largura do conteúdo.
+- **Filtro (chips)**: pílulas de 36px numa linha com rolagem horizontal; a ativa tem fundo `--accent-soft`, borda e texto `--accent`.
+- **Alternância (controle segmentado)**: grupo de `radio` em duas metades dentro de um card; a escolhida fica em `--accent`
+  com texto branco. Uma linha 12px `--muted` embaixo explica o que a opção escolhida mede.
+- **Lista ranqueada** (Pratos): card único com uma linha por prato: posição em Fraunces `--muted`, rótulo do componente,
+  nome em Fraunces, "servido N vezes · último DD mmm." e a tag; à direita, a média em Fraunces 22px `--accent` e a contagem.
+- **Barras de distribuição**: trilho `--accent-soft` com 10px de altura e cantos arredondados, preenchimento `--accent`,
+  rótulo da faixa à esquerda e a contagem à direita.
 - **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
 
 ### 11.3 Layout

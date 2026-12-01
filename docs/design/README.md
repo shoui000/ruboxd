@@ -20,6 +20,8 @@ Prévias:
 - `mockups/B-desktop-avaliar-diferente.html`: avaliação no desktop, com "comeu algo diferente" aberto.
 - `mockups/B-login.html`: login no celular. Estados de erro: `B-login-erro.html` (usuário ou senha errados) e `B-login-limite.html` (muitas tentativas).
 - `mockups/B-cadastro.html`: cadastro com convite válido. Estados: `B-cadastro-username.html` (usuário já existe), `B-cadastro-expirado.html`, `B-cadastro-revogado.html` e `B-cadastro-usado.html` (convite inválido, sem formulário).
+- `mockups/B-pratos.html`: lista de pratos (filtro "Opção", ordem pela nota do prato). `B-pratos-refeicao.html`: ordem pela nota das refeições.
+- `mockups/B-prato.html`: página do prato. `B-prato-poucas.html`: prato com menos de 3 avaliações (sem média).
 
 Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 
@@ -48,6 +50,10 @@ node render.mjs mockups/src/B-cadastro.dc.html mockups/B-cadastro.html
 for st in username expirado revogado usado; do
   node render.mjs mockups/src/B-cadastro.dc.html mockups/B-cadastro-$st.html "{\"state\":\"$st\"}"
 done
+node render.mjs mockups/src/B-pratos.dc.html mockups/B-pratos.html
+node render.mjs mockups/src/B-pratos.dc.html mockups/B-pratos-refeicao.html '{"sort":"refeicao"}'
+node render.mjs mockups/src/B-prato.dc.html mockups/B-prato.html
+node render.mjs mockups/src/B-prato.dc.html mockups/B-prato-poucas.html '{"state":"poucas"}'
 ```
 
 O terceiro argumento sobrescreve o estado inicial da tela (JSON) e o quarto, as props.
