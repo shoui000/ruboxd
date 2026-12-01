@@ -2,8 +2,9 @@
 
 **Status:** Proposta
 
-Implementada pelo #10 (hash), #14 (queries e a coluna `meals.notice`) e #15 (gravação das versões). O SPEC §3.4 é
-atualizado no #15. **A coluna `meals.notice` ainda não existe na `main`:** ela vem da migration `00003_meal_notice.sql` do #14.
+Implementada pelo #10 (hash), #14 (queries e a coluna `meals.notice`) e #15 (gravação das versões e `meals.notice_source`).
+O SPEC §3.4 é atualizado no #15. **As colunas `meals.notice` e `meals.notice_source` ainda não existem na `main`:** elas vêm
+das migrations `00003_meal_notice.sql` (#14) e `00004_meal_notice_source.sql` (#15).
 
 ## Contexto
 
@@ -20,6 +21,8 @@ Precisamos detectar troca de verdade sem criar uma versão nova a cada leitura.
   de prioridade maior. Sem isso, o scraper desfaria a correção do admin 15 minutos depois, e um RSS atrasado ficaria
   alternando com a página do dia, criando uma versão a cada execução.
 - No máximo uma versão atual por refeição, garantido pelo banco com um índice único parcial (`WHERE is_current = 1`).
+- O **aviso tem fonte própria** (`meals.notice_source`) e segue a mesma prioridade: uma fonte menor nunca grava nem limpa o aviso de uma maior, mesmo quando o cardápio dela é descartado.
+- O hash usa a chave do prato **já resolvida pelos aliases**, então dois nomes do mesmo prato não geram versão.
 - **Página sem pratos** (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e **não cria versão**. Se já havia uma, ela continua atual, para as avaliações não ficarem apontando para um cardápio vazio. Página sem pratos e sem aviso não muda nada.
 - A gravação acontece numa única transação; se qualquer passo falha, nada fica pela metade.
 
@@ -29,3 +32,5 @@ Precisamos detectar troca de verdade sem criar uma versão nova a cada leitura.
 - Mudar a normalização (por exemplo, uma tag nova) muda o hash de **todos** os cardápios na próxima leitura e cria uma versão nova para cada refeição ainda publicada. Mudanças desse tipo precisam de cuidado: rodar fora do horário das refeições ou migrar os hashes junto.
 - Cancelamento depois de publicado não apaga nada: a refeição mostra o aviso e mantém a versão.
 - Se o site corrigir o cardápio depois de uma correção do admin, a versão do site é descartada. O admin precisa refazer a correção (ou aceitar a do site) à mão.
+- O RSS nunca substitui uma versão vinda da página do dia, **mesmo quando o cardápio mudou de verdade** e o RSS chegou primeiro. A troca só aparece quando a página do dia for lida de novo (a cada 15 min nas janelas de refeição, a cada hora fora delas). Aceitamos esse atraso em troca de não alternar versões quando o RSS está desatualizado.
+- O hash ignora grafia, então uma correção só de acentos ou maiúsculas não gera versão: o admin (ou a página do dia sobre uma versão do RSS) corrige o nome exibido do prato direto em `dishes.display_name`.
