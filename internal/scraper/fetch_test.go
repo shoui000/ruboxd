@@ -192,6 +192,9 @@ func TestClientErrors(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("err = %v, want it to contain %q", err, tt.wantErr)
 			}
+			if got := errors.Is(err, ErrNotFound); got != (tt.name == "not found") {
+				t.Errorf("errors.Is(err, ErrNotFound) = %v", got)
+			}
 		})
 	}
 }
@@ -302,13 +305,24 @@ func TestClientCancelledWaitGivesSlotBack(t *testing.T) {
 	}
 }
 
-func TestSleepCtx(t *testing.T) {
+func TestSleepContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := sleepCtx(ctx, time.Hour); !errors.Is(err, context.Canceled) {
-		t.Errorf("sleepCtx on cancelled ctx = %v", err)
+	if err := SleepContext(ctx, time.Hour); !errors.Is(err, context.Canceled) {
+		t.Errorf("SleepContext on cancelled ctx = %v", err)
 	}
-	if err := sleepCtx(context.Background(), time.Millisecond); err != nil {
-		t.Errorf("sleepCtx = %v", err)
+	if err := SleepContext(context.Background(), time.Millisecond); err != nil {
+		t.Errorf("SleepContext = %v", err)
+	}
+}
+
+// A Client built without NewClient has Timeout zero: like http.Client, zero
+// means no deadline, not an immediate one.
+func TestClientZeroTimeout(t *testing.T) {
+	_, srv := newFakeSite(t)
+	c, _ := testClient(srv.URL)
+	c.Timeout, c.Interval = 0, 0 // a zero-value Client
+	if _, _, err := c.Day(context.Background(), "2026-11-30"); err != nil {
+		t.Fatalf("Day with Timeout 0 = %v, want no deadline", err)
 	}
 }

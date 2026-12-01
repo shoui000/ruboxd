@@ -238,3 +238,29 @@ func TestMealNoticeMigrationDown(t *testing.T) {
 		t.Error("meals.notice missing after Up again")
 	}
 }
+
+func TestScrapeRunCancelledMigration(t *testing.T) {
+	ctx := context.Background()
+	conn := newTestDB(t)
+	mustExec(t, conn, `INSERT INTO scrape_runs (started_at, source, url, status) VALUES (?, 'html', '/cardapio/2026-11-30', 'cancelled')`, now)
+	if _, err := conn.Exec(`INSERT INTO scrape_runs (started_at, source, url, status) VALUES (?, 'html', '/x', 'paused')`, now); err == nil || !strings.Contains(err.Error(), "CHECK") {
+		t.Errorf("unknown status: err = %v, want CHECK", err)
+	}
+	p, err := provider(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, 4); err != nil {
+		t.Fatal(err)
+	}
+	var status, msg string
+	if err := conn.QueryRow(`SELECT status, error FROM scrape_runs`).Scan(&status, &msg); err != nil {
+		t.Fatal(err)
+	}
+	if status != "error" || msg != "cancelled" {
+		t.Errorf("after Down: %s %q, want error \"cancelled\"", status, msg)
+	}
+	if _, err := p.UpTo(ctx, 5); err != nil {
+		t.Fatal(err)
+	}
+}

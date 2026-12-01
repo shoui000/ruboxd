@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cantina — Pratos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&amp;family=Work+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+input:focus{outline:2px solid #6B2D5C;outline-offset:1px}
+</style>
+</helmet>
+<div style="width: 390px; height: 1240px; box-sizing: border-box; background: {{ t.paper }}; color: {{ t.ink }}; font-family: 'Work Sans', system-ui, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 4px">
+    <div style="font-family: Fraunces, serif; font-weight: 700; font-size: 26px; font-style: italic; color: {{ t.accent }}">ruboxd</div>
+    <button aria-label="Perfil" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid {{ t.line }}; background: #FFFFFF; color: {{ t.ink }}; font: 600 15px 'Work Sans', sans-serif">DD</button>
+  </header>
+
+  <div style="padding: 12px 16px 0">
+    <h1 style="margin: 0; font-family: Fraunces, serif; font-weight: 500; font-size: 40px; line-height: 1.05">Pratos</h1>
+    <p style="margin: 6px 0 0; font-size: 14px; color: {{ t.muted }}">{{ total }} pratos já servidos no RU de Goiabeiras.</p>
+  </div>
+
+  <form role="search" style="margin: 16px 16px 0">
+    <label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid {{ t.line }}; border-radius: 4px; background: #FFFFFF">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ t.muted }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <span style="position: absolute; left: -9999px">Buscar prato</span>
+      <input type="search" name="q" placeholder="Buscar prato" style="flex: 1; min-width: 0; border: 0; background: transparent; color: {{ t.ink }}; font: 400 17px 'Work Sans', sans-serif; outline: none">
+    </label>
+  </form>
+
+  <nav aria-label="Componente" style="display: flex; gap: 8px; margin: 12px 0 0; padding: 0 16px; overflow-x: auto">
+    <sc-for list="{{ filters }}" as="f" hint-placeholder-count="5">
+      <a href="#" aria-current="{{ f.current }}" style="flex: none; display: flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid {{ f.border }}; background: {{ f.bg }}; color: {{ f.color }}; font-size: 14px; font-weight: {{ f.weight }}; text-decoration: none; white-space: nowrap">{{ f.label }}</a>
+    </sc-for>
+  </nav>
+
+  <div role="radiogroup" aria-label="Ordenar por" style="display: grid; grid-template-columns: 1fr 1fr; margin: 14px 16px 0; border: 1px solid {{ t.line }}; border-radius: 4px; background: #FFFFFF; overflow: hidden">
+    <sc-for list="{{ sorts }}" as="o" hint-placeholder-count="2">
+      <label style="display: flex; align-items: center; justify-content: center; height: 40px; font-size: 14px; font-weight: {{ o.weight }}; background: {{ o.bg }}; color: {{ o.color }}"><input type="radio" name="ordem" style="position: absolute; opacity: 0">{{ o.label }}</label>
+    </sc-for>
+  </div>
+  <p style="margin: 8px 16px 0; font-size: 12px; line-height: 1.4; color: {{ t.muted }}">{{ sortHelp }}</p>
+
+  <ol style="list-style: none; margin: 12px 16px 0; padding: 0; background: #FFFFFF; border: 1px solid {{ t.line }}; border-radius: 4px">
+    <sc-for list="{{ dishes }}" as="d" hint-placeholder-count="8">
+      <li style="border-bottom: 1px solid {{ d.t.line }}">
+        <a href="B-prato.dc.html" style="display: flex; gap: 12px; align-items: center; padding: 12px 14px; text-decoration: none; color: {{ d.t.ink }}">
+          <span style="flex: none; width: 24px; font-family: Fraunces, serif; font-weight: 700; font-size: 18px; color: {{ d.t.muted }}; text-align: right">{{ d.rank }}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: {{ d.t.muted }}">{{ d.component }}</span>
+            <span style="font-family: Fraunces, serif; font-size: 17px; line-height: 1.25">{{ d.name }}</span>
+            <span style="font-size: 12px; color: {{ d.t.muted }}">{{ d.meta }}<sc-if value="{{ d.tag }}" hint-placeholder-val="{{ false }}"> · <span style="color: #3E5520; font-style: italic">{{ d.tag }}</span></sc-if></span>
+          </span>
+          <span style="flex: none; text-align: right; display: flex; flex-direction: column; align-items: flex-end">
+            <span style="font-family: Fraunces, serif; font-weight: 700; font-size: 22px; color: {{ d.scoreColor }}">{{ d.score }}</span>
+            <span style="font-size: 12px; color: {{ d.t.muted }}">{{ d.count }}</span>
+          </span>
+        </a>
+      </li>
+    </sc-for>
+  </ol>
+  <p style="margin: 10px 16px 0; font-size: 12px; line-height: 1.4; color: {{ t.muted }}">Pratos com menos de 3 avaliações aparecem no fim, sem posição no ranking.</p>
+
+  <div style="flex: 1"></div>
+  <footer style="margin: 16px 16px 0; padding: 12px 0 14px; border-top: 1px solid {{ t.line }}; font-size: 12px; line-height: 1.5; color: {{ t.muted }}">Projeto independente, sem vínculo com a UFES. <a href="https://github.com/shoui000/ruboxd" style="color: {{ t.muted }}; text-underline-offset: 3px">Código-fonte</a> (AGPL-3.0)</footer>
+  <nav aria-label="Principal" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid {{ t.line }}; background: #FFFFFF; padding: 6px 0 10px">
+    <a href="B-hoje.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg>Hoje</a>
+    <a href="#" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.accent }}; font-size: 11px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><circle cx="12" cy="13" r="4"></circle></svg>Pratos</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Estatísticas</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; color: {{ t.muted }}; font-size: 11px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Perfil</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"palette":{"editor":"enum","options":["azulejo","oliva","garrafa","berinjela","tomate"],"default":"berinjela"},"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  constructor() {
+    super();
+    // sort: "prato" (média do prato) | "refeicao" (média geral das refeições em que apareceu)
+    this.state = { sort: 'prato', filter: 'Opção' };
+  }
+  renderVals() {
+    const P = {
+      azulejo: { accent: '#1F4E8C', soft: '#E6EDF7', paper: '#F7F5F0', line: '#DCD6CB', muted: '#6A5F55', ink: '#1E1A17' },
+      oliva: { accent: '#4F6B2A', soft: '#EBF0E0', paper: '#F8F6EE', line: '#E0DCCB', muted: '#66604E', ink: '#23211A' },
+      garrafa: { accent: '#1E5C4A', soft: '#E2EFEA', paper: '#F6F6F1', line: '#DADBD0', muted: '#5E6359', ink: '#1A1F1C' },
+      berinjela: { accent: '#6B2D5C', soft: '#F2E6EF', paper: '#FAF6F3', line: '#E6DAD6', muted: '#6B5A60', ink: '#26191F' },
+      tomate: { accent: '#B23A27', soft: '#F8E7E2', paper: '#FBF6EE', line: '#E3D5C2', muted: '#6E5D50', ink: '#2A1E16' }
+    };
+    const t = P[this.props.palette] || P.berinjela;
+    const byMeal = this.state.sort === 'refeicao';
+    const filters = ['Todos', 'Prato principal', 'Opção', 'Guarnição', 'Sobremesa', 'Suco', 'Salada'].map((label) => {
+      const on = label === this.state.filter;
+      return { label, current: on ? 'page' : 'false', bg: on ? t.soft : '#FFFFFF', border: on ? t.accent : t.line, color: on ? t.accent : t.ink, weight: on ? 600 : 400 };
+    });
+    const sorts = [['prato', 'Nota do prato'], ['refeicao', 'Nota da refeição']].map(([k, label]) => {
+      const on = k === this.state.sort;
+      return { label, weight: on ? 600 : 400, bg: on ? t.accent : '#FFFFFF', color: on ? '#FFFFFF' : t.ink };
+    });
+    // [name, tag, dish avg, meal avg, reviews, times served, last served]
+    const rows = [
+      ['Grão-de-bico ao curry', 'vegano', '4,2', '3,9', 38, 6, '30 nov.'],
+      ['Torta de canjiquinha', 'vegetariano', '4,0', '3,4', 21, 3, '30 nov.'],
+      ['Omelete com salsa', 'vegetariano', '3,7', '3,6', 17, 4, '27 nov.'],
+      ['Proteína de soja com milho', 'vegano', '3,2', '3,1', 29, 5, '30 nov.'],
+      ['Grãos com couve-flor', 'vegano', '2,8', '3,5', 12, 2, '5 dez.'],
+      ['Lasanha de berinjela', 'vegetariano', '2,5', '2,7', 2, 1, '18 nov.'],
+      ['Quibe de abóbora', 'vegano', '4,5', '3,8', 1, 1, '11 nov.']
+    ];
+    const ranked = rows.filter((r) => r[4] >= 3).sort((a, b) => parseFloat(b[byMeal ? 3 : 2].replace(',', '.')) - parseFloat(a[byMeal ? 3 : 2].replace(',', '.')));
+    const few = rows.filter((r) => r[4] < 3);
+    const dishes = [...ranked.map((r, i) => [r, String(i + 1)]), ...few.map((r) => [r, '–'])].map(([r, rank]) => ({
+      t,
+      rank,
+      component: 'Opção',
+      name: r[0],
+      tag: r[1],
+      score: r[4] < 3 ? '—' : r[byMeal ? 3 : 2],
+      scoreColor: r[4] < 3 ? t.muted : t.accent,
+      count: r[4] < 3 ? (r[4] === 1 ? '1 avaliação' : r[4] + ' avaliações') : r[4] + ' aval.',
+      meta: 'servido ' + r[5] + (r[5] === 1 ? ' vez' : ' vezes') + ' · último ' + r[6]
+    }));
+    return {
+      t,
+      total: 214,
+      filters,
+      sorts,
+      sortHelp: byMeal
+        ? 'Média da nota geral das refeições em que o prato apareceu.'
+        : 'Média das notas dadas a este prato na avaliação prato a prato.',
+      dishes
+    };
+  }
+}
+</script>
+</body>
+</html>

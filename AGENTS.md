@@ -3,6 +3,10 @@
 Regras para qualquer agente (Claude Code, Codex, etc.) ou pessoa que trabalhe neste repositório.
 A especificação do produto está em [`docs/SPEC.md`](docs/SPEC.md). Leia antes de mudar comportamento.
 
+O projeto é principalmente vibecodado (veja o [README](README.md#feito-com-ia)): a maior parte do trabalho é feita por
+agentes. Por isso estas regras são a principal garantia de qualidade. Siga todas, sem atalhos, e diga no PR o que não
+conseguiu verificar.
+
 ## Projeto
 
 **ruboxd**: site fechado (só por convite) para avaliar as refeições do RU da UFES Goiabeiras.
@@ -52,6 +56,25 @@ Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, co
    ```sh
    make check   # gofmt, go vet, staticcheck, sqlc diff, go test -race ./...
    ```
+
+## Backlog: issues do GitHub
+
+As [issues](https://github.com/shoui000/ruboxd/issues) são o backlog do projeto. O que não estiver numa issue ou num PR aberto se perde.
+
+- **Toda tarefa que não vai ser concluída agora vira issue, na hora**, antes de você encerrar o trabalho. Isso inclui:
+  - ponto de revisão marcado como "não bloqueia" ou "para depois" que o autor não corrigiu no mesmo PR;
+  - item "Para decidir" ou "Próximos PRs" de uma descrição de PR;
+  - bug, dívida técnica ou melhoria encontrada fora do escopo da tarefa atual;
+  - decisão que depende do mantenedor.
+- Antes de criar, procure duplicatas: `gh issue list --state all --search "<palavras>"`. Se já existir, comente nela.
+- Crie com `gh issue create`. O título segue o estilo `<área>: <o que fazer>` (ex.: `menus: renameDishes respeita a data da publicação`). O corpo diz:
+  - o **problema** ou a tarefa, com arquivo e função quando houver;
+  - um **cenário** concreto (entrada → resultado errado), se for bug;
+  - uma **proposta** de solução, ou as opções a decidir;
+  - a **origem** (PR, revisão ou issue em que apareceu).
+- `TODO` no código só com issue: `// TODO(#42): ...`.
+- O PR que resolve uma issue diz `Closes #N` na descrição, para ela fechar no merge. Quem revisa PRs confere se algum PR aberto já resolve uma issue e a fecha com um comentário apontando o PR.
+- O repositório é público: issue nunca leva dado sensível (veja "Repositório público"). Vulnerabilidade vai pelo canal privado, não por issue.
 
 ## Testes
 

@@ -2,6 +2,7 @@ package scraper
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,12 +25,17 @@ const (
 	maxRedirects = 5
 )
 
+// ErrNotFound is returned when the page does not exist, as happens with day
+// pages the site has not published yet.
+var ErrNotFound = errors.New("page not found")
+
 // Client fetches menus from the RU site, at most one request per Interval.
 type Client struct {
 	BaseURL string
 	HTTP    *http.Client
-	// Timeout bounds each fetch, body included. The rate-limit waits of its
-	// redirects come on top of it, so they never eat into the network time.
+	// Timeout bounds each fetch, body included; zero means no deadline, as
+	// in http.Client. The rate-limit waits of its redirects come on top of
+	// it, so they never eat into the network time.
 	Timeout  time.Duration
 	Interval time.Duration
 	Clock    clock.Clock
@@ -48,7 +54,7 @@ func NewClient() *Client {
 		Timeout:  20 * time.Second,
 		Interval: time.Second,
 		Clock:    clock.Real{},
-		Sleep:    sleepCtx,
+		Sleep:    SleepContext,
 	}
 }
 
@@ -94,7 +100,11 @@ func (c *Client) get(ctx context.Context, path string) (io.ReadCloser, string, e
 	if err := c.wait(ctx); err != nil {
 		return nil, "", fmt.Errorf("fetch %s: wait: %w", url, err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.Timeout+maxRedirects*c.Interval)
+	// Like http.Client, a zero Timeout means no deadline (only ctx's own).
+	cancel := context.CancelFunc(func() {})
+	if c.Timeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, c.Timeout+maxRedirects*c.Interval)
+	}
 	ok := false
 	defer func() {
 		if !ok {
@@ -122,6 +132,10 @@ func (c *Client) get(ctx context.Context, path string) (io.ReadCloser, string, e
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, "", fmt.Errorf("fetch %s: %w", url, err)
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		resp.Body.Close()
+		return nil, "", fmt.Errorf("fetch %s: status 404: %w", url, ErrNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()
@@ -160,7 +174,8 @@ func (c *Client) wait(ctx context.Context) error {
 	return err
 }
 
-func sleepCtx(ctx context.Context, d time.Duration) error {
+// SleepContext waits for d or until ctx ends.
+func SleepContext(ctx context.Context, d time.Duration) error {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
