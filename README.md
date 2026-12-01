@@ -18,6 +18,7 @@ Go (`net/http` + `html/template` + HTMX), SQLite, em um único container Docker.
 
 - [`docs/SPEC.md`](docs/SPEC.md): especificação do produto, do banco de dados e do design.
 - [`docs/design/`](docs/design/README.md): mockups e tokens visuais.
+- [`docs/adr/`](docs/adr/README.md): decisões de arquitetura e o motivo de cada uma.
 - [`AGENTS.md`](AGENTS.md): regras de contribuição (fluxo com branch + PR, testes, padrões de código). Valem para pessoas e para agentes de IA.
 
 ## Rodando
