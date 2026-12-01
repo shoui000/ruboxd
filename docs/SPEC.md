@@ -176,6 +176,9 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   de dia futuro, fechada.
   A tela Hoje abre na aba da última refeição que já começou (antes das 06:30, no desjejum).
 - **Nota geral obrigatória**: 0,5 a 5 em passos de 0,5 (guardada como inteiro 1–10).
+- Formulário (`/avaliar/{id}`): a escolha da versão do cardápio são links que remontam o formulário com os pratos daquela
+  versão (funciona sem JavaScript). Erro mantém o que foi preenchido; salvar volta para a tela Hoje da refeição.
+  Refeição que ainda não abriu leva de volta à tela Hoje, que mostra "abre às HH:MM".
 - **Avaliação rápida opcional por componente**: mesma escala, um valor por prato servido.
 - **Comentário** opcional (até 2000 caracteres).
 - **Fotos**: até 3 por review (ver §6).
