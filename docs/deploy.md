@@ -71,8 +71,12 @@ gateway da rede do compose (um endereço como `172.18.0.1`, dentro de `172.16.0.
 `docker network inspect ruboxd_default` (campo `Gateway`) e use o endereço exato, se preferir. Sem Docker, com o
 ruboxd e o Caddy na mesma máquina, é `127.0.0.1`.
 
-Sem isso, todo pedido chega com o IP do Caddy e o limite de 50 tentativas de login vale para o site inteiro. Só liste
-proxies seus: quem estiver na lista pode dizer qualquer IP no `X-Forwarded-For`.
+> **Só confie no gateway com a porta presa ao `localhost`** (o `docker-compose.override.yml` acima). Com a porta
+> publicada em `0.0.0.0`, quem acessar o ruboxd direto, sem passar pelo Caddy, também chega pelo gateway: seria tratado
+> como proxy e poderia inventar o próprio IP no `X-Forwarded-For`, escapando do limite de tentativas.
+
+Sem o `RUBOXD_TRUSTED_PROXIES`, todo pedido chega com o IP do Caddy e o limite de 50 tentativas de login vale para o site
+inteiro. Só liste proxies seus: quem estiver na lista pode dizer qualquer IP no `X-Forwarded-For`.
 
 ## Dados e backup
 
