@@ -16,7 +16,7 @@ O cardápio é importado automaticamente de https://ru.ufes.br.
 | Migrations | `goose`, embutidas no binário (`embed`) |
 | Sessões | `alexedwards/scs` com store no SQLite |
 | Senhas | `bcrypt` |
-| RSS | `mmcdole/gofeed` |
+| RSS | `encoding/xml` (stdlib; o feed é RSS 2.0 simples) |
 | HTML | `PuerkitoBio/goquery` |
 | Imagens | `image/jpeg`, `image/png` + `golang.org/x/image` (webp decode, resize) |
 | Container | 1 serviço; imagem `distroless/static:nonroot`; named volume em `/data` |
@@ -26,6 +26,12 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
 ## 2. Usuários, login e convites
 
 - Login por **username** + senha. Sem e-mail.
+  - Username: 3 a 20 caracteres, só letras minúsculas, números, `.` e `_` (ex.: `ana.l`, `leo_ec`). Único sem diferenciar maiúsculas.
+  - Senha: pelo menos 10 caracteres.
+  - Erro de login é sempre "Usuário ou senha incorretos.", sem dizer qual dos dois errou. Depois do rate limit (§7),
+    a mensagem é "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
+  - Cadastro: o convite é conferido **antes** de mostrar o formulário. Convite expirado, revogado ou já usado mostra
+    só a explicação, sem formulário. A tela mostra quem convidou e em quanto tempo o convite expira.
 - Papéis: `admin` e `user`. O primeiro admin é criado por comando: `ruboxd createadmin <username>`.
 - Esqueci a senha: o admin gera um link de redefinição de uso único (expira em 24h).
 - **Convites**
@@ -33,10 +39,27 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   - Admin: ilimitados. Usuário: **2 no total** (convites revogados não devolvem a cota).
   - Expiram em 14 dias (configurável).
   - Registra-se quem convidou quem (árvore de convites visível ao admin).
+- **Tela de convites** (pelo Perfil): a cota usada ("1 de 2"), o botão "Gerar convite" (desativado quando a cota acaba,
+  com a explicação) e a lista dos convites com o estado: pendente (com a data de expiração), usado (por quem),
+  expirado ou revogado. O link aparece **uma vez só**, logo depois de gerado, num campo somente leitura com o botão
+  "Copiar link" (o único JavaScript da tela; sem ele, o campo continua selecionável). O usuário comum não revoga:
+  a tela diz para falar com o admin.
+- **Perfil**: quem convidou e desde quando, números pessoais (avaliações, média dada, % acompanhado), as marcações
+  recebidas com o botão "Não estava" (desmarcar, §4), "com quem mais comeu" (§5), o atalho para os convites e as
+  próprias avaliações com o estado (validada, pendente) e o link para editar. "Sair da conta" é um POST.
 - **Moderação (admin)**: revogar convites, apagar comentários/fotos/reviews, banir usuários.
   - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados**.
   - Usuários já cadastrados pelos convites do banido não são afetados.
 - Toda ação de moderação vai para o `audit_log`.
+- **Telas de admin** (`/admin`, acessível pelo Perfil só para admin; o papel é conferido no servidor), em abas:
+  - **Pendentes**: uma card por review `pending`, com o comentário e uma tabela componente × cardápio oficial × relatado
+    (o que difere em `--accent`), quantas outras reviews da mesma refeição relataram o mesmo, e as ações
+    "Validar com o que foi relatado", "Promover a cardápio oficial e validar" e "Invalidar" (§4).
+  - **Usuários**: a árvore de convites (indentada por quem convidou), com contagem de avaliações e de convites, pílulas
+    `admin`/`banido` e um menu por usuário: gerar link de redefinição de senha, revogar convites pendentes e banir.
+  - **Banir** pede confirmação numa tela que lista as consequências (sessões encerradas, convites não usados revogados,
+    convidados e avaliações mantidos) e exige um motivo, gravado no `audit_log`. O botão usa `--danger`.
+  - **Pratos**: juntar duplicatas e editar o cardápio à mão (desenho fica para o M4).
 
 ## 3. Cardápio
 
@@ -54,21 +77,78 @@ seguidas de um `<p>` por prato. Cardápio compartilhado "Goiabeiras e Maruípe".
 
 Seção desconhecida → salva como `outro` com o título original e gera um aviso no log.
 
+Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`):
+- Títulos de seção com espaço não separável (NBSP), espaço ou `:` sobrando ("Opção ", "Salada:"),
+  ou divididos em vários `<strong>`/`<b>`.
+- Vários pratos na mesma seção, um `<p>` cada ("Café" e "Café com Leite") ou separados por `<br>` no mesmo `<p>`.
+- Linhas por campus ("Goiabeiras: Melancia", "Maruípe - Pé de Moleque"): fica só a de Goiabeiras.
+  Um prefixo que cita os dois campi ("Goiabeiras e Maruípe: …") é removido e o prato fica.
+- Notas de rodapé têm o formato "asteriscos, espaço, texto" (`*** Preparação vegana.`) e vêm depois de um `<p>` vazio
+  ou têm o texto de uma legenda conhecida ("Cardápio sujeito a alterações", "Informamos…", "Preparação…"). Elas encerram
+  o cardápio: tudo depois delas é ignorado, inclusive títulos em negrito. Fora disso, uma linha que começa com `*`
+  ("*Lasanha", "* Lasanha", "***Lasanha") é prato.
+- Refeição cancelada: o corpo não tem nenhum título de seção conhecido (pode ter texto em negrito). Ele é guardado como
+  aviso da refeição, sem pratos. Por isso um corpo só com seções desconhecidas também vira aviso.
+  Texto antes das seções de um cardápio completo ("Cardápio especial de Natal") não é aviso.
+- Aviso da refeição (`meals.notice`, até 2000 caracteres):
+  - **gravado** quando a importação traz um aviso;
+  - **exibido** na tela Hoje no lugar do cardápio, ou acima dele se ainda houver uma versão atual;
+  - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele;
+  - o aviso guarda a fonte que o gravou (`meals.notice_source`): uma fonte de prioridade menor (§3.4) nunca grava nem limpa
+    o aviso de uma maior. Depois de limpo, qualquer fonte pode avisar de novo.
+- Posts que não são cardápio (avisos de funcionamento) e cardápios só de Maruípe são ignorados e registrados no log.
+- Data: a do atributo `content` da página, convertida para America/Sao_Paulo; se faltar ou for inválida, a do título
+  (`d/m/aa` ou `dd/mm/aaaa`).
+
 ### 3.3 Agenda do scraper (goroutine dentro do app)
 - A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
 - A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
-- Requisições com timeout, User-Agent genérico e no máximo 1 req/s ao site do RU.
+  As janelas valem no horário de Brasília e incluem o início, mas não o fim (09:00 já está fora).
+- Toda busca vira uma linha em `scrape_runs` (`ok`/`error`/`cancelled`, versões criadas; `url` guarda o caminho no site, como
+  `/rss.xml`). Página de dia futuro ainda não publicada (404) conta como `ok` sem versões. A execução completa lê as
+  páginas do dia antes do RSS. Linhas que ficaram `running` porque o processo morreu no meio viram `error`
+  ("interrupted") quando o app sobe. Busca interrompida por um desligamento normal fica `cancelled`, que não conta como
+  falha. Falhas não param o agendador, e ele só começa depois que o servidor ocupa a porta.
+- `ruboxd scrape-once` roda uma passada completa e sai; `RUBOXD_SCRAPE_ENABLED=false` desliga o agendador do `serve`.
+- Requisições com timeout (20 s por busca, corpo incluído), User-Agent genérico, corpo de no máximo 4 MB e no máximo
+  1 req/s ao site do RU. Redirecionamentos contam como requisições (passam pelo mesmo limite), até 5 por busca; a espera
+  do limite não conta nos 20 s. A página do dia é lida no charset que o servidor declarar.
+- O RSS mistura cardápios e avisos; itens cujo título não é uma refeição (ou que são só de Maruípe), sem data, ou sem
+  pratos nem aviso são ignorados e registrados no log, sem atrapalhar os outros itens. Refeição cancelada é lida da
+  página do dia, onde aparece como aviso da refeição.
 
 ### 3.4 Versionamento
-- Cada importação gera o conjunto normalizado de itens da refeição e calcula um hash (SHA-256).
+- Cada importação gera o conjunto normalizado de itens da refeição e calcula um hash (SHA-256)
+  sobre componente, chave do prato, tags e ordem. Diferenças só de maiúsculas, acentos ou espaços (no nome ou nas tags)
+  não geram versão nova. O aviso da refeição não entra no hash: ele só existe em refeição sem pratos, que não gera
+  versão, e é gravado direto em `meals.notice` a cada leitura (um aviso novo substitui o anterior).
 - Hash igual ao da versão atual: só atualiza `last_seen_at`.
 - Hash diferente: cria uma **nova versão** (a anterior continua guardada), marcada como atual.
   A página da refeição mostra "cardápio alterado às HH:MM".
 - Fontes de versão: `rss`, `html`, `admin` (edição manual), `report` (relato de usuário promovido pelo admin).
+  Versões `admin` e `report` guardam quem as criou (`created_by`).
+- **Prioridade das fontes:** `rss` < `html` < `admin` = `report`. Uma fonte nunca substitui a versão atual de uma fonte
+  de prioridade maior: o scraper não desfaz a correção do admin, e um RSS atrasado não fica alternando com a página do dia.
+  Se o conteúdo for igual, só atualiza `last_seen_at`; se for diferente, a importação é descartada.
+  Consequência: se o site mudar o cardápio depois de uma correção do admin, a mudança não aparece até o admin
+  refazer a correção; e o RSS nunca substitui uma versão vinda da página do dia, mesmo que o RSS esteja mais novo.
+- O hash ignora grafia. Com o mesmo hash, uma correção do admin (ou a página do dia sobre uma versão do RSS)
+  corrige o nome exibido dos pratos sem criar versão.
+- Página sem pratos (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e não cria versão.
+  Se já havia uma versão, ela continua atual, para as avaliações seguirem apontando para o que foi publicado.
+  Página sem pratos e sem aviso não muda nada.
+- O prato é resolvido primeiro por `dish_aliases` (junções feitas pelo admin), depois pela chave normalizada; se não existir, é criado.
+  O hash usa a chave já resolvida, então dois nomes do mesmo prato não geram versão nova.
+- Tags e nome exibido do prato (`dishes.tags`, `dishes.display_name`) acompanham a publicação mais recente pela **data da
+  refeição**: corrigir o cardápio da semana passada não desfaz as tags de hoje. Um prato achado por alias só atualiza as tags.
 
 ### 3.5 Normalização de pratos
-- O texto do prato é separado em nome e tags. Tags vêm de parênteses (ex.: "não contém glúten")
-  e de asteriscos (`***` = vegano, `****` = vegetariano).
+- O texto do prato é separado em nome e tags. Tags vêm de parênteses com restrição alimentar (ex.: "não contém glúten",
+  "sem lactose", "vegana") e de asteriscos em qualquer posição (`***` = vegano, `****` = vegetariano). Outros asteriscos
+  saem do nome e vão para o log.
+- Parênteses que não são restrição alimentar fazem parte do nome: "Suco (Caju)" e "Suco (Goiaba)" são pratos diferentes,
+  assim como "Café" e "Café (sem açúcar)". Num parêntese misto ("contém glúten / Caju"), só a restrição vira tag.
+- Tags com grafias diferentes ("nao contem gluten", "vegetariana") viram uma só, na forma canônica.
 - Chave normalizada: minúsculas, sem acentos, espaços colapsados, sem tags.
 - `dishes` guarda um prato por chave. `dish_aliases` permite que o admin junte duplicatas
   ("Frango grelhado" + "Filé de frango grelhado").
@@ -105,7 +185,16 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Nota média por dia da semana e por tipo de refeição.
 - Evolução da nota média (semanal) ao longo do tempo.
 - Página de cada prato: histórico de quando foi servido, notas e distribuição.
+  - Mostra a média do prato, a média das refeições em que ele apareceu e a posição no ranking do componente.
+  - Distribuição em 5 faixas (★ 1 a ★ 5); meia estrela conta na faixa de cima (4,5 entra em ★ 5).
+  - Histórico: data, refeição, média e contagem daquele dia, e se o prato veio de uma troca de cardápio.
+  - Lista os outros nomes do prato (`dish_aliases`) e as avaliações recentes com comentário.
+  - Com menos de N avaliações não há média: a página explica que a nota aparece a partir de N, e na lista o prato fica
+    no fim, sem posição.
 - Social: nota média sozinho vs. acompanhado; "com quem mais comeu" (no próprio perfil).
+- Tela Estatísticas (celular, de cima para baixo): média por refeição (3 cards), média por dia da semana (barras),
+  evolução semanal das últimas 12 semanas (linha), sozinho × acompanhado e o melhor e o pior prato da semana
+  (só entre pratos com pelo menos N avaliações na semana), com link para o ranking completo em Pratos.
 
 ## 6. Fotos e armazenamento
 
@@ -129,6 +218,9 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` (configurável para desenvolvimento local).
 - CSRF: token por sessão em todo POST (também no HTMX via `hx-headers`).
 - Rate limit no login e no cadastro (por IP e por username).
+- Senhas com bcrypt de custo 12, entre 10 caracteres e **72 bytes** (acima disso o bcrypt cortaria a senha sem avisar,
+  então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
+  tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
 - Cabeçalhos: CSP restritiva (self + CDN do Chart.js/HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
 - Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
 
@@ -156,7 +248,7 @@ invites(id, token_hash UNIQUE, created_by -> users, created_at, expires_at,
 password_resets(id, token_hash UNIQUE, user_id, created_by, created_at, expires_at, used_at)
 sessions(token PK, data, expiry)                       -- scs
 
-meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), UNIQUE(date, kind))
+meals(id, date, kind CHECK IN ('desjejum','almoco','jantar'), notice, UNIQUE(date, kind))
 menu_versions(id, meal_id, version_no, content_hash, source, created_at, last_seen_at,
               created_by NULL, is_current, UNIQUE(meal_id, version_no))
 menu_items(id, menu_version_id, component, section_title NULL, dish_id, position, tags)
@@ -182,7 +274,9 @@ scrape_runs(id, started_at, finished_at, source, url, status, error, versions_cr
 cmd/ruboxd/            main: serve, migrate, createadmin, scrape-once
 internal/config/       variáveis de ambiente
 internal/db/           migrations/*.sql, queries/*.sql, código gerado pelo sqlc
-internal/scraper/      rss, html, parse, normalize, scheduler
+internal/scraper/      rss, html, parse, normalize, cliente HTTP
+internal/menus/        versionamento do cardápio no banco
+internal/importer/     agendador: scraper → menus, registra scrape_runs
 internal/auth/         sessões, senhas, CSRF, rate limit
 internal/storage/      interface Storage + implementação em disco
 internal/photos/       validação e processamento
@@ -227,6 +321,8 @@ o CSS da aplicação usa só esses tokens, nunca cores soltas.
 | `--dot` | `#D2C2BF` | `#4E3F46` | pontilhado do cardápio (decorativo) |
 | `--star-empty` | `#9A858D` | `#7D6A73` | estrela vazia, radio desmarcado (≥ 3:1 sobre o fundo) |
 | `--tag-veg` | `#3E5520` | `#A9C88A` | tags de restrição alimentar |
+| `--danger` | `#A3302A` | `#F0A39C` | erros (texto, borda do campo inválido) |
+| `--danger-soft` | `#FBEDEA` | `#3A2224` | fundo da mensagem de erro |
 
 O modo escuro segue `prefers-color-scheme` e pode ser forçado com `data-theme` no `<html>`. Ele foi validado em
 [`docs/design/mockups/B-temas.html`](design/mockups/B-temas.html): todos os pares de texto passam no AA (≥ 4,5:1) nos
@@ -248,9 +344,33 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
 - **Companhia**: chips `@usuario` removíveis, um botão "+ marcar pessoa" tracejado em `--accent` e um contador "+N pessoas sem conta".
 - **Fotos**: grade de 3 espaços quadrados, sendo o de adicionar tracejado em `--accent`.
 - **Botão principal**: pílula em `--accent`, texto branco e 52px de altura no celular.
+- **Campo de texto**: rótulo em cima no estilo dos rótulos de componente (11px, maiúsculas, `--muted`), input de 48px com
+  borda `--line` e cantos de 4px, texto de 17px (evita o zoom automático do iOS). Ajuda embaixo, 13px `--muted`, ligada por `aria-describedby`.
+- **Erro**:
+  - de um campo: borda do input em `--danger` e a mensagem logo abaixo, com ícone, em `--danger` (`role="alert"`);
+  - do formulário (ex.: login errado): faixa no topo do card com fundo `--danger-soft`, borda à esquerda e texto em `--danger`;
+  - de página (ex.: convite inválido): card com borda à esquerda em `--danger`, título em Fraunces e a explicação.
+  - Depois de um erro, o formulário mantém o que o usuário digitou, menos as senhas.
+- **Telas sem sessão** (login, cadastro): sem navegação; logo grande em cima, um card com o formulário e o rodapé.
 - **Rodapé**: em toda página, depois do conteúdo, separado por uma linha `--line`, texto 12–13px em `--muted`:
   "Projeto independente, sem vínculo com a UFES." e o link sublinhado "Código-fonte" com "AGPL-3.0" (§7.1).
   No celular fica acima da navegação inferior; no desktop, alinhado à largura do conteúdo.
+- **Filtro (chips)**: pílulas de 36px numa linha com rolagem horizontal; a ativa tem fundo `--accent-soft`, borda e texto `--accent`.
+- **Alternância (controle segmentado)**: grupo de `radio` em duas metades dentro de um card; a escolhida fica em `--accent`
+  com texto branco. Uma linha 12px `--muted` embaixo explica o que a opção escolhida mede.
+- **Lista ranqueada** (Pratos): card único com uma linha por prato: posição em Fraunces `--muted`, rótulo do componente,
+  nome em Fraunces, "servido N vezes · último DD mmm." e a tag; à direita, a média em Fraunces 22px `--accent` e a contagem.
+- **Barras de distribuição**: trilho `--accent-soft` com 10px de altura e cantos arredondados, preenchimento `--accent`,
+  rótulo da faixa à esquerda e a contagem à direita.
+- **Gráfico de linha** (evolução semanal): Chart.js (§1) com uma linha `--accent` de 2px, grade horizontal em `--line`
+  só em 1, 3 e 5, sem legenda, e o último valor destacado com ponto e rótulo. A escala é fixa de 1 a 5. O `<canvas>` tem
+  `aria-label` com o resumo da série e uma tabela com os mesmos dados para leitores de tela e para quem está sem JavaScript.
+- **Barras horizontais** (média por dia da semana): trilho `--accent-soft` de 10px, preenchimento `--accent` com a escala
+  começando em 1, rótulo à esquerda e o valor à direita.
+- **Pílula de estado**: 26px, texto 12px 600. Estado que pede atenção (ex.: convite pendente) em `--accent-soft` com texto
+  `--accent`; estados encerrados (usado, expirado, revogado) em `--surface` com borda `--line` e texto `--muted`.
+- **Segredo mostrado uma vez** (link de convite, link de redefinição): card `--accent-soft` com borda `--accent`, campo
+  somente leitura em fonte monoespaçada, botão de copiar e o aviso em negrito de que o link não aparece de novo.
 - **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
 
 ### 11.3 Layout

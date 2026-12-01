@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cantina — Cadastro</title>
+<!-- Gerado a partir de src/B-cadastro.dc.html (paleta: berinjela). Prévia estática: sem interação. -->
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&amp;family=Work+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+input:focus{outline:2px solid #6B2D5C;outline-offset:1px}
+</style>
+<style>body{background:#E9E2E6}body>div{margin:0 auto}</style>
+</head>
+<body>
+<div style="width: 390px; height: 920px; box-sizing: border-box; background: #FAF6F3; color: #26191F; font-family: 'Work Sans', system-ui, sans-serif; display: flex; flex-direction: column">
+  <header style="padding: 40px 16px 0">
+    <div style="font-family: Fraunces, serif; font-weight: 700; font-size: 32px; font-style: italic; color: #6B2D5C; line-height: 1">ruboxd</div>
+  </header>
+
+  
+    <div style="margin: 24px 16px 0">
+      <div style="font-size: 13px; color: #6B5A60; text-transform: uppercase; letter-spacing: 1.5px">convite de ana.l</div>
+      <h1 style="margin: 4px 0 0; font-family: Fraunces, serif; font-weight: 500; font-size: 34px; line-height: 1.1">Crie sua conta</h1>
+      <p style="margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: #6B5A60">O convite vale uma vez só e expira em 12 dias. Não há e-mail: guarde bem o usuário e a senha.</p>
+    </div>
+
+    <form method="post" action="/cadastro" style="margin: 20px 16px 0; padding: 22px 18px; background: #FFFFFF; border: 1px solid #E6DAD6; border-radius: 4px; display: flex; flex-direction: column; gap: 18px">
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #6B5A60">Usuário</span>
+        <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="" aria-describedby="username-help" style="height: 48px; padding: 0 14px; border: 1px solid #E6DAD6; border-radius: 4px; background: #FFFFFF; color: #26191F; font: 400 17px 'Work Sans', sans-serif">
+        
+        <span id="username-help" style="font-size: 13px; line-height: 1.4; color: #6B5A60">3 a 20 caracteres: letras minúsculas, números, ponto e _. É o nome que aparece nas suas avaliações.</span>
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #6B5A60">Senha</span>
+        <input name="password" type="password" autocomplete="new-password" minlength="10" aria-describedby="password-help" style="height: 48px; padding: 0 14px; border: 1px solid #E6DAD6; border-radius: 4px; background: #FFFFFF; color: #26191F; font: 400 17px 'Work Sans', sans-serif">
+        <span id="password-help" style="font-size: 13px; color: #6B5A60">Pelo menos 10 caracteres.</span>
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #6B5A60">Repita a senha</span>
+        <input name="password_confirm" type="password" autocomplete="new-password" style="height: 48px; padding: 0 14px; border: 1px solid #E6DAD6; border-radius: 4px; background: #FFFFFF; color: #26191F; font: 400 17px 'Work Sans', sans-serif">
+      </label>
+
+      <button type="submit" style="height: 52px; margin-top: 2px; border: 0; border-radius: 26px; background: #6B2D5C; color: #FFFFFF; font: 600 16px 'Work Sans', sans-serif">Criar conta</button>
+    </form>
+  
+
+  
+
+  <div style="flex: 1"></div>
+  <footer style="margin: 0 16px; padding: 12px 0 18px; border-top: 1px solid #E6DAD6; font-size: 12px; line-height: 1.5; color: #6B5A60">Projeto independente, sem vínculo com a UFES. <a href="https://github.com/shoui000/ruboxd" style="color: #6B5A60; text-underline-offset: 3px">Código-fonte</a> (AGPL-3.0)</footer>
+</div>
+</body>
+</html>
