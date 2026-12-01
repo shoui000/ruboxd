@@ -13,6 +13,7 @@ import (
 
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/clock"
+	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/today"
 )
@@ -26,6 +27,7 @@ type Server struct {
 	publicURL      string
 	today          *today.Reader
 	reviews        *reviews.Store
+	profiles       *profile.Reader
 	trustedProxies []netip.Prefix
 
 	loginPerIP, loginPerUser, signupPerIP Limiter
@@ -45,7 +47,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, trustedProxies: opts.TrustedProxies,
+		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, trustedProxies: opts.TrustedProxies,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
@@ -71,6 +73,9 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 			s.mux.HandleFunc("POST /avaliar/{id}", s.handleSaveReview)
 		}
 		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
+		if s.profiles != nil {
+			s.mux.HandleFunc("GET /perfil", s.handleProfile)
+		}
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
@@ -104,6 +109,8 @@ type Options struct {
 	Today *today.Reader
 	// Reviews enables the review form.
 	Reviews *reviews.Store
+	// Profiles enables the Profile page.
+	Profiles *profile.Reader
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is
 	// believed (RUBOXD_TRUSTED_PROXIES).
 	TrustedProxies []netip.Prefix
