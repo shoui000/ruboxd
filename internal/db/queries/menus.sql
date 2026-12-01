@@ -4,12 +4,14 @@ ON CONFLICT (date, kind) DO UPDATE SET kind = excluded.kind
 RETURNING id;
 
 -- The notice is cut to the 2000 characters the CHECK allows, so a misparsed
--- page cannot abort the import. Returns the rows changed: 0 means a bad id.
+-- page cannot abort the import. notice_source records who wrote it ('' when
+-- the notice is cleared). Returns the rows changed: 0 means a bad id.
 -- name: SetMealNotice :execrows
-UPDATE meals SET notice = substr(CAST(sqlc.arg(notice) AS TEXT), 1, 2000) WHERE id = sqlc.arg(id);
+UPDATE meals SET notice = substr(CAST(sqlc.arg(notice) AS TEXT), 1, 2000), notice_source = sqlc.arg(notice_source)
+WHERE id = sqlc.arg(id);
 
 -- name: GetMeal :one
-SELECT id, date, kind, notice FROM meals WHERE date = ? AND kind = ?;
+SELECT id, date, kind, notice, notice_source FROM meals WHERE date = ? AND kind = ?;
 
 -- name: CurrentMenuVersion :one
 SELECT id, version_no, content_hash, source, created_at, last_seen_at
@@ -72,3 +74,18 @@ ORDER BY mi.position;
 
 -- name: UpdateDishTags :exec
 UPDATE dishes SET tags = ? WHERE id = ?;
+
+-- name: UpdateDishName :execrows
+UPDATE dishes SET display_name = sqlc.arg(display_name) WHERE id = sqlc.arg(id) AND display_name <> sqlc.arg(display_name);
+
+-- DishKeyByAlias resolves an alias to the key of the dish it was merged into.
+-- name: DishKeyByAlias :one
+SELECT d.norm_key FROM dish_aliases a JOIN dishes d ON d.id = a.dish_id WHERE a.norm_key = ?;
+
+-- DishLastDate is the latest meal date the dish was published on ('' if never).
+-- name: DishLastDate :one
+SELECT CAST(COALESCE(MAX(m.date), '') AS TEXT) AS last_date
+FROM menu_items mi
+JOIN menu_versions v ON v.id = mi.menu_version_id
+JOIN meals m ON m.id = v.meal_id
+WHERE mi.dish_id = ?;

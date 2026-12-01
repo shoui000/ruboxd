@@ -71,8 +71,36 @@ func (q *Queries) DishIDByKey(ctx context.Context, normKey string) (int64, error
 	return id, err
 }
 
+const dishKeyByAlias = `-- name: DishKeyByAlias :one
+SELECT d.norm_key FROM dish_aliases a JOIN dishes d ON d.id = a.dish_id WHERE a.norm_key = ?
+`
+
+// DishKeyByAlias resolves an alias to the key of the dish it was merged into.
+func (q *Queries) DishKeyByAlias(ctx context.Context, normKey string) (string, error) {
+	row := q.db.QueryRowContext(ctx, dishKeyByAlias, normKey)
+	var norm_key string
+	err := row.Scan(&norm_key)
+	return norm_key, err
+}
+
+const dishLastDate = `-- name: DishLastDate :one
+SELECT CAST(COALESCE(MAX(m.date), '') AS TEXT) AS last_date
+FROM menu_items mi
+JOIN menu_versions v ON v.id = mi.menu_version_id
+JOIN meals m ON m.id = v.meal_id
+WHERE mi.dish_id = ?
+`
+
+// DishLastDate is the latest meal date the dish was published on (” if never).
+func (q *Queries) DishLastDate(ctx context.Context, dishID int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, dishLastDate, dishID)
+	var last_date string
+	err := row.Scan(&last_date)
+	return last_date, err
+}
+
 const getMeal = `-- name: GetMeal :one
-SELECT id, date, kind, notice FROM meals WHERE date = ? AND kind = ?
+SELECT id, date, kind, notice, notice_source FROM meals WHERE date = ? AND kind = ?
 `
 
 type GetMealParams struct {
@@ -88,6 +116,7 @@ func (q *Queries) GetMeal(ctx context.Context, arg GetMealParams) (Meal, error) 
 		&i.Date,
 		&i.Kind,
 		&i.Notice,
+		&i.NoticeSource,
 	)
 	return i, err
 }
@@ -291,18 +320,21 @@ func (q *Queries) NextVersionNo(ctx context.Context, mealID int64) (int64, error
 }
 
 const setMealNotice = `-- name: SetMealNotice :execrows
-UPDATE meals SET notice = substr(CAST(?1 AS TEXT), 1, 2000) WHERE id = ?2
+UPDATE meals SET notice = substr(CAST(?1 AS TEXT), 1, 2000), notice_source = ?2
+WHERE id = ?3
 `
 
 type SetMealNoticeParams struct {
-	Notice string
-	ID     int64
+	Notice       string
+	NoticeSource string
+	ID           int64
 }
 
 // The notice is cut to the 2000 characters the CHECK allows, so a misparsed
-// page cannot abort the import. Returns the rows changed: 0 means a bad id.
+// page cannot abort the import. notice_source records who wrote it (” when
+// the notice is cleared). Returns the rows changed: 0 means a bad id.
 func (q *Queries) SetMealNotice(ctx context.Context, arg SetMealNoticeParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setMealNotice, arg.Notice, arg.ID)
+	result, err := q.db.ExecContext(ctx, setMealNotice, arg.Notice, arg.NoticeSource, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -323,6 +355,23 @@ type TouchMenuVersionParams struct {
 func (q *Queries) TouchMenuVersion(ctx context.Context, arg TouchMenuVersionParams) error {
 	_, err := q.db.ExecContext(ctx, touchMenuVersion, arg.LastSeenAt, arg.ID)
 	return err
+}
+
+const updateDishName = `-- name: UpdateDishName :execrows
+UPDATE dishes SET display_name = ?1 WHERE id = ?2 AND display_name <> ?1
+`
+
+type UpdateDishNameParams struct {
+	DisplayName string
+	ID          int64
+}
+
+func (q *Queries) UpdateDishName(ctx context.Context, arg UpdateDishNameParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateDishName, arg.DisplayName, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const updateDishTags = `-- name: UpdateDishTags :exec

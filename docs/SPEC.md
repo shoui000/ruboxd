@@ -70,7 +70,9 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - Aviso da refeição (`meals.notice`, até 2000 caracteres):
   - **gravado** quando a importação traz um aviso;
   - **exibido** na tela Hoje no lugar do cardápio, ou acima dele se ainda houver uma versão atual;
-  - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele.
+  - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele;
+  - o aviso guarda a fonte que o gravou (`meals.notice_source`): uma fonte de prioridade menor (§3.4) nunca grava nem limpa
+    o aviso de uma maior. Depois de limpo, qualquer fonte pode avisar de novo.
 - Posts que não são cardápio (avisos de funcionamento) e cardápios só de Maruípe são ignorados e registrados no log.
 - Data: a do atributo `content` da página, convertida para America/Sao_Paulo; se faltar ou for inválida, a do título
   (`d/m/aa` ou `dd/mm/aaaa`).
@@ -98,11 +100,17 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - **Prioridade das fontes:** `rss` < `html` < `admin` = `report`. Uma fonte nunca substitui a versão atual de uma fonte
   de prioridade maior: o scraper não desfaz a correção do admin, e um RSS atrasado não fica alternando com a página do dia.
   Se o conteúdo for igual, só atualiza `last_seen_at`; se for diferente, a importação é descartada.
+  Consequência: se o site mudar o cardápio depois de uma correção do admin, a mudança não aparece até o admin
+  refazer a correção; e o RSS nunca substitui uma versão vinda da página do dia, mesmo que o RSS esteja mais novo.
+- O hash ignora grafia. Com o mesmo hash, uma correção do admin (ou a página do dia sobre uma versão do RSS)
+  corrige o nome exibido dos pratos sem criar versão.
 - Página sem pratos (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e não cria versão.
   Se já havia uma versão, ela continua atual, para as avaliações seguirem apontando para o que foi publicado.
-  Página sem pratos e sem aviso não muda nada. O RSS não mexe no aviso quando a versão atual não veio dele.
+  Página sem pratos e sem aviso não muda nada.
 - O prato é resolvido primeiro por `dish_aliases` (junções feitas pelo admin), depois pela chave normalizada; se não existir, é criado.
-  As tags do prato (`dishes.tags`) acompanham a última publicação dele.
+  O hash usa a chave já resolvida, então dois nomes do mesmo prato não geram versão nova.
+- Tags e nome exibido do prato (`dishes.tags`, `dishes.display_name`) acompanham a publicação mais recente pela **data da
+  refeição**: corrigir o cardápio da semana passada não desfaz as tags de hoje. Um prato achado por alias só atualiza as tags.
 
 ### 3.5 Normalização de pratos
 - O texto do prato é separado em nome e tags. Tags vêm de parênteses com restrição alimentar (ex.: "não contém glúten",
