@@ -8,6 +8,7 @@ package dbq
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
 const banUser = `-- name: BanUser :execrows
@@ -28,6 +29,65 @@ func (q *Queries) BanUser(ctx context.Context, arg BanUserParams) (int64, error)
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const listUsersForAdmin = `-- name: ListUsersForAdmin :many
+SELECT
+    u.id,
+    u.username,
+    u.role,
+    u.invited_by,
+    u.banned_at,
+    u.created_at,
+    (SELECT COUNT(*) FROM reviews r WHERE r.user_id = u.id) AS review_count,
+    (SELECT COUNT(*) FROM invites i WHERE i.created_by = u.id) AS invite_count
+FROM users u
+ORDER BY u.created_at, u.id
+`
+
+type ListUsersForAdminRow struct {
+	ID          int64
+	Username    string
+	Role        string
+	InvitedBy   sql.NullInt64
+	BannedAt    sql.NullTime
+	CreatedAt   time.Time
+	ReviewCount int64
+	InviteCount int64
+}
+
+// Every user with the numbers of the admin's user list, oldest first so
+// that an inviter always comes before the people they invited.
+func (q *Queries) ListUsersForAdmin(ctx context.Context) ([]ListUsersForAdminRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUsersForAdmin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUsersForAdminRow{}
+	for rows.Next() {
+		var i ListUsersForAdminRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Role,
+			&i.InvitedBy,
+			&i.BannedAt,
+			&i.CreatedAt,
+			&i.ReviewCount,
+			&i.InviteCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeUsableInvitesOf = `-- name: RevokeUsableInvitesOf :execrows
