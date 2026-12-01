@@ -404,6 +404,30 @@ func TestBackupCommand(t *testing.T) {
 	backupTo := func() error {
 		return run(context.Background(), []string{"backup", out}, getenv, strings.NewReader(""), io.Discard, discardLog())
 	}
+	// No database yet: a wrong RUBOXD_DATA_DIR must not produce an empty copy.
+	if err := backupTo(); err == nil || !strings.Contains(err.Error(), "no database") {
+		t.Fatalf("backup without a database = %v, want a \"no database\" error", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "data", "ruboxd.db")); err == nil {
+		t.Fatal("backup created an empty database")
+	}
+	if err := run(context.Background(), []string{"migrate"}, getenv, strings.NewReader(""), io.Discard, discardLog()); err != nil {
+		t.Fatal(err)
+	}
+	// One migration undone: backup copies the database as it is, without
+	// applying it (the copy before an upgrade must be the old database).
+	live, err := db.Open(context.Background(), filepath.Join(dir, "data", "ruboxd.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := live.Exec(`DELETE FROM goose_db_version WHERE id = (SELECT MAX(id) FROM goose_db_version)`); err != nil {
+		t.Fatal(err)
+	}
+	var liveRows int
+	if err := live.QueryRow(`SELECT COUNT(*) FROM goose_db_version`).Scan(&liveRows); err != nil {
+		t.Fatal(err)
+	}
+	live.Close()
 	if err := backupTo(); err != nil {
 		t.Fatalf("backup: %v", err)
 	}
@@ -413,8 +437,8 @@ func TestBackupCommand(t *testing.T) {
 	}
 	defer conn.Close()
 	var n int
-	if err := conn.QueryRow(`SELECT COUNT(*) FROM goose_db_version`).Scan(&n); err != nil || n == 0 {
-		t.Errorf("the copy has no migrations (n=%d, err=%v)", n, err)
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM goose_db_version`).Scan(&n); err != nil || n != liveRows {
+		t.Errorf("the copy has %d migration rows (err=%v), want %d: backup must not migrate", n, err, liveRows)
 	}
 	if err := backupTo(); !errors.Is(err, os.ErrExist) {
 		t.Errorf("second backup to the same file = %v, want os.ErrExist", err)

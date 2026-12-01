@@ -94,7 +94,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		if err != nil {
 			return err
 		}
-		conn, err := openDB(ctx, cfg, log)
+		// Copy the database as it is: no migrations (the copy before an
+		// upgrade must be the old database) and no new empty database when
+		// RUBOXD_DATA_DIR is wrong.
+		path := filepath.Join(cfg.DataDir, "ruboxd.db")
+		if _, err := os.Stat(path); err != nil {
+			return fmt.Errorf("backup: no database at %s: %w", path, err)
+		}
+		conn, err := db.Open(ctx, path)
 		if err != nil {
 			return err
 		}
