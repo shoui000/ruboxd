@@ -26,6 +26,12 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
 ## 2. Usuários, login e convites
 
 - Login por **username** + senha. Sem e-mail.
+  - Username: 3 a 20 caracteres, só letras minúsculas, números, `.` e `_` (ex.: `ana.l`, `leo_ec`). Único sem diferenciar maiúsculas.
+  - Senha: pelo menos 10 caracteres.
+  - Erro de login é sempre "Usuário ou senha incorretos.", sem dizer qual dos dois errou. Depois do rate limit (§7),
+    a mensagem é "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
+  - Cadastro: o convite é conferido **antes** de mostrar o formulário. Convite expirado, revogado ou já usado mostra
+    só a explicação, sem formulário. A tela mostra quem convidou e em quanto tempo o convite expira.
 - Papéis: `admin` e `user`. O primeiro admin é criado por comando: `ruboxd createadmin <username>`.
 - Esqueci a senha: o admin gera um link de redefinição de uso único (expira em 24h).
 - **Convites**
@@ -225,6 +231,8 @@ o CSS da aplicação usa só esses tokens, nunca cores soltas.
 | `--line` | `#E6DAD6` | bordas |
 | `--dot` | `#D2C2BF` | pontilhado do cardápio, estrela vazia |
 | `--tag-veg` | `#3E5520` | tags de restrição alimentar |
+| `--danger` | `#A3302A` | erros (texto, borda do campo inválido) |
+| `--danger-soft` | `#FBEDEA` | fundo da mensagem de erro |
 
 O modo escuro está definido no `tokens.css` como **provisório** e ainda precisa ser validado em mockup.
 
@@ -243,6 +251,14 @@ O modo escuro está definido no `tokens.css` como **provisório** e ainda precis
 - **Companhia**: chips `@usuario` removíveis, um botão "+ marcar pessoa" tracejado em `--accent` e um contador "+N pessoas sem conta".
 - **Fotos**: grade de 3 espaços quadrados, sendo o de adicionar tracejado em `--accent`.
 - **Botão principal**: pílula em `--accent`, texto branco e 52px de altura no celular.
+- **Campo de texto**: rótulo em cima no estilo dos rótulos de componente (11px, maiúsculas, `--muted`), input de 48px com
+  borda `--line` e cantos de 4px, texto de 17px (evita o zoom automático do iOS). Ajuda embaixo, 13px `--muted`, ligada por `aria-describedby`.
+- **Erro**:
+  - de um campo: borda do input em `--danger` e a mensagem logo abaixo, com ícone, em `--danger` (`role="alert"`);
+  - do formulário (ex.: login errado): faixa no topo do card com fundo `--danger-soft`, borda à esquerda e texto em `--danger`;
+  - de página (ex.: convite inválido): card com borda à esquerda em `--danger`, título em Fraunces e a explicação.
+  - Depois de um erro, o formulário mantém o que o usuário digitou, menos as senhas.
+- **Telas sem sessão** (login, cadastro): sem navegação; logo grande em cima, um card com o formulário e o rodapé.
 - **Rodapé**: em toda página, depois do conteúdo, separado por uma linha `--line`, texto 12–13px em `--muted`:
   "Projeto independente, sem vínculo com a UFES." e o link sublinhado "Código-fonte" com "AGPL-3.0" (§7.1).
   No celular fica acima da navegação inferior; no desktop, alinhado à largura do conteúdo.
