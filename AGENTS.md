@@ -57,6 +57,25 @@ Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, co
    make check   # gofmt, go vet, staticcheck, sqlc diff, go test -race ./...
    ```
 
+## Backlog: issues do GitHub
+
+As [issues](https://github.com/shoui000/ruboxd/issues) são o backlog do projeto. O que não estiver numa issue ou num PR aberto se perde.
+
+- **Toda tarefa que não vai ser concluída agora vira issue, na hora**, antes de você encerrar o trabalho. Isso inclui:
+  - ponto de revisão marcado como "não bloqueia" ou "para depois" que o autor não corrigiu no mesmo PR;
+  - item "Para decidir" ou "Próximos PRs" de uma descrição de PR;
+  - bug, dívida técnica ou melhoria encontrada fora do escopo da tarefa atual;
+  - decisão que depende do mantenedor.
+- Antes de criar, procure duplicatas: `gh issue list --state all --search "<palavras>"`. Se já existir, comente nela.
+- Crie com `gh issue create`. O título segue o estilo `<área>: <o que fazer>` (ex.: `menus: renameDishes respeita a data da publicação`). O corpo diz:
+  - o **problema** ou a tarefa, com arquivo e função quando houver;
+  - um **cenário** concreto (entrada → resultado errado), se for bug;
+  - uma **proposta** de solução, ou as opções a decidir;
+  - a **origem** (PR, revisão ou issue em que apareceu).
+- `TODO` no código só com issue: `// TODO(#42): ...`.
+- O PR que resolve uma issue diz `Closes #N` na descrição, para ela fechar no merge. Quem revisa PRs confere se algum PR aberto já resolve uma issue e a fecha com um comentário apontando o PR.
+- O repositório é público: issue nunca leva dado sensível (veja "Repositório público"). Vulnerabilidade vai pelo canal privado, não por issue.
+
 ## Testes
 
 - **Toda mudança de comportamento vem com teste.** Correção de bug começa com um teste que falha.
