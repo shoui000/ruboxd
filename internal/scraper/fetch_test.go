@@ -192,6 +192,9 @@ func TestClientErrors(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("err = %v, want it to contain %q", err, tt.wantErr)
 			}
+			if got := errors.Is(err, ErrNotFound); got != (tt.name == "not found") {
+				t.Errorf("errors.Is(err, ErrNotFound) = %v", got)
+			}
 		})
 	}
 }
