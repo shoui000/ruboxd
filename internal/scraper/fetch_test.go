@@ -312,3 +312,14 @@ func TestSleepCtx(t *testing.T) {
 		t.Errorf("sleepCtx = %v", err)
 	}
 }
+
+// A Client built without NewClient has Timeout zero: like http.Client, zero
+// means no deadline, not an immediate one.
+func TestClientZeroTimeout(t *testing.T) {
+	_, srv := newFakeSite(t)
+	c, _ := testClient(srv.URL)
+	c.Timeout, c.Interval = 0, 0 // a zero-value Client
+	if _, _, err := c.Day(context.Background(), "2026-11-30"); err != nil {
+		t.Fatalf("Day with Timeout 0 = %v, want no deadline", err)
+	}
+}
