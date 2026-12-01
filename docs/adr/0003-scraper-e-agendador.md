@@ -1,6 +1,9 @@
 # 0003 · Scraper sem `gofeed` e agendador no pacote `importer`
 
-**Status:** Proposta (#12, #16 e #17 abertos)
+**Status:** Proposta
+
+Implementada pelo #10 (só Goiabeiras), #12 (RSS e busca HTTP), #16 (importador) e #17 (agendador). O SPEC é atualizado
+em cada um deles: §3.2 no #10, §1 (sem `gofeed`) e §3.3 no #12, §9 (pacote `importer`) no #16 e a agenda do §3.3 no #17.
 
 ## Contexto
 
@@ -15,9 +18,13 @@ O SPEC §1 previa a biblioteca `mmcdole/gofeed` para o RSS, e o §9 colocava o a
 - **RSS com `encoding/xml`** da biblioteca padrão: são ~10 linhas, e o AGENTS.md pede para preferir a stdlib. A descrição de cada item passa pelo mesmo `ParseBody` da página do dia.
 - **Pacote `internal/importer`** acima de `scraper` e `menus`:
   - `Importer` busca, grava e registra cada busca em `scrape_runs`, sempre fechando a linha, mesmo se o servidor for desligado no meio;
-  - `Scheduler` decide quando buscar: completa a cada hora; página de hoje a cada 15 min nas janelas de refeição, em **horário de Brasília** (início inclusivo, fim exclusivo).
-- **Só Goiabeiras:** linhas "Maruípe: …" são descartadas e "Goiabeiras: …" perde o prefixo.
-- Itens do RSS que não são refeição (avisos como "Funcionamento do desjejum…") são ignorados.
+  - `Scheduler` decide quando buscar, seguindo a agenda do SPEC §3.3 (execução completa a cada hora, com as páginas
+    de hoje e dos próximos 6 dias e depois o RSS; página de hoje a cada 15 min nas janelas de refeição). As janelas
+    seguem o **horário de Brasília**, com início inclusivo e fim exclusivo.
+- **Só Goiabeiras:** linhas "Maruípe: …" ou "Maruípe - …" são descartadas, "Goiabeiras: …" perde o prefixo, e um prefixo
+  que cita os dois campi é tratado como prato compartilhado. Cardápios cujo título cita só Maruípe são ignorados.
+- Itens do RSS e posts da página que não são refeição (avisos como "Funcionamento do desjejum…") são ignorados e vão
+  para o log. A refeição cancelada é lida da página do dia, onde aparece como aviso no corpo da própria refeição.
 
 ## Consequências
 
