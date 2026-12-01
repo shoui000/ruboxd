@@ -233,6 +233,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
   tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
 - Cabeçalhos: CSP restritiva (self + CDN do Chart.js/HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
+  - HTMX 2.0.11 do jsDelivr, com SRI; a CSP libera só aquele arquivo. Sem script nem estilo inline: o HTMX roda com
+    `includeIndicatorStyles` e `allowEval` desligados.
 - Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
 
 ### 7.1 Licença e código-fonte

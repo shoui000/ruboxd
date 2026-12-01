@@ -68,7 +68,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 // securityHeaders sets the headers required by docs/SPEC.md §7 on every response.
 // The CSP will gain the pinned HTMX/Chart.js CDN hosts when those are added.
 func securityHeaders(h http.Header) {
-	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+	h.Set("Content-Security-Policy", contentSecurityPolicy)
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("X-Content-Type-Options", "nosniff")
