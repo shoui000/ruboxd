@@ -3,6 +3,10 @@
 Regras para qualquer agente (Claude Code, Codex, etc.) ou pessoa que trabalhe neste repositório.
 A especificação do produto está em [`docs/SPEC.md`](docs/SPEC.md). Leia antes de mudar comportamento.
 
+O projeto é principalmente vibecodado (veja o [README](README.md#feito-com-ia)): a maior parte do trabalho é feita por
+agentes. Por isso estas regras são a principal garantia de qualidade. Siga todas, sem atalhos, e diga no PR o que não
+conseguiu verificar.
+
 ## Projeto
 
 **ruboxd**: site fechado (só por convite) para avaliar as refeições do RU da UFES Goiabeiras.

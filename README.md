@@ -14,6 +14,16 @@ O cardápio é importado automaticamente do site do RU, e as trocas de última h
 
 Go (`net/http` + `html/template` + HTMX), SQLite, em um único container Docker.
 
+## Feito com IA
+
+Este projeto é **principalmente vibecodado**: a maior parte do código, dos testes, da documentação e das revisões de PR
+é escrita por agentes de IA (Claude Code, entre outros), e as pessoas decidem o que entra. Os mantenedores definem o
+produto (o [SPEC](docs/SPEC.md)), aprovam o design e fazem o merge.
+
+O que segura a qualidade são as regras do [`AGENTS.md`](AGENTS.md), que valem igual para gente e para agente: um
+assunto por PR, teste para toda mudança de comportamento, `make check` e CI verdes antes do merge. Mesmo assim, leia o
+código com olhar crítico. Se encontrar um bug, abra uma issue; se for de segurança, reporte em privado (aba Security).
+
 ## Documentação
 
 - [`docs/SPEC.md`](docs/SPEC.md): especificação do produto, do banco de dados e do design.
