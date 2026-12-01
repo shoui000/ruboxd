@@ -82,7 +82,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		store := auth.NewSessionStore(conn, clock.Real{})
 		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
 		sessions := auth.NewSessionManager(store, cfg.SecureCookies)
-		return serve(ctx, cfg, log, sessions, together(background, cleanup))
+		return serve(ctx, cfg, log, sessions, together(log, background, cleanup))
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -165,9 +165,11 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 }
 
 // together runs the non-nil tasks side by side and returns when all have
-// returned, with the first error that is not a cancellation. It returns nil
-// when there is no task.
-func together(tasks ...func(context.Context) error) func(context.Context) error {
+// returned. A task that stops with an error other than a cancellation is
+// logged right away, while the others keep running: the scraper must not
+// stop silently until the next shutdown because the session cleanup still
+// runs. It returns nil when there is no task.
+func together(log *slog.Logger, tasks ...func(context.Context) error) func(context.Context) error {
 	var live []func(context.Context) error
 	for _, t := range tasks {
 		if t != nil {
@@ -182,13 +184,12 @@ func together(tasks ...func(context.Context) error) func(context.Context) error 
 		for _, t := range live {
 			go func() { errs <- t(ctx) }()
 		}
-		var first error
 		for range live {
-			if err := <-errs; err != nil && !errors.Is(err, context.Canceled) && first == nil {
-				first = err
+			if err := <-errs; err != nil && !errors.Is(err, context.Canceled) {
+				log.Error("background task stopped", slog.Any("error", err))
 			}
 		}
-		return first
+		return nil
 	}
 }
 
