@@ -118,7 +118,13 @@ func TestCSRFToken(t *testing.T) {
 	if !ValidCSRF(ctx, sm, tok) {
 		t.Error("the session's own token did not validate")
 	}
-	for _, bad := range []string{"", tok[:42], tok + "x", "A" + tok[1:]} {
+	// Change the first character to one it surely is not (the token is
+	// random: "A" + tok[1:] was the token itself one time in 64).
+	flip := "A"
+	if tok[0] == 'A' {
+		flip = "B"
+	}
+	for _, bad := range []string{"", tok[:42], tok + "x", flip + tok[1:]} {
 		if ValidCSRF(ctx, sm, bad) {
 			t.Errorf("token %q validated", bad)
 		}
