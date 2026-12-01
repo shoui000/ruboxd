@@ -159,7 +159,7 @@ func (s *Store) save(ctx context.Context, q *dbq.Queries, m scraper.Menu, src So
 			if !human && priority[src] <= priority[Source(cur.Source)] {
 				return Unchanged, nil
 			}
-			res, err := renameDishes(ctx, q, m.Items)
+			res, err := renameDishes(ctx, q, m.Items, m.Date, human)
 			if err != nil || !human {
 				return Unchanged, err
 			}
@@ -221,10 +221,12 @@ func resolvedHash(ctx context.Context, q *dbq.Queries, items []scraper.Item) ([3
 	return scraper.Hash(resolved), nil
 }
 
-// renameDishes applies a human correction that only changes spelling, which
-// the hash ignores: the dishes take the names given. Aliased dishes keep
-// their own name.
-func renameDishes(ctx context.Context, q *dbq.Queries, items []scraper.Item) (Result, error) {
+// renameDishes applies a correction that only changes spelling, which the
+// hash ignores: the dishes take the names given. Aliased dishes keep their
+// own name. A human correction always renames; the day page over an RSS
+// version (not human) follows the rule of dishID and leaves a dish alone
+// when a newer meal published it (issue #34).
+func renameDishes(ctx context.Context, q *dbq.Queries, items []scraper.Item, date string, human bool) (Result, error) {
 	res := Unchanged
 	for _, it := range items {
 		id, err := q.DishIDByKey(ctx, it.Dish.Key)
@@ -233,6 +235,15 @@ func renameDishes(ctx context.Context, q *dbq.Queries, items []scraper.Item) (Re
 		}
 		if err != nil {
 			return 0, fmt.Errorf("dish %q: %w", it.Dish.Key, err)
+		}
+		if !human {
+			last, err := q.DishLastDate(ctx, id)
+			if err != nil {
+				return 0, fmt.Errorf("dish %q last date: %w", it.Dish.Key, err)
+			}
+			if date < last {
+				continue
+			}
 		}
 		n, err := q.UpdateDishName(ctx, dbq.UpdateDishNameParams{DisplayName: it.Dish.Name, ID: id})
 		if err != nil {

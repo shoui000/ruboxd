@@ -128,3 +128,25 @@ func TestInviteCanBeUsedOnlyOnce(t *testing.T) {
 		t.Errorf("a user registered through two invites: err = %v", err)
 	}
 }
+
+func TestIsUniqueViolation(t *testing.T) {
+	conn := newTestDB(t)
+	insert := func(username string) error {
+		_, err := conn.Exec(`INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', '2026-12-01')`, username)
+		return err
+	}
+	if err := insert("ana.l"); err != nil {
+		t.Fatal(err)
+	}
+	dup := insert("ANA.L") // the column is COLLATE NOCASE
+	if !IsUniqueViolation(dup) {
+		t.Errorf("duplicate username: IsUniqueViolation(%v) = false, want true", dup)
+	}
+	check := insert("ab") // violates the length CHECK, not UNIQUE
+	if check == nil || IsUniqueViolation(check) {
+		t.Errorf("CHECK failure: IsUniqueViolation(%v) = true or nil error, want false", check)
+	}
+	if IsUniqueViolation(nil) || IsUniqueViolation(sql.ErrNoRows) {
+		t.Error("IsUniqueViolation is true for a non-sqlite error")
+	}
+}
