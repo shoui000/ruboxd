@@ -37,7 +37,7 @@ func (s *Server) handleToday(w http.ResponseWriter, r *http.Request) {
 			date = d
 		}
 	}
-	day, err := s.today.Load(r.Context(), date, now)
+	day, err := s.today.Load(r.Context(), date, now, userFrom(r).ID)
 	if err != nil {
 		s.serverError(w, r, err)
 		return

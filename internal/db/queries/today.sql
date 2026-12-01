@@ -41,3 +41,16 @@ FROM menu_items mi
 JOIN dishes d ON d.id = mi.dish_id
 WHERE mi.menu_version_id = ?
 ORDER BY mi.position;
+
+-- Recent reviews of a meal for the Today page, newest first. Pending and
+-- invalid reviews stay visible (docs/SPEC.md section 4) but are marked.
+-- name: ListMealReviews :many
+SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at
+FROM reviews r
+JOIN users u ON u.id = r.user_id
+WHERE r.meal_id = ?
+ORDER BY r.updated_at DESC, r.id DESC
+LIMIT ?;
+
+-- name: GetUserMealRating :one
+SELECT rating_x2 FROM reviews WHERE meal_id = ? AND user_id = ?;

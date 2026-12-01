@@ -40,7 +40,8 @@ func TestTodayPage(t *testing.T) {
 		`refeicao=almoco" aria-current="page">Almoço</a>`,
 		"alterado 11:20",
 		"Frango grelhado", `aria-label="média 4,0">4,0</span>`, `<span class="tag">sem lactose</span>`,
-		"média de 1 avaliação", `<a class="score-action" href="/avaliar/1">Avaliar</a>`,
+		"média de 1 avaliação", "você deu 3,5", `<a class="score-action" href="/avaliar/1">Editar</a>`,
+		"Na fila disseram…", "<strong>ana.l</strong>", "★ 3,5",
 		"Não haverá jantar hoje.", "abre às 17:00",
 		`<a href="/" aria-current="page">Hoje</a>`,
 		`action="/sair"`,
@@ -107,5 +108,24 @@ func TestLongDate(t *testing.T) {
 	}
 	if got := hhmm(time.Date(2026, 12, 1, 20, 5, 0, 0, time.UTC)); got != "17:05" {
 		t.Errorf("hhmm = %q, want Brasília time", got)
+	}
+}
+
+func TestTodayPageWithoutMyReview(t *testing.T) {
+	f := newLoginFixture(t)
+	f.seedToday(t)
+	f.exec(`UPDATE reviews SET comment = 'O frango <b>secou</b>.', status = 'pending'`)
+	f.addUser(t)
+	cookie := f.signIn(t, "leo_ec", leoPassword)
+	body := f.get(t, cookie, "/").Body.String()
+	for _, want := range []string{
+		"você ainda não avaliou",
+		`<a class="score-action" href="/avaliar/1">Avaliar</a>`,
+		"“O frango &lt;b&gt;secou&lt;/b&gt;.”",
+		`<span class="pill off">aguardando revisão</span>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %q", want)
+		}
 	}
 }

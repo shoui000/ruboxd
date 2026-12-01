@@ -64,7 +64,7 @@ func newReader(t *testing.T) *Reader {
 func TestLoad(t *testing.T) {
 	r := newReader(t)
 	now := sp("2026-11-30", 12, 0)
-	day, err := r.Load(context.Background(), "2026-11-30", now)
+	day, err := r.Load(context.Background(), "2026-11-30", now, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestLoad(t *testing.T) {
 func TestLoadOtherDays(t *testing.T) {
 	r := newReader(t)
 	// Another day opens on breakfast, and a future day is not open yet.
-	day, err := r.Load(context.Background(), "2026-12-01", sp("2026-11-30", 20, 0))
+	day, err := r.Load(context.Background(), "2026-12-01", sp("2026-11-30", 20, 0), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestLoadOtherDays(t *testing.T) {
 			t.Errorf("%s of an empty future day = %+v", m.Kind, m)
 		}
 	}
-	if _, err := r.Load(context.Background(), "30/11/2026", sp("2026-11-30", 20, 0)); err == nil {
+	if _, err := r.Load(context.Background(), "30/11/2026", sp("2026-11-30", 20, 0), 0); err == nil {
 		t.Error("Load accepted a date in the wrong format")
 	}
 }
@@ -143,12 +143,49 @@ func TestLoadFirstVersionIsNotChanged(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	day, err := r.Load(context.Background(), "2026-12-02", sp("2026-12-02", 12, 0))
+	day, err := r.Load(context.Background(), "2026-12-02", sp("2026-12-02", 12, 0), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	lunch := day.Meals[1]
 	if lunch.Changed || len(lunch.Items) != 1 || lunch.Items[0].Label != "Salada" {
 		t.Errorf("lunch with one version = changed %v, items %+v; want not changed", lunch.Changed, lunch.Items)
+	}
+}
+
+func TestLoadReviewsAndViewer(t *testing.T) {
+	r := newReader(t)
+	ctx := context.Background()
+	// Review 2 (leo_ec, 5) edited later than review 1 (ana.l, 8); review 3
+	// (bia_m) is pending but stays visible.
+	if _, err := r.db.Exec(`UPDATE reviews SET updated_at = ?, comment = 'Melhorou.' WHERE id = 2`, v2At.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	day, err := r.Load(ctx, "2026-11-30", sp("2026-11-30", 13, 0), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lunch := day.Meals[1]
+	if lunch.MyRatingX2 != 5 {
+		t.Errorf("viewer's rating = %d, want leo_ec's 5", lunch.MyRatingX2)
+	}
+	var got []string
+	for _, rv := range lunch.Reviews {
+		got = append(got, rv.Username+":"+rv.Status)
+	}
+	want := []string{"leo_ec:valid", "bia_m:pending", "ana.l:valid"}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("reviews, newest first (-want +got):\n%s", diff)
+	}
+	if lunch.Reviews[0].Comment != "Melhorou." || lunch.Reviews[0].RatingX2 != 5 {
+		t.Errorf("first review = %+v", lunch.Reviews[0])
+	}
+
+	other, _ := r.Load(ctx, "2026-11-30", sp("2026-11-30", 13, 0), 99)
+	if other.Meals[1].MyRatingX2 != 0 {
+		t.Error("a user without a review got a rating")
+	}
+	if len(other.Meals[2].Reviews) != 0 {
+		t.Error("the cancelled dinner has reviews")
 	}
 }

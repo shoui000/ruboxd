@@ -434,6 +434,14 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   resize: vertical;
 }
 
+/* "Na fila disseram…" (mockup B-hoje). */
+.reviews-title { margin: 22px 0 8px; font-weight: 500; font-size: var(--fs-h2); }
+.review { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.review-head { display: flex; justify-content: space-between; font-size: 14px; }
+.review-rating { color: var(--accent); font-weight: 600; }
+.review p { margin: 4px 0; font: italic 16px/1.4 var(--font-display); }
+.review .pill { margin-top: 4px; }
+
 @media (min-width: 960px) {
   h1 { font-size: var(--fs-h1-desktop); }
   .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
