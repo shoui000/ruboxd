@@ -20,6 +20,7 @@ const (
 	// userAgent is deliberately generic (AGENTS.md: no identifying data).
 	userAgent    = "Mozilla/5.0 (compatible; menu-reader/1.0)"
 	maxBodyBytes = 4 << 20
+	maxRedirects = 5
 )
 
 // Client fetches menus from the RU site, at most one request per Interval.
@@ -46,44 +47,59 @@ func NewClient() *Client {
 	}
 }
 
-// RSS fetches and parses the weekly feed.
-func (c *Client) RSS(ctx context.Context) ([]Menu, error) {
+// RSS fetches and parses the weekly feed. Titles of items that are not a
+// meal menu come back in skipped, for the caller to log.
+func (c *Client) RSS(ctx context.Context) (menus []Menu, skipped []string, err error) {
 	body, err := c.get(ctx, "/rss.xml")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer body.Close()
 	return ParseRSS(body)
 }
 
-// Day fetches and parses every meal of date (YYYY-MM-DD).
-func (c *Client) Day(ctx context.Context, date string) ([]Menu, error) {
+// Day fetches and parses every meal of date (YYYY-MM-DD). Titles of posts
+// that are not a meal menu come back in skipped, for the caller to log.
+func (c *Client) Day(ctx context.Context, date string) (menus []Menu, skipped []string, err error) {
 	if _, err := time.Parse(time.DateOnly, date); err != nil {
-		return nil, fmt.Errorf("fetch day: invalid date %q", date)
+		return nil, nil, fmt.Errorf("fetch day: invalid date %q", date)
 	}
 	body, err := c.get(ctx, "/cardapio/"+date)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer body.Close()
 	doc, err := goquery.NewDocumentFromReader(body)
 	if err != nil {
-		return nil, fmt.Errorf("parse day %s: %w", date, err)
+		return nil, nil, fmt.Errorf("parse day %s: %w", date, err)
 	}
 	return ParseDayPage(doc)
 }
 
 func (c *Client) get(ctx context.Context, path string) (io.ReadCloser, error) {
-	if err := c.wait(ctx); err != nil {
-		return nil, err
-	}
 	url := strings.TrimRight(c.BaseURL, "/") + path
+	if err := c.wait(ctx); err != nil {
+		return nil, fmt.Errorf("fetch %s: wait: %w", url, err)
+	}
+	// Every redirect is another request to the RU site, so it goes through
+	// the rate limit too (SPEC §3.3).
+	hc := *c.HTTP
+	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= maxRedirects {
+			return fmt.Errorf("stopped after %d redirects", maxRedirects)
+		}
+		if err := c.wait(req.Context()); err != nil {
+			return fmt.Errorf("wait: %w", err)
+		}
+		req.Header.Set("User-Agent", userAgent)
+		return nil
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", url, err)
 	}
 	req.Header.Set("User-Agent", userAgent)
-	resp, err := c.HTTP.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", url, err)
 	}
@@ -94,7 +110,9 @@ func (c *Client) get(ctx context.Context, path string) (io.ReadCloser, error) {
 	return &limitedBody{Reader: io.LimitReader(resp.Body, maxBodyBytes+1), closer: resp.Body, url: url}, nil
 }
 
-// wait blocks until the rate limit allows another request.
+// wait blocks until the rate limit allows another request. A wait that is
+// cancelled gives its slot back, unless a later request already took the
+// following one.
 func (c *Client) wait(ctx context.Context) error {
 	c.mu.Lock()
 	now := c.Clock.Now()
@@ -102,12 +120,22 @@ func (c *Client) wait(ctx context.Context) error {
 	if at.Before(now) {
 		at = now
 	}
-	c.next = at.Add(c.Interval)
+	booked := at.Add(c.Interval)
+	c.next = booked
 	c.mu.Unlock()
-	if d := at.Sub(now); d > 0 {
-		return c.Sleep(ctx, d)
+
+	err := ctx.Err()
+	if d := at.Sub(now); d > 0 && err == nil {
+		err = c.Sleep(ctx, d)
 	}
-	return ctx.Err()
+	if err != nil {
+		c.mu.Lock()
+		if c.next.Equal(booked) {
+			c.next = at
+		}
+		c.mu.Unlock()
+	}
+	return err
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {

@@ -20,8 +20,15 @@ FROM menu_versions
 WHERE meal_id = ?
 ORDER BY version_no;
 
+-- Timestamps are stored as given: callers pass them in UTC (AGENTS.md).
+
 -- name: TouchMenuVersion :exec
 UPDATE menu_versions SET last_seen_at = ? WHERE id = ?;
+
+-- NextVersionNo, ClearCurrentVersion and InsertMenuVersion create a new
+-- version together and must run in one transaction (Queries.WithTx).
+-- A concurrent writer that computes the same number fails on
+-- UNIQUE (meal_id, version_no) instead of duplicating the version.
 
 -- name: NextVersionNo :one
 SELECT CAST(COALESCE(MAX(version_no), 0) + 1 AS INTEGER) AS next
@@ -57,3 +64,6 @@ FROM menu_items mi
 JOIN dishes d ON d.id = mi.dish_id
 WHERE mi.menu_version_id = ?
 ORDER BY mi.position;
+
+-- name: UpdateDishTags :exec
+UPDATE dishes SET tags = ? WHERE id = ?;

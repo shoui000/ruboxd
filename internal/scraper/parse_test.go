@@ -1,6 +1,7 @@
 package scraper
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -23,7 +24,15 @@ func loadPage(t *testing.T, name string) *goquery.Document {
 	return doc
 }
 
-func item(component, raw string) Item { return Item{Component: component, Dish: ParseDish(raw)} }
+func dish(raw string) Dish {
+	d, ok := ParseDish(raw)
+	if !ok {
+		panic("test dish with empty name: " + raw)
+	}
+	return d
+}
+
+func item(component, raw string) Item { return Item{Component: component, Dish: dish(raw)} }
 
 func TestParseDayPage(t *testing.T) {
 	const arroz = "Arroz Branco, Arroz Integral e Feijão"
@@ -61,9 +70,12 @@ func TestParseDayPage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
-			got, err := ParseDayPage(loadPage(t, tt.file))
+			got, skipped, err := ParseDayPage(loadPage(t, tt.file))
 			if err != nil {
 				t.Fatal(err)
+			}
+			if len(skipped) != 0 {
+				t.Errorf("skipped = %q, want none", skipped)
 			}
 			if diff := cmp.Diff(tt.want, got); diff != "" {
 				t.Errorf("menus mismatch (-want +got):\n%s", diff)
@@ -73,7 +85,7 @@ func TestParseDayPage(t *testing.T) {
 }
 
 func TestParseDayPageBreakfast(t *testing.T) {
-	menus, err := ParseDayPage(loadPage(t, "cardapio-2026-11-27.html"))
+	menus, _, err := ParseDayPage(loadPage(t, "cardapio-2026-11-27.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,13 +135,48 @@ func TestParseBody(t *testing.T) {
 		{
 			name:        "unknown section becomes outro and keeps its title",
 			html:        "<p><strong>Ceia de Natal</strong></p><p>Rabanada</p>",
-			wantItems:   []Item{{Component: "outro", SectionTitle: "Ceia de Natal", Dish: ParseDish("Rabanada")}},
+			wantItems:   []Item{{Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Rabanada")}},
 			wantUnknown: []string{"Ceia de Natal"},
 		},
 		{
 			name:      "only the Goiabeiras line of a per-campus dish",
-			html:      "<p><strong>Sobremesa</strong></p><p>Goiabeiras: Melancia</p><p>Maruípe: Pé de Moleque</p><p>MARUIPE : Paçoca</p>",
-			wantItems: []Item{item("sobremesa", "Melancia")},
+			html:      "<p><strong>Sobremesa</strong></p><p>Goiabeiras: Melancia</p><p>Maruípe: Pé de Moleque</p><p>MARUIPE : Paçoca</p><p>Maruípe - Cocada</p><p>GOIABEIRAS – Pera</p>",
+			wantItems: []Item{item("sobremesa", "Melancia"), item("sobremesa", "Pera")},
+		},
+		{
+			name:      "prefix naming both campuses is shared",
+			html:      "<p><strong>Sobremesa</strong></p><p>Goiabeiras e Maruípe: Melancia</p><p>Maruipe e Goiabeiras - Banana</p>",
+			wantItems: []Item{item("sobremesa", "Melancia"), item("sobremesa", "Banana")},
+		},
+		{
+			name:      "dish starting with an asterisk is not a footnote",
+			html:      "<p><strong>Opção</strong></p><p>*Lasanha de Berinjela</p><p>Quibe de Abóbora</p>",
+			wantItems: []Item{item("opcao", "Lasanha de Berinjela"), item("opcao", "Quibe de Abóbora")},
+		},
+		{
+			name:      "text after the footnotes is ignored",
+			html:      "<p><strong>Suco</strong></p><p>Caju</p><p>*** Preparação vegana.</p><p>Bom apetite!</p>",
+			wantItems: []Item{item("suco", "Caju")},
+		},
+		{
+			name:      "heading before a full menu is not a notice",
+			html:      "<p>Cardápio especial de Natal</p><p><strong>Sobremesa</strong></p><p>Rabanada</p>",
+			wantItems: []Item{item("sobremesa", "Rabanada")},
+		},
+		{
+			name:      "section title with a colon",
+			html:      "<p><strong>Salada:</strong></p><p>Alface</p>",
+			wantItems: []Item{item("salada", "Alface")},
+		},
+		{
+			name:      "section title split in two strong tags",
+			html:      "<p><strong>Prato</strong> <strong>Principal</strong></p><p>Lagarto</p>",
+			wantItems: []Item{item("prato_principal", "Lagarto")},
+		},
+		{
+			name:      "lines with no dish name are dropped",
+			html:      "<p><strong>Opção</strong></p><p>(vegano)</p><p>Tofu</p>",
+			wantItems: []Item{item("opcao", "Tofu")},
 		},
 		{
 			name:      "footnotes after a section are ignored",
@@ -173,7 +220,13 @@ func TestParseTitle(t *testing.T) {
 		{"Jantar (Goiabeiras e Maruipe) - 04/12/26 ", Jantar, "2026-12-04", false},
 		{"Desjejum (Goiabeiras e Maruipe ) - 27/11/26 - sexta-feira", Desjejum, "2026-11-27", false},
 		{"ALMOCO - 01/02/27", Almoco, "2027-02-01", false},
+		{"Almoço (Goiabeiras e Maruipe) - 30/11/2026", Almoco, "2026-11-30", false},
+		{"Jantar - 5/12/26", Jantar, "2026-12-05", false},
+		{"Almoço-30/11/26", Almoco, "2026-11-30", false},
+		{"Almoço (Goiabeiras) - 03/12/26", Almoco, "2026-12-03", false},
+		{"Almoço (Maruípe) - 03/12/26", "", "", true},
 		{"Funcionamento do desjejum dos RUs de Goiabeiras e Maruípe em 30/11/26", "", "", true},
+		{"Jantar - 130/11/26", "", "", true},
 		{"Almoço (Goiabeiras e Maruipe)", "", "", true},
 		{"Jantar - 31/02/26", "", "", true},
 		{"", "", "", true},
@@ -208,6 +261,13 @@ func TestHash(t *testing.T) {
 		})
 	}
 	same("case, accents and spacing", []Item{item("prato_principal", "frango  grelhado"), item("opcao", "Grao-de-bico ***")})
+	t.Run("same: accents of unknown tags", func(t *testing.T) {
+		a := []Item{item("prato_principal", "Sassami (contém glúten e traços de soja)")}
+		b := []Item{item("prato_principal", "Sassami (contem gluten e tracos de soja)")}
+		if Hash(a) != Hash(b) {
+			t.Error("hash changed, want equal")
+		}
+	})
 	differ("dish swapped", []Item{item("prato_principal", "Peixe Empanado"), item("opcao", "Grão-de-bico***")})
 	differ("order changed", []Item{base[1], base[0]})
 	differ("tag changed", []Item{item("prato_principal", "Frango Grelhado"), item("opcao", "Grão-de-bico****")})
@@ -217,5 +277,89 @@ func TestHash(t *testing.T) {
 	// Field separators keep adjacent fields from merging into the same text.
 	if Hash([]Item{item("salada", "a b")}) == Hash([]Item{item("salada", "a"), item("salada", "b")}) {
 		t.Error("one dish and two dishes hash the same")
+	}
+}
+
+func page(t *testing.T, rows ...string) *goquery.Document {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString(`<div id="block-system-main"><div class="view-content">`)
+	for _, r := range rows {
+		b.WriteString(r)
+	}
+	b.WriteString(`</div></div>`)
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(b.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func row(title, content, body string) string {
+	attr := ""
+	if content != "" {
+		attr = ` <span content="` + content + `"></span>`
+	}
+	return `<div><div class="views-field-title"><span class="field-content">` + title + attr +
+		`</span></div><div class="views-field-body"><div class="field-content">` + body + `</div></div></div>`
+}
+
+func TestParseDayPageRows(t *testing.T) {
+	const menu = "<p><strong>Suco</strong></p><p>Caju</p>"
+	caju := []Item{item("suco", "Caju")}
+	tests := []struct {
+		name        string
+		rows        []string
+		want        []Menu
+		wantSkipped []string
+		wantErr     error
+	}{
+		{
+			name: "announcement among menus is skipped, not an error",
+			rows: []string{
+				row("Funcionamento do desjejum dos RUs em 30/11/26", "", "<p>Aviso</p>"),
+				row("Almoço - 30/11/26", "2026-11-30T00:00:00-03:00", menu),
+			},
+			want:        []Menu{{Date: "2026-11-30", Kind: Almoco, Items: caju}},
+			wantSkipped: []string{"Funcionamento do desjejum dos RUs em 30/11/26"},
+		},
+		{
+			name: "content date is used when the title has none",
+			rows: []string{row("Almoço (Goiabeiras e Maruipe)", "2026-11-30T00:00:00-03:00", menu)},
+			want: []Menu{{Date: "2026-11-30", Kind: Almoco, Items: caju}},
+		},
+		{
+			name: "malformed content falls back to the title",
+			rows: []string{row("Jantar - 01/12/26", "segunda-feira", menu)},
+			want: []Menu{{Date: "2026-12-01", Kind: Jantar, Items: caju}},
+		},
+		{
+			name:        "Maruípe-only menu is skipped",
+			rows:        []string{row("Almoço (Maruípe) - 03/12/26", "2026-12-03T00:00:00-03:00", menu)},
+			wantSkipped: []string{"Almoço (Maruípe) - 03/12/26"},
+		},
+		{
+			name: "meal without any date is an error, the others are kept",
+			rows: []string{
+				row("Almoço (Goiabeiras e Maruipe)", "", menu),
+				row("Jantar - 30/11/26", "", menu),
+			},
+			want:    []Menu{{Date: "2026-11-30", Kind: Jantar, Items: caju}},
+			wantErr: ErrNoDate,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, skipped, err := ParseDayPage(page(t, tt.rows...))
+			if !errors.Is(err, tt.wantErr) || (err != nil) != (tt.wantErr != nil) {
+				t.Errorf("err = %v, want %v", err, tt.wantErr)
+			}
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("menus (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.wantSkipped, skipped); diff != "" {
+				t.Errorf("skipped (-want +got):\n%s", diff)
+			}
+		})
 	}
 }

@@ -28,3 +28,6 @@ coverage.*
 
 # Configuração local do Claude Code (o CLAUDE.md é versionado)
 .claude/settings.local.json
+
+# Worktrees do git (uma por tarefa)
+/.worktrees/
