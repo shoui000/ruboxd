@@ -243,7 +243,16 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - As sessões vencidas são apagadas quando o app sobe e depois de hora em hora.
 - CSRF: token por sessão (32 bytes aleatórios) em todo POST, no campo `csrf_token` dos formulários ou no cabeçalho
   `X-CSRF-Token` do HTMX (via `hx-headers`). Sem o token certo, a resposta é 403.
-- Rate limit no login e no cadastro (por IP e por username).
+- Rate limit no login e no cadastro (por IP e por username), em memória, com janela deslizante:
+  - login: 5 falhas por username e 50 por IP a cada 15 min. O limite por IP é folgado porque muita gente sai pelo mesmo
+    IP (Wi-Fi do campus, NAT da operadora); o por username é o que segura tentativa de senha. Um login certo zera o
+    contador do username;
+  - cadastro: 10 tentativas por IP por hora;
+  - bloqueado, a resposta diz quanto tempo falta e não confere a senha. Reiniciar o app zera os contadores;
+  - custo aceito: 5 senhas erradas de qualquer pessoa bloqueiam o login daquele username por 15 min. Para um site
+    fechado e pequeno isso é melhor do que deixar adivinhar senha de vários IPs;
+  - a memória tem teto: cada chave guarda só as últimas falhas que importam, e acima de 100 mil chaves (IPs ou
+    usernames) uma chave nova é tratada como bloqueada até a limpeza das antigas.
 - Senhas com bcrypt de custo 12, entre 10 caracteres e **72 bytes** (acima disso o bcrypt cortaria a senha sem avisar,
   então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
   tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
