@@ -30,6 +30,10 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   - Senha: pelo menos 10 caracteres.
   - Erro de login é sempre "Usuário ou senha incorretos.", sem dizer qual dos dois errou. Depois do rate limit (§7),
     a mensagem é "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
+  - Conta banida, com a senha certa: "Esta conta está bloqueada. Fale com quem administra o site." Com a senha errada, a
+    mensagem é a de sempre, para o banimento não aparecer para quem não tem a senha.
+  - Login certo troca o token da sessão (contra *session fixation*) e leva para `/`. O formulário errado mantém o usuário
+    digitado, nunca a senha.
   - Cadastro: o convite é conferido **antes** de mostrar o formulário. Convite expirado, revogado ou já usado mostra
     só a explicação, sem formulário. A tela mostra quem convidou e em quanto tempo o convite expira.
 - Papéis: `admin` e `user`. O primeiro admin é criado por comando: `ruboxd createadmin <username>`.
