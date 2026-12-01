@@ -46,7 +46,8 @@ type Result struct {
 }
 
 // Process reads an upload of at most MaxBytes and re-encodes it. Re-encoding
-// drops EXIF (and its GPS position) and anything else embedded in the file.
+// drops EXIF (and its GPS position) and anything else embedded in the file;
+// the EXIF orientation of a JPEG is applied to the pixels first.
 // The size is checked with DecodeConfig before the pixels are decoded, so a
 // small file claiming a huge image never allocates its pixels.
 func Process(r io.Reader) (Result, error) {
@@ -80,7 +81,12 @@ func Process(r io.Reader) (Result, error) {
 		return Result{}, fmt.Errorf("%w: %v", ErrCorrupted, err)
 	}
 
-	photo := fit(img, MaxSide)
+	// Turning after scaling is cheaper (at most 1600 px) and gives the same pixels.
+	o := 1
+	if format == "jpeg" {
+		o = exifOrientation(data)
+	}
+	photo := orient(fit(img, MaxSide), o)
 	thumb := fit(photo, ThumbSide)
 	var res Result
 	if res.Photo, err = encode(photo); err != nil {
