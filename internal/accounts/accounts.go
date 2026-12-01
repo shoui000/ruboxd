@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/shoui000/ruboxd/internal/auth"
 	"github.com/shoui000/ruboxd/internal/clock"
@@ -29,6 +30,9 @@ type Store struct {
 	db     *sql.DB
 	clock  clock.Clock
 	hasher auth.Hasher
+
+	// InviteTTL is how long new invites last; zero means DefaultInviteTTL.
+	InviteTTL time.Duration
 }
 
 // NewStore returns a Store that hashes passwords with h.
