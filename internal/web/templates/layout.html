@@ -1,0 +1,50 @@
+{{/* Base layout of every page. A page defines "main"; see render.go. */}}
+{{define "base" -}}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{if .Title}}{{.Title}} · {{end}}ruboxd</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400;1,9..144,700&family=Work+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="{{static "tokens.css"}}">
+<link rel="stylesheet" href="{{static "app.css"}}">
+</head>
+<body{{if .Plain}} class="plain"{{end}}>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+{{- if not .Plain}}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="logo" href="/">ruboxd</a>
+    <nav class="nav-top" aria-label="Principal">
+      <a href="/"{{if eq .Nav "hoje"}} aria-current="page"{{end}}>Hoje</a>
+      <a href="/pratos"{{if eq .Nav "pratos"}} aria-current="page"{{end}}>Pratos</a>
+      <a href="/estatisticas"{{if eq .Nav "estatisticas"}} aria-current="page"{{end}}>Estatísticas</a>
+      <a href="/convites"{{if eq .Nav "convites"}} aria-current="page"{{end}}>Convites</a>
+    </nav>
+    {{- with .User}}
+    <a class="avatar" href="/perfil" aria-label="Perfil de {{.Username}}">{{initials .Username}}</a>
+    {{- end}}
+  </div>
+</header>
+{{- end}}
+<main id="conteudo" class="content">
+{{template "main" .}}
+</main>
+<footer class="footer">
+  <p>Projeto independente, sem vínculo com a UFES. <a href="{{sourceURL}}">Código-fonte</a> (AGPL-3.0)</p>
+</footer>
+{{- if not .Plain}}
+<nav class="nav-bottom" aria-label="Principal">
+  <a href="/"{{if eq .Nav "hoje"}} aria-current="page"{{end}}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Hoje</a>
+  <a href="/pratos"{{if eq .Nav "pratos"}} aria-current="page"{{end}}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Pratos</a>
+  <a href="/estatisticas"{{if eq .Nav "estatisticas"}} aria-current="page"{{end}}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Estatísticas</a>
+  <a href="/perfil"{{if eq .Nav "perfil"}} aria-current="page"{{end}}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Perfil</a>
+</nav>
+{{- end}}
+</body>
+</html>
+{{- end}}

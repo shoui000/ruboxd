@@ -8,8 +8,15 @@ import (
 	"testing"
 )
 
-func newTestServer() *Server {
-	return NewServer(slog.New(slog.NewTextHandler(io.Discard, nil)))
+const testSourceURL = "https://git.example.org/ruboxd"
+
+func newTestServer(t *testing.T) *Server {
+	t.Helper()
+	s, err := NewServer(slog.New(slog.NewTextHandler(io.Discard, nil)), testSourceURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 func TestRoutes(t *testing.T) {
@@ -25,7 +32,7 @@ func TestRoutes(t *testing.T) {
 		{"unknown path is 404", http.MethodGet, "/nao-existe", http.StatusNotFound, ""},
 		{"static files are served", http.MethodGet, "/static/app.css", http.StatusOK, ""},
 	}
-	srv := newTestServer()
+	srv := newTestServer(t)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
@@ -46,7 +53,7 @@ func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 		"X-Content-Type-Options": "nosniff",
 		"Referrer-Policy":        "same-origin",
 	}
-	srv := newTestServer()
+	srv := newTestServer(t)
 	for _, path := range []string{"/healthz", "/nao-existe"} {
 		t.Run(path, func(t *testing.T) {
 			rec := httptest.NewRecorder()
