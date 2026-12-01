@@ -16,7 +16,7 @@ O cardápio é importado automaticamente de https://ru.ufes.br.
 | Migrations | `goose`, embutidas no binário (`embed`) |
 | Sessões | `alexedwards/scs` com store no SQLite |
 | Senhas | `bcrypt` |
-| RSS | `mmcdole/gofeed` |
+| RSS | `encoding/xml` (stdlib; o feed é RSS 2.0 simples) |
 | HTML | `PuerkitoBio/goquery` |
 | Imagens | `image/jpeg`, `image/png` + `golang.org/x/image` (webp decode, resize) |
 | Container | 1 serviço; imagem `distroless/static:nonroot`; named volume em `/data` |
@@ -74,7 +74,12 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 ### 3.3 Agenda do scraper (goroutine dentro do app)
 - A cada 60 min: RSS + HTML de hoje e dos próximos 6 dias.
 - A cada 15 min nas janelas 06:30–09:00, 10:00–13:30 e 16:00–19:30: HTML de hoje.
-- Requisições com timeout, User-Agent genérico e no máximo 1 req/s ao site do RU.
+- Requisições com timeout (20 s por busca, corpo incluído), User-Agent genérico, corpo de no máximo 4 MB e no máximo
+  1 req/s ao site do RU. Redirecionamentos contam como requisições (passam pelo mesmo limite), até 5 por busca; a espera
+  do limite não conta nos 20 s. A página do dia é lida no charset que o servidor declarar.
+- O RSS mistura cardápios e avisos; itens cujo título não é uma refeição (ou que são só de Maruípe), sem data, ou sem
+  pratos nem aviso são ignorados e registrados no log, sem atrapalhar os outros itens. Refeição cancelada é lida da
+  página do dia, onde aparece como aviso da refeição.
 
 ### 3.4 Versionamento
 - Cada importação gera o conjunto normalizado de itens da refeição e calcula um hash (SHA-256)

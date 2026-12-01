@@ -234,7 +234,8 @@ func ParseTitle(title string) (Kind, string, error) {
 // ParseDayPage reads every meal on https://ru.ufes.br/cardapio/YYYY-MM-DD.
 // Posts that are not a meal menu (announcements, Maruípe-only menus) are not
 // an error: their titles come back in skipped, for the caller to log. The
-// error joins the rows that look like a meal but could not be read.
+// error joins the rows that look like a meal but could not be read; the
+// menus returned with it are valid and should still be saved.
 func ParseDayPage(doc *goquery.Document) (menus []Menu, skipped []string, err error) {
 	var errs []error
 	doc.Find("#block-system-main .view-content > div").Each(func(_ int, row *goquery.Selection) {
