@@ -44,6 +44,7 @@ func (f *fakeLimiter) Reset(key string) {
 type loginFixture struct {
 	srv          *Server
 	byIP, byUser *fakeLimiter
+	bySignup     *fakeLimiter
 	logs         *bytes.Buffer
 	exec         func(q string, args ...any)
 	users        *accounts.Store
@@ -72,13 +73,14 @@ func newLoginFixture(t *testing.T) loginFixture {
 		t.Fatal(err)
 	}
 	logs := &bytes.Buffer{}
-	f := loginFixture{byIP: &fakeLimiter{block: map[string]bool{}}, byUser: &fakeLimiter{block: map[string]bool{}}, logs: logs, users: users, clock: fc}
+	f := loginFixture{byIP: &fakeLimiter{block: map[string]bool{}}, byUser: &fakeLimiter{block: map[string]bool{}}, logs: logs, users: users, clock: fc, bySignup: &fakeLimiter{block: map[string]bool{}}}
 	f.srv, err = NewServer(slog.New(slog.NewTextHandler(logs, nil)), Options{
 		SourceURL:        testSourceURL,
 		Sessions:         auth.NewSessionManager(auth.NewSessionStore(conn, clock.Real{}), true),
 		Accounts:         users,
 		LoginPerIP:       f.byIP,
 		LoginPerUsername: f.byUser,
+		SignupPerIP:      f.bySignup,
 		Clock:            fc,
 	})
 	if err != nil {

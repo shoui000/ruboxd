@@ -21,10 +21,10 @@ type Server struct {
 	accounts *accounts.Store
 	clock    clock.Clock
 
-	loginPerIP, loginPerUser Limiter
-	log                      *slog.Logger
-	mux                      *http.ServeMux
-	tpl                      *renderer
+	loginPerIP, loginPerUser, signupPerIP Limiter
+	log                                   *slog.Logger
+	mux                                   *http.ServeMux
+	tpl                                   *renderer
 }
 
 // NewServer wires every route.
@@ -40,7 +40,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 	s := &Server{
 		clock: opts.Clock,
 		log:   log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
-		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername,
+		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
 	if s.clock == nil {
 		s.clock = clock.Real{}
@@ -53,6 +53,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("POST /sair", s.handleLogout)
 		s.mux.HandleFunc("GET /{$}", s.handleHome)
 		s.mux.HandleFunc("GET /cadastro", s.handleSignupPage)
+		s.mux.HandleFunc("POST /cadastro", s.handleSignup)
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
@@ -85,6 +86,8 @@ type Options struct {
 	// LoginPerIP and LoginPerUsername limit failed sign-ins (SPEC §7);
 	// nil means no limit.
 	LoginPerIP, LoginPerUsername Limiter
+	// SignupPerIP limits sign-up attempts (SPEC §7); nil means no limit.
+	SignupPerIP Limiter
 }
 
 // page renders a page, logging a failure and answering a bare 500.

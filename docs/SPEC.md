@@ -36,6 +36,8 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
     digitado, nunca a senha.
   - Cadastro: o convite é conferido **antes** de mostrar o formulário. Convite expirado, revogado ou já usado mostra
     só a explicação, sem formulário. A tela mostra quem convidou e em quanto tempo o convite expira.
+    O formulário pede a senha duas vezes; cada erro aparece no seu campo. Conta criada: a pessoa já entra logada (token
+    de sessão novo) e vai para `/`. Toda tentativa de cadastro conta no limite por IP (§7).
 - Papéis: `admin` e `user`. O primeiro admin é criado por comando: `ruboxd createadmin <username>`.
   - No terminal, o comando pede a senha duas vezes, sem mostrar o que é digitado. Fora de um terminal, lê a senha da
     primeira linha da entrada padrão (nunca como argumento, que apareceria na lista de processos e no histórico).
