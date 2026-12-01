@@ -3,8 +3,9 @@
 Como pôr o ruboxd no ar num servidor com Docker. O app é um binário só, num container sem root e com o sistema de
 arquivos somente leitura; tudo que muda fica no volume `/data`.
 
-> Nada do que está aqui foi testado com o Docker numa máquina de produção ainda. Se algo não funcionar como descrito,
-> abra uma issue.
+> Testado em 1º/12/2026 com Docker 29.9 e Compose 5.8, num repositório recém-clonado: subir, `createadmin`, login,
+> `.env`, Caddy (no servidor e em container), `RUBOXD_TRUSTED_PROXIES`, backup e restauração. Ainda não rodou num
+> servidor de produção com domínio e HTTPS de verdade. Se algo não funcionar como descrito, abra uma issue.
 
 ## O que precisa
 
@@ -75,6 +76,46 @@ ruboxd e o Caddy na mesma máquina, é `127.0.0.1`.
 > publicada em `0.0.0.0`, quem acessar o ruboxd direto, sem passar pelo Caddy, também chega pelo gateway: seria tratado
 > como proxy e poderia inventar o próprio IP no `X-Forwarded-For`, escapando do limite de tentativas.
 
+### Caddy num container
+
+Se o Caddy também roda no Docker, `127.0.0.1` dentro dele é o próprio container do Caddy, não o servidor. Ponha o Caddy
+no mesmo compose, fale com o ruboxd pelo nome do serviço e não publique a porta do ruboxd. No
+`docker-compose.override.yml`:
+
+```yaml
+services:
+  ruboxd:
+    ports: !reset []   # só o Caddy, pela rede do compose, chega ao ruboxd
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data      # certificados
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:
+```
+
+`Caddyfile`:
+
+```
+ruboxd.example.org {
+    reverse_proxy ruboxd:8080
+}
+```
+
+O endereço do container do Caddy muda quando ele é recriado, então confie na sub-rede da rede do compose (campo `Subnet`
+de `docker network inspect ruboxd_default`), por exemplo `RUBOXD_TRUSTED_PROXIES=172.19.0.0/16`. Como a porta do ruboxd
+não está publicada, só os containers dessa rede (e o próprio servidor) chegam a ele. O Caddy troca o `X-Forwarded-For`
+que o cliente mandar pelo IP que ele viu, então um cabeçalho forjado não escapa do limite.
+
 Sem o `RUBOXD_TRUSTED_PROXIES`, todo pedido chega com o IP do Caddy e o limite de 50 tentativas de login vale para o site
 inteiro. Só liste proxies seus: quem estiver na lista pode dizer qualquer IP no `X-Forwarded-For`.
 
@@ -95,7 +136,22 @@ docker compose start ruboxd
 ```
 
 O nome do volume leva o nome da pasta do projeto como prefixo (`ruboxd_ruboxd-data` quando a pasta é `ruboxd`);
-confira com `docker volume ls`. Guarde os backups fora do servidor e com acesso restrito: o banco tem os dados das
+confira com `docker volume ls`. Com o app parado, o SQLite junta o WAL ao banco, então o backup costuma ter só o
+`ruboxd.db` (e o `uploads/`, quando houver fotos).
+
+Em servidor com SELinux (Fedora, RHEL, Rocky…), o `tar` dá `Permission denied` em `/backup`. Acrescente `z` à pasta
+montada, no backup e na restauração: `-v "$PWD":/backup:z` e `-v "$PWD":/backup:ro,z`.
+
+Para restaurar um backup (isto **apaga** o que está no volume):
+
+```sh
+docker compose stop ruboxd
+docker run --rm -v ruboxd_ruboxd-data:/data -v "$PWD":/backup:ro alpine \
+  sh -c 'cd /data && find . -mindepth 1 -delete && tar xzf /backup/ruboxd-AAAA-MM-DD.tgz'
+docker compose start ruboxd
+```
+
+O `tar` mantém o dono dos arquivos (o usuário `nonroot`, uid 65532), então o app volta a ler e gravar no volume. Guarde os backups fora do servidor e com acesso restrito: o banco tem os dados das
 contas (as senhas e os tokens só como hash).
 
 ## Atualizar
