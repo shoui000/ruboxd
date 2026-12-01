@@ -116,7 +116,7 @@ func TestCurrent(t *testing.T) {
 		{sp("2026-12-01", 16, 59), scraper.Almoco},
 		{sp("2026-12-01", 17, 0), scraper.Jantar},
 		{sp("2026-12-01", 23, 59), scraper.Jantar},
-		{time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC), scraper.Jantar}, // 17:00 in Brasília
+		{time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC), scraper.Jantar},   // 17:00 in Brasília
 		{time.Date(2026, 12, 1, 13, 0, 0, 0, time.UTC), scraper.Desjejum}, // 10:00 in Brasília, 13:00 in UTC
 	}
 	for _, tt := range tests {
