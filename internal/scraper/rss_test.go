@@ -1,6 +1,8 @@
 package scraper
 
 import (
+	"bytes"
+	"html"
 	"os"
 	"strings"
 	"testing"
@@ -14,9 +16,12 @@ func TestParseRSS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	menus, err := ParseRSS(f)
+	menus, skipped, err := ParseRSS(f)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(skipped) != 1 || !strings.HasPrefix(skipped[0], "Funcionamento do desjejum") {
+		t.Errorf("skipped = %q, want the breakfast notice", skipped)
 	}
 
 	var got []string
@@ -51,7 +56,64 @@ func TestParseRSS(t *testing.T) {
 }
 
 func TestParseRSSInvalid(t *testing.T) {
-	if _, err := ParseRSS(strings.NewReader("<rss><channel><item>")); err == nil {
+	if _, _, err := ParseRSS(strings.NewReader("<rss><channel><item>")); err == nil {
 		t.Error("expected an error for truncated XML")
+	}
+}
+
+func rssItem(title, body string) string {
+	return "<item><title>" + title + "</title><description>" +
+		html.EscapeString(`<div class="field-name-body">`+body+`</div>`) + "</description></item>"
+}
+
+func TestParseRSSItems(t *testing.T) {
+	const caju = "<p><strong>Suco</strong></p><p>Caju</p>"
+	tests := []struct {
+		name        string
+		xml         []byte
+		want        []string // "date kind"
+		wantSkipped []string
+		wantErr     bool
+	}{
+		{
+			name: "HTML entities in the title",
+			xml:  []byte("<rss><channel>" + rssItem("Almo&ccedil;o - 30/11/26", caju) + "</channel></rss>"),
+			want: []string{"2026-11-30 almoco"},
+		},
+		{
+			name: "feed in ISO-8859-1",
+			xml: append([]byte(`<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel><item><title>Almo`),
+				append([]byte{0xe7}, []byte(`o - 30/11/26</title><description></description></item></channel></rss>`)...)...),
+			want: []string{"2026-11-30 almoco"},
+		},
+		{
+			name:        "Maruípe-only menu and announcements are skipped",
+			xml:         []byte("<rss><channel>" + rssItem("Almoço (Maruípe) - 03/12/26", caju) + rssItem("Funcionamento do RU", "") + "</channel></rss>"),
+			wantSkipped: []string{"Almoço (Maruípe) - 03/12/26", "Funcionamento do RU"},
+		},
+		{
+			name:    "meal without a date is an error",
+			xml:     []byte("<rss><channel>" + rssItem("Jantar (Goiabeiras)", caju) + rssItem("Almoço - 01/12/26", caju) + "</channel></rss>"),
+			want:    []string{"2026-12-01 almoco"},
+			wantErr: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			menus, skipped, err := ParseRSS(bytes.NewReader(tt.xml))
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+			var got []string
+			for _, m := range menus {
+				got = append(got, m.Date+" "+string(m.Kind))
+			}
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("menus (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.wantSkipped, skipped); diff != "" {
+				t.Errorf("skipped (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
