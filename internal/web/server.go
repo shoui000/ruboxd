@@ -11,6 +11,7 @@ import (
 	"github.com/alexedwards/scs/v2"
 
 	"github.com/shoui000/ruboxd/internal/accounts"
+	"github.com/shoui000/ruboxd/internal/clock"
 )
 
 // Server is the application's HTTP handler.
@@ -18,6 +19,7 @@ type Server struct {
 	app      http.Handler // mux wrapped in sessions and CSRF
 	sessions *scs.SessionManager
 	accounts *accounts.Store
+	clock    clock.Clock
 
 	loginPerIP, loginPerUser Limiter
 	log                      *slog.Logger
@@ -36,8 +38,12 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
+		clock: opts.Clock,
+		log:   log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername,
+	}
+	if s.clock == nil {
+		s.clock = clock.Real{}
 	}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.Handle("GET /static/", staticHandler())
@@ -46,6 +52,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("POST /login", s.handleLogin)
 		s.mux.HandleFunc("POST /sair", s.handleLogout)
 		s.mux.HandleFunc("GET /{$}", s.handleHome)
+		s.mux.HandleFunc("GET /cadastro", s.handleSignupPage)
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
@@ -70,8 +77,11 @@ type Options struct {
 	// enables the CSRF check. Nil serves without sessions (tests of pages
 	// that do not need one).
 	Sessions *scs.SessionManager
-	// Accounts enables sign-in (with Sessions).
+	// Accounts enables sign-in and sign-up (with Sessions).
 	Accounts *accounts.Store
+	// Clock is the time of pages that show durations; nil means the wall
+	// clock.
+	Clock clock.Clock
 	// LoginPerIP and LoginPerUsername limit failed sign-ins (SPEC §7);
 	// nil means no limit.
 	LoginPerIP, LoginPerUsername Limiter
