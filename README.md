@@ -44,7 +44,7 @@ Sem Docker, com Go 1.27:
 
 ```sh
 make run     # compila e sobe em :8080, dados em ./data
-make check   # gofmt, go vet, staticcheck, sqlc diff, testes com -race
+make check   # gofmt, go mod tidy, go vet, staticcheck, sqlc diff, testes com -race
 ```
 
 Se o seu Go for mais antigo (ex.: o do Fedora), rode `go env -w GOTOOLCHAIN=auto` uma vez:
