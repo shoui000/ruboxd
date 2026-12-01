@@ -7,6 +7,7 @@ package dbq
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
@@ -49,4 +50,152 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) (int
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getInvite = `-- name: GetInvite :one
+SELECT id, created_by, expires_at, used_by, revoked_at FROM invites WHERE id = ?
+`
+
+type GetInviteRow struct {
+	ID        int64
+	CreatedBy int64
+	ExpiresAt time.Time
+	UsedBy    sql.NullInt64
+	RevokedAt sql.NullTime
+}
+
+func (q *Queries) GetInvite(ctx context.Context, id int64) (GetInviteRow, error) {
+	row := q.db.QueryRowContext(ctx, getInvite, id)
+	var i GetInviteRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedBy,
+		&i.ExpiresAt,
+		&i.UsedBy,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const getInviteByHash = `-- name: GetInviteByHash :one
+SELECT i.id, i.created_by, u.username AS inviter, i.created_at, i.expires_at,
+       i.used_by, i.used_at, i.revoked_at
+FROM invites i
+JOIN users u ON u.id = i.created_by
+WHERE i.token_hash = ?
+`
+
+type GetInviteByHashRow struct {
+	ID        int64
+	CreatedBy int64
+	Inviter   string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UsedBy    sql.NullInt64
+	UsedAt    sql.NullTime
+	RevokedAt sql.NullTime
+}
+
+func (q *Queries) GetInviteByHash(ctx context.Context, tokenHash []byte) (GetInviteByHashRow, error) {
+	row := q.db.QueryRowContext(ctx, getInviteByHash, tokenHash)
+	var i GetInviteByHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedBy,
+		&i.Inviter,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.UsedBy,
+		&i.UsedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const listInvitesCreatedBy = `-- name: ListInvitesCreatedBy :many
+SELECT i.id, i.created_at, i.expires_at, i.used_by, u.username AS used_by_username,
+       i.used_at, i.revoked_at
+FROM invites i
+LEFT JOIN users u ON u.id = i.used_by
+WHERE i.created_by = ?
+ORDER BY i.created_at DESC, i.id DESC
+`
+
+type ListInvitesCreatedByRow struct {
+	ID             int64
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	UsedBy         sql.NullInt64
+	UsedByUsername sql.NullString
+	UsedAt         sql.NullTime
+	RevokedAt      sql.NullTime
+}
+
+func (q *Queries) ListInvitesCreatedBy(ctx context.Context, createdBy int64) ([]ListInvitesCreatedByRow, error) {
+	rows, err := q.db.QueryContext(ctx, listInvitesCreatedBy, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInvitesCreatedByRow{}
+	for rows.Next() {
+		var i ListInvitesCreatedByRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.UsedBy,
+			&i.UsedByUsername,
+			&i.UsedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeInvite = `-- name: RevokeInvite :execrows
+UPDATE invites SET revoked_at = ?
+WHERE id = ? AND used_by IS NULL AND revoked_at IS NULL
+`
+
+type RevokeInviteParams struct {
+	RevokedAt sql.NullTime
+	ID        int64
+}
+
+func (q *Queries) RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeInvite, arg.RevokedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const useInvite = `-- name: UseInvite :execrows
+UPDATE invites SET used_by = ?, used_at = ?
+WHERE id = ? AND used_by IS NULL AND revoked_at IS NULL
+`
+
+type UseInviteParams struct {
+	UsedBy sql.NullInt64
+	UsedAt sql.NullTime
+	ID     int64
+}
+
+// Marks an invite used only if nobody used or revoked it in the meantime.
+func (q *Queries) UseInvite(ctx context.Context, arg UseInviteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, useInvite, arg.UsedBy, arg.UsedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

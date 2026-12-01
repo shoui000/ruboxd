@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -52,6 +53,14 @@ type Invite struct {
 	RevokedAt time.Time
 }
 
+// InviteCheck is what the sign-up page shows about a valid invite.
+type InviteCheck struct {
+	ID        int64
+	InviterID int64
+	Inviter   string
+	ExpiresAt time.Time
+}
+
 // Quota is how many invites a user created and may still create.
 type Quota struct {
 	Used      int
@@ -88,9 +97,8 @@ func (s *Store) InviteQuota(ctx context.Context, creator dbq.User) (Quota, error
 
 // CreateInvite creates an invite by creator and returns the token for the
 // link (/cadastro?convite=<token>). Only the token's SHA-256 is stored, so
-// the link can never be shown again (ADR 0001). The ban, the role and the
-// quota are checked inside the write transaction, so neither two clicks at
-// once nor a ban at the same moment can get past them.
+// the link can never be shown again (ADR 0001). The quota is checked inside
+// the write transaction, so two clicks at once cannot pass it.
 func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token string, inv Invite, err error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -104,17 +112,16 @@ func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token strin
 	}
 	defer tx.Rollback()
 	q := dbq.New(tx)
-	// Role and ban come from the database, inside the transaction: creator
-	// may have been loaded before a ban, which revokes unused invites
-	// (SPEC §2), and an invite created after it would survive the ban.
-	access, err := q.GetUserAccess(ctx, creator.ID)
+	// The caller's copy may be stale: a ban or role change that committed
+	// before this transaction must count.
+	creator, err = currentUser(ctx, q, creator.ID)
 	if err != nil {
-		return "", Invite{}, fmt.Errorf("create invite: user %d: %w", creator.ID, err)
+		return "", Invite{}, fmt.Errorf("create invite: %w", err)
 	}
-	if access.BannedAt.Valid {
+	if creator.BannedAt.Valid {
 		return "", Invite{}, ErrBanned
 	}
-	if access.Role != RoleAdmin {
+	if creator.Role != RoleAdmin {
 		n, err := q.CountInvitesCreatedBy(ctx, creator.ID)
 		if err != nil {
 			return "", Invite{}, fmt.Errorf("create invite: %w", err)
@@ -136,4 +143,82 @@ func (s *Store) CreateInvite(ctx context.Context, creator dbq.User) (token strin
 	}
 	inv = Invite{ID: id, State: InvitePending, CreatedAt: now, ExpiresAt: expires}
 	return base64.RawURLEncoding.EncodeToString(raw), inv, nil
+}
+
+// tokenHash decodes a token from a link and hashes it. A token that is not
+// 32 bytes of base64url cannot exist, so it is just ErrInviteInvalid.
+func tokenHash(token string) ([]byte, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(raw) != 32 {
+		return nil, ErrInviteInvalid
+	}
+	h := sha256.Sum256(raw)
+	return h[:], nil
+}
+
+// CheckInvite says whether token can be used to sign up now. The sign-up
+// page calls it before showing the form (SPEC §2).
+func (s *Store) CheckInvite(ctx context.Context, token string) (InviteCheck, error) {
+	return checkInvite(ctx, dbq.New(s.db), token, s.clock.Now())
+}
+
+func checkInvite(ctx context.Context, q *dbq.Queries, token string, now time.Time) (InviteCheck, error) {
+	hash, err := tokenHash(token)
+	if err != nil {
+		return InviteCheck{}, err
+	}
+	row, err := q.GetInviteByHash(ctx, hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return InviteCheck{}, ErrInviteInvalid
+	}
+	if err != nil {
+		return InviteCheck{}, fmt.Errorf("get invite: %w", err)
+	}
+	check := InviteCheck{ID: row.ID, InviterID: row.CreatedBy, Inviter: row.Inviter, ExpiresAt: row.ExpiresAt}
+	switch state(row.UsedBy.Valid, row.RevokedAt.Valid, row.ExpiresAt, now) {
+	case InviteUsed:
+		return check, ErrInviteUsed
+	case InviteRevoked:
+		return check, ErrInviteRevoked
+	case InviteExpired:
+		return check, ErrInviteExpired
+	}
+	return check, nil
+}
+
+// state decides an invite's state. Used wins over revoked and expired (it
+// happened first); revoked wins over expired (it was a decision). An invite
+// expires at ExpiresAt exactly.
+func state(used, revoked bool, expires, now time.Time) InviteState {
+	switch {
+	case used:
+		return InviteUsed
+	case revoked:
+		return InviteRevoked
+	case !now.Before(expires):
+		return InviteExpired
+	}
+	return InvitePending
+}
+
+// ListInvites returns the invites creatorID made, newest first.
+func (s *Store) ListInvites(ctx context.Context, creatorID int64) ([]Invite, error) {
+	rows, err := dbq.New(s.db).ListInvitesCreatedBy(ctx, creatorID)
+	if err != nil {
+		return nil, fmt.Errorf("list invites of %d: %w", creatorID, err)
+	}
+	now := s.clock.Now()
+	out := make([]Invite, len(rows))
+	for i, r := range rows {
+		out[i] = Invite{
+			ID:        r.ID,
+			State:     state(r.UsedBy.Valid, r.RevokedAt.Valid, r.ExpiresAt, now),
+			CreatedAt: r.CreatedAt,
+			ExpiresAt: r.ExpiresAt,
+			UsedBy:    r.UsedByUsername.String,
+			UsedAt:    r.UsedAt.Time,
+			RevokedAt: r.RevokedAt.Time,
+		}
+	}
+	return out, nil
 }

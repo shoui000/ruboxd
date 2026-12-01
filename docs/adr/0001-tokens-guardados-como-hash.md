@@ -1,9 +1,9 @@
 # 0001 · Tokens de convite e de redefinição guardados só como hash
 
-**Status:** Proposta
+**Status:** Aceita
 
-O armazenamento (colunas `token_hash` com `CHECK` de 32 bytes) já está na `main` desde o #6. A geração do token e a busca
-pelo hash vêm com o fluxo de convites, e o PR desse fluxo muda o status para Aceita.
+Implementada pelo #6 (colunas `token_hash` com `CHECK` de 32 bytes) e pelo fluxo de convites em `internal/accounts`
+(geração do token, busca pelo hash e consumo no cadastro).
 
 ## Contexto
 
