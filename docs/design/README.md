@@ -18,6 +18,8 @@ Prévias:
 - `mockups/B-desktop-hoje.html`: tela "Hoje" no desktop.
 - `mockups/B-desktop-avaliar.html`: avaliação no desktop.
 - `mockups/B-desktop-avaliar-diferente.html`: avaliação no desktop, com "comeu algo diferente" aberto.
+- `mockups/B-login.html`: login no celular. Estados de erro: `B-login-erro.html` (usuário ou senha errados) e `B-login-limite.html` (muitas tentativas).
+- `mockups/B-cadastro.html`: cadastro com convite válido. Estados: `B-cadastro-username.html` (usuário já existe), `B-cadastro-expirado.html`, `B-cadastro-revogado.html` e `B-cadastro-usado.html` (convite inválido, sem formulário).
 
 Os pratos, as notas e os nomes de usuário são **dados de exemplo**.
 
@@ -38,6 +40,14 @@ for f in B-hoje B-avaliar B-desktop-hoje B-desktop-avaliar; do
 done
 node render.mjs mockups/src/B-avaliar.dc.html mockups/B-avaliar-diferente.html '{"different":true}'
 node render.mjs mockups/src/B-desktop-avaliar.dc.html mockups/B-desktop-avaliar-diferente.html '{"different":true}'
+node render.mjs mockups/src/B-login.dc.html mockups/B-login.html
+for st in erro limite; do
+  node render.mjs mockups/src/B-login.dc.html mockups/B-login-$st.html "{\"state\":\"$st\"}"
+done
+node render.mjs mockups/src/B-cadastro.dc.html mockups/B-cadastro.html
+for st in username expirado revogado usado; do
+  node render.mjs mockups/src/B-cadastro.dc.html mockups/B-cadastro-$st.html "{\"state\":\"$st\"}"
+done
 ```
 
 O terceiro argumento sobrescreve o estado inicial da tela (JSON) e o quarto, as props.

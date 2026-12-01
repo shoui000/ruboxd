@@ -19,6 +19,8 @@
   --dot: #D2C2BF;           /* pontilhado do cardápio, estrela vazia, radio desmarcado */
   --photo-placeholder: #EEE2E0;
   --tag-veg: #3E5520;       /* tags "vegano"/"vegetariano"/"sem lactose" */
+  --danger: #A3302A;        /* erros: texto, borda do campo inválido (6,5:1 sobre --paper) */
+  --danger-soft: #FBEDEA;   /* fundo da mensagem de erro */
 
   /* Tipografia */
   --font-display: "Fraunces", Georgia, serif;           /* títulos, nomes de pratos, números de nota */
@@ -57,6 +59,8 @@
     --dot: #4E3F46;
     --photo-placeholder: #33282D;
     --tag-veg: #A9C88A;
+    --danger: #F0A39C;
+    --danger-soft: #3A2224;
   }
 }
 :root[data-theme="dark"] {
@@ -72,4 +76,6 @@
   --dot: #4E3F46;
   --photo-placeholder: #33282D;
   --tag-veg: #A9C88A;
+  --danger: #F0A39C;
+  --danger-soft: #3A2224;
 }
