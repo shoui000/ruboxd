@@ -167,3 +167,78 @@ func TestLimiterConcurrent(t *testing.T) {
 		t.Errorf("counted %d failures, want 501", n)
 	}
 }
+
+func TestLimiterKeepsOnlyMaxFailuresPerKey(t *testing.T) {
+	fc := clock.NewFake(t0)
+	l := NewLimiter(3, 15*time.Minute, fc)
+	for i := range 10_000 {
+		fc.Set(t0.Add(time.Duration(i) * time.Millisecond))
+		l.Fail("ana.l")
+	}
+	if n := len(l.fails["ana.l"]); n > l.Max {
+		t.Errorf("kept %d failures for one key, want at most %d", n, l.Max)
+	}
+	// The kept ones are the newest: the key unblocks 15 min after the third to last.
+	blocked, wait := l.Blocked("ana.l")
+	if want := 15*time.Minute - 2*time.Millisecond; !blocked || wait != want {
+		t.Errorf("Blocked = %v, %v; want true, %v", blocked, wait, want)
+	}
+}
+
+func TestLimiterPruningIsAmortized(t *testing.T) {
+	fc := clock.NewFake(t0)
+	l := NewLimiter(5, time.Hour, fc)
+	for i := range pruneEvery {
+		l.Fail(fmt.Sprintf("10.0.%d.%d", i/256, i%256))
+	}
+	// Every key is recent, so the pruning kept them all and must not run
+	// again on the next failure: it waits until the map doubles.
+	if l.nextPrune != 2*(pruneEvery-1) {
+		t.Errorf("nextPrune = %d, want %d", l.nextPrune, 2*(pruneEvery-1))
+	}
+	fc.Advance(2 * time.Hour)
+	for i := range pruneEvery {
+		l.Fail(fmt.Sprintf("10.1.%d.%d", i/256, i%256))
+	}
+	if n := l.keys(); n != pruneEvery {
+		t.Errorf("tracked keys = %d, want %d (the old ones pruned)", n, pruneEvery)
+	}
+}
+
+func TestLimiterCapsKeys(t *testing.T) {
+	fc := clock.NewFake(t0)
+	l := NewLimiter(5, 30*time.Second, fc) // a window shorter than fullRetry
+	l.maxKeys = 3
+	for _, k := range []string{"a", "b", "c"} {
+		l.Fail(k)
+	}
+
+	// Full: a new key counts as blocked and is not stored.
+	if blocked, wait := l.Blocked("d"); !blocked || wait != fullRetry {
+		t.Errorf("new key on a full map: Blocked = %v, %v; want true, %v", blocked, wait, fullRetry)
+	}
+	l.Fail("d")
+	if n := l.keys(); n != 3 {
+		t.Errorf("tracked keys = %d, want 3", n)
+	}
+	// Known keys keep working.
+	l.Fail("a")
+	if got := len(l.fails["a"]); got != 2 {
+		t.Errorf("a has %d failures, want 2", got)
+	}
+
+	// The keys expired, but a full map is scanned at most every fullRetry.
+	fc.Advance(fullRetry - time.Second)
+	if blocked, _ := l.Blocked("d"); !blocked {
+		t.Error("d admitted before fullRetry")
+	}
+
+	fc.Advance(time.Second)
+	if blocked, _ := l.Blocked("d"); blocked {
+		t.Error("d still blocked after fullRetry with every old key expired")
+	}
+	l.Fail("d")
+	if n := l.keys(); n != 1 {
+		t.Errorf("tracked keys = %d, want 1", n)
+	}
+}
