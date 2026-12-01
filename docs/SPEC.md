@@ -227,7 +227,10 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 ## 7. Segurança
 
 - Cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` (configurável para desenvolvimento local).
-- CSRF: token por sessão em todo POST (também no HTMX via `hx-headers`).
+  - Cookie `ruboxd_session`; a sessão dura 30 dias (a maioria entra pelo celular, na fila) e fica na tabela `sessions`.
+  - `/static/` e `/healthz` não abrem sessão.
+- CSRF: token por sessão (32 bytes aleatórios) em todo POST, no campo `csrf_token` dos formulários ou no cabeçalho
+  `X-CSRF-Token` do HTMX (via `hx-headers`). Sem o token certo, a resposta é 403.
 - Rate limit no login e no cadastro (por IP e por username).
 - Senhas com bcrypt de custo 12, entre 10 caracteres e **72 bytes** (acima disso o bcrypt cortaria a senha sem avisar,
   então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo

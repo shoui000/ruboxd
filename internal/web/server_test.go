@@ -12,7 +12,7 @@ const testSourceURL = "https://git.example.org/ruboxd"
 
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
-	s, err := NewServer(slog.New(slog.NewTextHandler(io.Discard, nil)), testSourceURL)
+	s, err := NewServer(slog.New(slog.NewTextHandler(io.Discard, nil)), Options{SourceURL: testSourceURL})
 	if err != nil {
 		t.Fatal(err)
 	}
