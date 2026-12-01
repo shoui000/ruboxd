@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -14,6 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shoui000/ruboxd/internal/accounts"
+	"github.com/shoui000/ruboxd/internal/auth"
+	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
 )
@@ -30,7 +34,8 @@ func TestRunCommands(t *testing.T) {
 	}{
 		{name: "help prints usage", args: []string{"help"}, wantUsage: true},
 		{name: "unknown command fails with usage", args: []string{"deploy"}, wantErr: `unknown command "deploy"`, wantUsage: true},
-		{name: "planned command is not implemented yet", args: []string{"createadmin"}, wantErr: "not implemented"},
+		{name: "createadmin needs a username", args: []string{"createadmin"}, wantErr: "exactly one username", wantUsage: true},
+		{name: "createadmin rejects an invalid username", args: []string{"createadmin", "a"}, wantErr: "3 to 20"},
 		{name: "serve rejects invalid config", args: []string{"serve"}, wantErr: "RUBOXD_INVITE_TTL",
 			envOverlay: map[string]string{"RUBOXD_INVITE_TTL": "x"}},
 		{name: "scrape-once rejects invalid config", args: []string{"scrape-once"}, wantErr: "RUBOXD_INVITE_TTL",
@@ -49,7 +54,7 @@ func TestRunCommands(t *testing.T) {
 					return ""
 				}
 			}
-			err := run(context.Background(), tt.args, getenv, &stderr, discardLog())
+			err := run(context.Background(), tt.args, getenv, strings.NewReader(""), &stderr, discardLog())
 			switch {
 			case tt.wantErr == "" && err != nil:
 				t.Fatalf("run: unexpected error %v", err)
@@ -72,7 +77,7 @@ func TestMigrateCreatesDatabase(t *testing.T) {
 		return ""
 	}
 	for i := range 2 { // second run must be a no-op
-		if err := run(context.Background(), []string{"migrate"}, getenv, io.Discard, discardLog()); err != nil {
+		if err := run(context.Background(), []string{"migrate"}, getenv, strings.NewReader(""), io.Discard, discardLog()); err != nil {
 			t.Fatalf("migrate run %d: %v", i+1, err)
 		}
 	}
@@ -103,7 +108,7 @@ func TestServeStopsOnCancel(t *testing.T) {
 		}
 		return ""
 	}
-	go func() { done <- run(ctx, nil, getenv, io.Discard, discardLog()) }()
+	go func() { done <- run(ctx, nil, getenv, strings.NewReader(""), io.Discard, discardLog()) }()
 
 	url := fmt.Sprintf("http://%s/healthz", addr)
 	deadline := time.Now().Add(5 * time.Second)
@@ -249,5 +254,50 @@ func TestServeStopsBackgroundOnCancel(t *testing.T) {
 	case <-stopped:
 	default:
 		t.Error("serve returned before the background task stopped")
+	}
+}
+
+func TestCreateAdmin(t *testing.T) {
+	dir := t.TempDir()
+	getenv := func(k string) string {
+		if k == "RUBOXD_DATA_DIR" {
+			return dir
+		}
+		return ""
+	}
+	const password = "senha-bem-longa"
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, nil))
+	createadmin := func(username, stdin string) error {
+		return run(context.Background(), []string{"createadmin", username}, getenv, strings.NewReader(stdin), io.Discard, log)
+	}
+
+	if err := createadmin("Ana.L", password+"\n"); err != nil {
+		t.Fatalf("createadmin: %v", err)
+	}
+	if err := createadmin("ana.l", "outra-senha-longa\n"); !errors.Is(err, accounts.ErrUsernameTaken) {
+		t.Errorf("second createadmin ana.l: error = %v, want ErrUsernameTaken", err)
+	}
+	if err := createadmin("leo_ec", "curta\n"); !errors.Is(err, auth.ErrPasswordShort) {
+		t.Errorf("short password: error = %v, want ErrPasswordShort", err)
+	}
+	if strings.Contains(logs.String(), password) {
+		t.Error("the password was logged")
+	}
+
+	conn, err := db.Open(context.Background(), filepath.Join(dir, "ruboxd.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	u, err := accounts.NewStore(conn, clock.Real{}, auth.Hasher{}).ByUsername(context.Background(), "ana.l")
+	if err != nil {
+		t.Fatalf("admin not stored: %v", err)
+	}
+	if u.Role != accounts.RoleAdmin {
+		t.Errorf("role = %q, want admin", u.Role)
+	}
+	if ok, err := (auth.Hasher{}).Check(u.PasswordHash, password); err != nil || !ok {
+		t.Errorf("stored hash does not match the piped password: %v, %v", ok, err)
 	}
 }

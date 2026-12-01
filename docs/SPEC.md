@@ -33,6 +33,10 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   - Cadastro: o convite é conferido **antes** de mostrar o formulário. Convite expirado, revogado ou já usado mostra
     só a explicação, sem formulário. A tela mostra quem convidou e em quanto tempo o convite expira.
 - Papéis: `admin` e `user`. O primeiro admin é criado por comando: `ruboxd createadmin <username>`.
+  - No terminal, o comando pede a senha duas vezes, sem mostrar o que é digitado. Fora de um terminal, lê a senha da
+    primeira linha da entrada padrão (nunca como argumento, que apareceria na lista de processos e no histórico).
+  - Valem as mesmas regras de username e senha do cadastro. Username já usado (sem diferenciar maiúsculas) é recusado.
+  - O comando cria outros admins do mesmo jeito: quem tem acesso ao servidor já tem acesso ao banco.
 - Esqueci a senha: o admin gera um link de redefinição de uso único (expira em 24h).
 - **Convites**
   - Um link `/cadastro?convite=<token>`, de uso único. O token tem 32 bytes aleatórios em base64url.
@@ -285,6 +289,7 @@ internal/scraper/      rss, html, parse, normalize, cliente HTTP
 internal/menus/        versionamento do cardápio no banco
 internal/importer/     agendador: scraper → menus, registra scrape_runs
 internal/auth/         sessões, senhas, CSRF, rate limit
+internal/accounts/     contas no banco (criar admin, buscar usuário)
 internal/storage/      interface Storage + implementação em disco
 internal/photos/       validação e processamento
 internal/web/          handlers, templates/, static/

@@ -17,6 +17,8 @@ import (
 	"time"
 	_ "time/tzdata" // meal dates always use America/Sao_Paulo, even on distroless
 
+	"github.com/shoui000/ruboxd/internal/accounts"
+	"github.com/shoui000/ruboxd/internal/auth"
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
@@ -30,7 +32,8 @@ const usage = `uso: ruboxd <comando>
 comandos:
   serve                  inicia o servidor web (padrão)
   migrate                aplica as migrations do banco
-  createadmin <usuario>  cria o primeiro administrador
+  createadmin <usuario>  cria um administrador (pede a senha no terminal,
+                         ou lê uma linha da entrada padrão)
   scrape-once            importa o cardápio (RSS + 7 dias) uma vez e sai
 `
 
@@ -38,13 +41,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	if err := run(ctx, os.Args[1:], os.Getenv, os.Stderr, log); err != nil {
+	if err := run(ctx, os.Args[1:], os.Getenv, os.Stdin, os.Stderr, log); err != nil {
 		log.Error("ruboxd failed", slog.Any("error", err))
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, args []string, getenv func(string) string, stderr io.Writer, log *slog.Logger) error {
+func run(ctx context.Context, args []string, getenv func(string) string, stdin io.Reader, stderr io.Writer, log *slog.Logger) error {
 	cmd := "serve"
 	if len(args) > 0 {
 		cmd = args[0]
@@ -76,7 +79,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		}
 		return serve(ctx, cfg, log, background)
 	case "createadmin":
-		return fmt.Errorf("command %q is not implemented yet", cmd)
+		if len(args) != 2 {
+			_, _ = io.WriteString(stderr, usage)
+			return errors.New("createadmin needs exactly one username")
+		}
+		return createAdmin(ctx, args[1], getenv, stdin, stderr, log)
 	case "help", "-h", "--help":
 		_, _ = io.WriteString(stderr, usage)
 		return nil
@@ -84,6 +91,34 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		_, _ = io.WriteString(stderr, usage)
 		return fmt.Errorf("unknown command %q", cmd)
 	}
+}
+
+// createAdmin creates an admin account. The username is checked before the
+// password is asked, so a typo does not cost typing the password twice.
+func createAdmin(ctx context.Context, username string, getenv func(string) string, stdin io.Reader, stderr io.Writer, log *slog.Logger) error {
+	username = auth.NormalizeUsername(username)
+	if err := auth.ValidateUsername(username); err != nil {
+		return fmt.Errorf("createadmin %q: %w", username, err)
+	}
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	password, err := readPassword(stdin, stderr)
+	if err != nil {
+		return err
+	}
+	conn, err := openDB(ctx, cfg, log)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	u, err := accounts.NewStore(conn, clock.Real{}, auth.Hasher{}).CreateAdmin(ctx, username, password)
+	if err != nil {
+		return err
+	}
+	log.Info("admin created", slog.Int64("user_id", u.ID), slog.String("username", u.Username))
+	return nil
 }
 
 // openDB opens the database inside the data directory and applies pending
