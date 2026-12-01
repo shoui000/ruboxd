@@ -133,9 +133,9 @@ func TestParseBody(t *testing.T) {
 			wantItems: []Item{item("prato_principal", "Lagarto"), item("opcao", "Grãos")},
 		},
 		{
-			name:        "unknown section becomes outro and keeps its title",
-			html:        "<p><strong>Ceia de Natal</strong></p><p>Rabanada</p>",
-			wantItems:   []Item{{Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Rabanada")}},
+			name:        "unknown section becomes outro and keeps its title without the colon",
+			html:        "<p><strong>Ceia de Natal:</strong></p><p>Rabanada</p><p><strong>Suco</strong></p><p>Uva</p>",
+			wantItems:   []Item{{Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Rabanada")}, item("suco", "Uva")},
 			wantUnknown: []string{"Ceia de Natal"},
 		},
 		{
@@ -150,8 +150,33 @@ func TestParseBody(t *testing.T) {
 		},
 		{
 			name:      "dish starting with an asterisk is not a footnote",
-			html:      "<p><strong>Opção</strong></p><p>*Lasanha de Berinjela</p><p>Quibe de Abóbora</p>",
-			wantItems: []Item{item("opcao", "Lasanha de Berinjela"), item("opcao", "Quibe de Abóbora")},
+			html:      "<p><strong>Opção</strong></p><p>*Lasanha de Berinjela</p><p>* Quibe de Abóbora</p><p>***Torta de Legumes</p><p>Grão-de-bico</p>",
+			wantItems: []Item{item("opcao", "*Lasanha de Berinjela"), item("opcao", "* Quibe de Abóbora"), item("opcao", "***Torta de Legumes"), item("opcao", "Grão-de-bico")},
+		},
+		{
+			name:      "after the blank paragraph, asterisk lines are the legend",
+			html:      "<p><strong>Suco</strong></p><p>Caju</p><p> </p><p>* Sujeito a mudanças.</p><p>Pedimos desculpas.</p>",
+			wantItems: []Item{item("suco", "Caju")},
+		},
+		{
+			name:      "bold text after the footnotes does not reopen the menu",
+			html:      "<p><strong>Suco</strong></p><p>Caju</p><p>* Cardápio sujeito a alterações.</p><p><strong>Atenção</strong></p><p>Horário de funcionamento: 11h às 14h</p>",
+			wantItems: []Item{item("suco", "Caju")},
+		},
+		{
+			name:       "notice in bold is still a notice",
+			html:       "<p><strong>Não será servido jantar hoje devido à greve.</strong></p>",
+			wantNotice: "Não será servido jantar hoje devido à greve.",
+		},
+		{
+			name:      "dishes split by <br> in one paragraph",
+			html:      "<p><strong>Bebida</strong></p><p>Café<br/>Café com Leite</p>",
+			wantItems: []Item{item("bebida", "Café"), item("bebida", "Café com Leite")},
+		},
+		{
+			name:      "section title in <b>",
+			html:      "<p><b>Sobremesa</b></p><p>Banana</p>",
+			wantItems: []Item{item("sobremesa", "Banana")},
 		},
 		{
 			name:      "text after the footnotes is ignored",
@@ -261,6 +286,13 @@ func TestHash(t *testing.T) {
 		})
 	}
 	same("case, accents and spacing", []Item{item("prato_principal", "frango  grelhado"), item("opcao", "Grao-de-bico ***")})
+	t.Run("same: colon after an unknown section title", func(t *testing.T) {
+		a, _, _ := ParseBody(body(t, "<p><strong>Ceia de Natal</strong></p><p>Rabanada</p><p><strong>Suco</strong></p><p>Uva</p>"))
+		b, _, _ := ParseBody(body(t, "<p><strong>Ceia de Natal:</strong></p><p>Rabanada</p><p><strong>Suco</strong></p><p>Uva</p>"))
+		if Hash(a) != Hash(b) {
+			t.Error("hash changed, want equal")
+		}
+	})
 	t.Run("same: accents of unknown tags", func(t *testing.T) {
 		a := []Item{item("prato_principal", "Sassami (contém glúten e traços de soja)")}
 		b := []Item{item("prato_principal", "Sassami (contem gluten e tracos de soja)")}
@@ -327,6 +359,11 @@ func TestParseDayPageRows(t *testing.T) {
 			name: "content date is used when the title has none",
 			rows: []string{row("Almoço (Goiabeiras e Maruipe)", "2026-11-30T00:00:00-03:00", menu)},
 			want: []Menu{{Date: "2026-11-30", Kind: Almoco, Items: caju}},
+		},
+		{
+			name: "content in UTC is converted to São Paulo",
+			rows: []string{row("Jantar - 29/11/26", "2026-11-30T02:00:00Z", menu)},
+			want: []Menu{{Date: "2026-11-29", Kind: Jantar, Items: caju}},
 		},
 		{
 			name: "malformed content falls back to the title",
