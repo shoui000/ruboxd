@@ -25,3 +25,15 @@ FROM invites i
 LEFT JOIN users u ON u.id = i.used_by
 WHERE i.created_by = ?
 ORDER BY i.created_at DESC, i.id DESC;
+
+-- name: GetInvite :one
+SELECT id, created_by, expires_at, used_by, revoked_at FROM invites WHERE id = ?;
+
+-- Marks an invite used only if nobody used or revoked it in the meantime.
+-- name: UseInvite :execrows
+UPDATE invites SET used_by = ?, used_at = ?
+WHERE id = ? AND used_by IS NULL AND revoked_at IS NULL;
+
+-- name: RevokeInvite :execrows
+UPDATE invites SET revoked_at = ?
+WHERE id = ? AND used_by IS NULL AND revoked_at IS NULL;

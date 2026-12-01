@@ -52,6 +52,31 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) (int
 	return id, err
 }
 
+const getInvite = `-- name: GetInvite :one
+SELECT id, created_by, expires_at, used_by, revoked_at FROM invites WHERE id = ?
+`
+
+type GetInviteRow struct {
+	ID        int64
+	CreatedBy int64
+	ExpiresAt time.Time
+	UsedBy    sql.NullInt64
+	RevokedAt sql.NullTime
+}
+
+func (q *Queries) GetInvite(ctx context.Context, id int64) (GetInviteRow, error) {
+	row := q.db.QueryRowContext(ctx, getInvite, id)
+	var i GetInviteRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedBy,
+		&i.ExpiresAt,
+		&i.UsedBy,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const getInviteByHash = `-- name: GetInviteByHash :one
 SELECT i.id, i.created_by, u.username AS inviter, i.created_at, i.expires_at,
        i.used_by, i.used_at, i.revoked_at
@@ -135,4 +160,42 @@ func (q *Queries) ListInvitesCreatedBy(ctx context.Context, createdBy int64) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const revokeInvite = `-- name: RevokeInvite :execrows
+UPDATE invites SET revoked_at = ?
+WHERE id = ? AND used_by IS NULL AND revoked_at IS NULL
+`
+
+type RevokeInviteParams struct {
+	RevokedAt sql.NullTime
+	ID        int64
+}
+
+func (q *Queries) RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeInvite, arg.RevokedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const useInvite = `-- name: UseInvite :execrows
+UPDATE invites SET used_by = ?, used_at = ?
+WHERE id = ? AND used_by IS NULL AND revoked_at IS NULL
+`
+
+type UseInviteParams struct {
+	UsedBy sql.NullInt64
+	UsedAt sql.NullTime
+	ID     int64
+}
+
+// Marks an invite used only if nobody used or revoked it in the meantime.
+func (q *Queries) UseInvite(ctx context.Context, arg UseInviteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, useInvite, arg.UsedBy, arg.UsedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
