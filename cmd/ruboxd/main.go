@@ -17,6 +17,9 @@ import (
 	"time"
 	_ "time/tzdata" // meal dates always use America/Sao_Paulo, even on distroless
 
+	"github.com/alexedwards/scs/v2"
+
+	"github.com/shoui000/ruboxd/internal/auth"
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
@@ -77,7 +80,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		if err != nil {
 			return err
 		}
-		return serve(ctx, cfg, log, background)
+		sessions := auth.NewSessionManager(auth.NewSessionStore(conn, clock.Real{}), cfg.SecureCookies)
+		return serve(ctx, cfg, log, sessions, background)
 	case "createadmin":
 		return fmt.Errorf("command %q is not implemented yet", cmd)
 	case "help", "-h", "--help":
@@ -138,7 +142,7 @@ var backgroundStopTimeout = 10 * time.Second
 // starts once the port is taken (so a busy port never triggers a scrape),
 // runs alongside the server, and is stopped and waited for before serve
 // returns, for at most backgroundStopTimeout.
-func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background func(context.Context) error) error {
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, sessions *scs.SessionManager, background func(context.Context) error) error {
 	l, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
@@ -163,7 +167,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, background 
 		}()
 	}
 
-	handler, err := web.NewServer(log, cfg.SourceURL)
+	handler, err := web.NewServer(log, web.Options{SourceURL: cfg.SourceURL, Sessions: sessions})
 	if err != nil {
 		l.Close()
 		return err

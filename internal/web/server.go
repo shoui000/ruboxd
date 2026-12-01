@@ -5,33 +5,53 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/alexedwards/scs/v2"
 )
 
 // Server is the application's HTTP handler.
 type Server struct {
-	log *slog.Logger
-	mux *http.ServeMux
-	tpl *renderer
+	app      http.Handler // mux wrapped in sessions and CSRF
+	sessions *scs.SessionManager
+	log      *slog.Logger
+	mux      *http.ServeMux
+	tpl      *renderer
 }
 
-// NewServer wires every route. sourceURL is the "Código-fonte" link in the
-// footer of every page (AGPL-3.0 §13).
-func NewServer(log *slog.Logger, sourceURL string) (*Server, error) {
+// NewServer wires every route.
+func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 	a, err := newAssets()
 	if err != nil {
 		return nil, err
 	}
-	tpl, err := newRenderer(a, sourceURL)
+	tpl, err := newRenderer(a, opts.SourceURL)
 	if err != nil {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
-	s := &Server{log: log, mux: http.NewServeMux(), tpl: tpl}
+	s := &Server{log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.Handle("GET /static/", staticHandler())
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
+
+	s.app = s.mux
+	if s.sessions != nil {
+		s.app = s.sessions.LoadAndSave(s.csrf(s.mux))
+	}
 	return s, nil
+}
+
+// Options configures a Server.
+type Options struct {
+	// SourceURL is the "Código-fonte" link in the footer of every page
+	// (AGPL-3.0 §13).
+	SourceURL string
+	// Sessions loads and saves the session of every page request and
+	// enables the CSRF check. Nil serves without sessions (tests of pages
+	// that do not need one).
+	Sessions *scs.SessionManager
 }
 
 // page renders a page, logging a failure and answering a bare 500.
@@ -50,7 +70,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 	securityHeaders(rec.Header())
-	s.mux.ServeHTTP(rec, r)
+	if r.URL.Path == "/healthz" || strings.HasPrefix(r.URL.Path, "/static/") {
+		s.mux.ServeHTTP(rec, r) // no session: no database read per asset
+	} else {
+		s.app.ServeHTTP(rec, r)
+	}
 	s.log.LogAttrs(r.Context(), slog.LevelInfo, "http request",
 		slog.String("method", r.Method),
 		slog.String("path", r.URL.Path),
