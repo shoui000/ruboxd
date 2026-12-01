@@ -39,6 +39,14 @@ Este repositório é **público** (AGPL-3.0). Tudo o que entra aqui (código, co
    - Descrição com: **o quê**, **por quê**, **como testar** e screenshots se mexer na UI.
    - Abra com `gh pr create`. Marque como draft enquanto não estiver pronto.
    - Só faça merge com o CI verde. Prefira *squash merge*.
+   - **Depois do merge, apague a branch**, tanto no GitHub quanto localmente, junto com a worktree:
+     ```sh
+     gh pr merge <n> --squash --delete-branch   # ou apague pelo botão do GitHub
+     git worktree remove .worktrees/<branch>
+     git branch -D <branch>
+     git fetch --prune
+     ```
+     O repositório também apaga a branch remota sozinho depois do merge ("Automatically delete head branches").
    - Agentes **não fazem merge**: quem decide é o mantenedor.
 6. Antes de abrir ou atualizar o PR, rode localmente:
    ```sh
