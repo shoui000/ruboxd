@@ -44,6 +44,48 @@ func (q *Queries) CountUserPhotosSince(ctx context.Context, arg CountUserPhotosS
 	return count, err
 }
 
+const deleteReviewPhoto = `-- name: DeleteReviewPhoto :execrows
+DELETE FROM review_photos WHERE id = ?
+`
+
+func (q *Queries) DeleteReviewPhoto(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteReviewPhoto, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const getReviewPhoto = `-- name: GetReviewPhoto :one
+SELECT p.id, p.review_id, p.storage_key, p.thumb_key, r.user_id, r.meal_id
+FROM review_photos p
+JOIN reviews r ON r.id = p.review_id
+WHERE p.id = ?
+`
+
+type GetReviewPhotoRow struct {
+	ID         int64
+	ReviewID   int64
+	StorageKey string
+	ThumbKey   string
+	UserID     int64
+	MealID     int64
+}
+
+func (q *Queries) GetReviewPhoto(ctx context.Context, id int64) (GetReviewPhotoRow, error) {
+	row := q.db.QueryRowContext(ctx, getReviewPhoto, id)
+	var i GetReviewPhotoRow
+	err := row.Scan(
+		&i.ID,
+		&i.ReviewID,
+		&i.StorageKey,
+		&i.ThumbKey,
+		&i.UserID,
+		&i.MealID,
+	)
+	return i, err
+}
+
 const insertReviewPhoto = `-- name: InsertReviewPhoto :one
 INSERT INTO review_photos (review_id, storage_key, thumb_key, width, height, bytes, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)

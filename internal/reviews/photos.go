@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/db/dbq"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/photos"
@@ -25,6 +27,7 @@ var (
 	ErrNoReview       = errors.New("save the review before adding photos")
 	ErrPhotoLimit     = errors.New("review already has 3 photos")
 	ErrDailyLimit     = errors.New("user already added 30 photos today")
+	ErrPhotoNotFound  = errors.New("photo does not exist")
 	ErrNoPhotoStorage = errors.New("photo storage is not configured")
 	// ErrFilesLeft wraps a failure to remove files after the database
 	// change was committed: the action happened, only disk space is lost.
@@ -143,6 +146,63 @@ func (s *Store) Photos(ctx context.Context, reviewID int64) ([]Photo, error) {
 		out[i] = Photo{ID: r.ID, Key: r.StorageKey, ThumbKey: r.ThumbKey, Width: int(r.Width), Height: int(r.Height)}
 	}
 	return out, nil
+}
+
+// DeletePhoto removes photo id. Its author removes it freely; an admin
+// removing someone else's photo gives a reason, which goes to the audit log
+// (SPEC §2). The files go after the commit; failing that is ErrFilesLeft.
+func (s *Store) DeletePhoto(ctx context.Context, actor dbq.User, id int64, reason string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("delete photo %d: %w", id, err)
+	}
+	defer tx.Rollback()
+	q := dbq.New(tx)
+	actor, err = q.GetUserByID(ctx, actor.ID)
+	if err != nil {
+		return fmt.Errorf("delete photo %d: actor: %w", id, err)
+	}
+	p, err := q.GetReviewPhoto(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrPhotoNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("delete photo %d: %w", id, err)
+	}
+	moderation := p.UserID != actor.ID
+	if moderation {
+		if actor.Role != accounts.RoleAdmin || actor.BannedAt.Valid {
+			return accounts.ErrForbidden
+		}
+		if reason, err = checkReason(reason); err != nil {
+			return err
+		}
+	}
+	if _, err := q.DeleteReviewPhoto(ctx, id); err != nil {
+		return fmt.Errorf("delete photo %d: %w", id, err)
+	}
+	if moderation {
+		data, err := json.Marshal(struct {
+			Reason   string `json:"reason"`
+			AuthorID int64  `json:"author_id"`
+			MealID   int64  `json:"meal_id"`
+			ReviewID int64  `json:"review_id"`
+		}{reason, p.UserID, p.MealID, p.ReviewID})
+		if err != nil {
+			return fmt.Errorf("delete photo %d: %w", id, err)
+		}
+		err = q.InsertAuditLog(ctx, dbq.InsertAuditLogParams{
+			ActorID: actor.ID, Action: "review.photo_delete", TargetType: "photo",
+			TargetID: sql.NullInt64{Int64: id, Valid: true}, Data: string(data), CreatedAt: s.clock.Now().UTC(),
+		})
+		if err != nil {
+			return fmt.Errorf("delete photo %d: audit: %w", id, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("delete photo %d: commit: %w", id, err)
+	}
+	return s.removeFiles(context.WithoutCancel(ctx), p.StorageKey, p.ThumbKey)
 }
 
 // removeFiles deletes keys from the storage, wrapping a failure in

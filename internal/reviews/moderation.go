@@ -67,13 +67,34 @@ func (s *Store) DeleteComment(ctx context.Context, actor dbq.User, id int64, rea
 
 // Delete removes review id with its dish ratings, companions, photos and
 // likes (SPEC §2). Only admins do it, with a reason for the audit log.
-//
-// TODO(#115): remove the photo files too once uploads exist (P3).
+// The photo files go after the commit;
+// failing that is ErrFilesLeft (the review is gone all the same).
 func (s *Store) Delete(ctx context.Context, actor dbq.User, id int64, reason string) error {
-	return s.moderate(ctx, actor, id, reason, "review.delete", func(q *dbq.Queries, _ dbq.GetReviewForModerationRow) (bool, error) {
+	var keys []string
+	err := s.moderate(ctx, actor, id, reason, "review.delete", func(q *dbq.Queries, _ dbq.GetReviewForModerationRow) (bool, error) {
+		photos, err := q.ListReviewPhotos(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		for _, p := range photos {
+			keys = append(keys, p.StorageKey, p.ThumbKey)
+		}
 		n, err := q.DeleteReview(ctx, id)
 		return n > 0, err
 	})
+	if err != nil {
+		return err
+	}
+	return s.removeFiles(context.WithoutCancel(ctx), keys...)
+}
+
+// checkReason trims a moderation reason and checks its length.
+func checkReason(reason string) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if reason == "" || utf8.RuneCountInString(reason) > MaxModerationReason {
+		return "", ErrReason
+	}
+	return reason, nil
 }
 
 // moderate runs change on review id in a transaction, after checking the
@@ -81,9 +102,9 @@ func (s *Store) Delete(ctx context.Context, actor dbq.User, id int64, reason str
 // when change did something.
 func (s *Store) moderate(ctx context.Context, actor dbq.User, id int64, reason, action string,
 	change func(*dbq.Queries, dbq.GetReviewForModerationRow) (bool, error)) error {
-	reason = strings.TrimSpace(reason)
-	if reason == "" || utf8.RuneCountInString(reason) > MaxModerationReason {
-		return ErrReason
+	reason, err := checkReason(reason)
+	if err != nil {
+		return err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

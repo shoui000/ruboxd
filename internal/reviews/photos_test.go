@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shoui000/ruboxd/internal/accounts"
+	"github.com/shoui000/ruboxd/internal/db/dbq"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/photos"
 	"github.com/shoui000/ruboxd/internal/storage"
@@ -199,6 +201,84 @@ func TestAddPhotoStorageFails(t *testing.T) {
 	f.s = NewStore(f.s.db, f.clock, meals.DefaultSchedule(), nil)
 	if _, err := f.s.AddPhoto(ctx, 2, 1, upload); !errors.Is(err, ErrNoPhotoStorage) {
 		t.Errorf("without storage: err = %v, want ErrNoPhotoStorage", err)
+	}
+}
+
+func TestDeletePhoto(t *testing.T) {
+	ctx := context.Background()
+	f, files, root := photoFixture(t)
+	f.exec(`INSERT INTO users (id, username, password_hash, role, created_at, banned_at) VALUES (3, 'bia_m', 'x', 'user', ?1, NULL), (4, 'ex.admin', 'x', 'admin', ?1, ?1)`, noon)
+	leoReview(t, f)
+	p1, err := f.s.AddPhoto(ctx, 2, 1, upload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := f.s.AddPhoto(ctx, 2, 1, upload)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		actor  dbq.User
+		id     int64
+		reason string
+		want   error
+	}{
+		{"another user", dbq.User{ID: 3}, p1.ID, "feia", accounts.ErrForbidden},
+		{"admin without a reason", ana, p1.ID, " ", ErrReason},
+		{"banned admin", dbq.User{ID: 4}, p1.ID, "feia", accounts.ErrForbidden},
+		{"missing photo", leo, 999, "", ErrPhotoNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := f.s.DeletePhoto(ctx, tc.actor, tc.id, tc.reason); !errors.Is(err, tc.want) {
+				t.Errorf("err = %v, want %v", err, tc.want)
+			}
+		})
+	}
+	if n := fileCount(t, root); n != 4 {
+		t.Fatalf("refused deletes removed files: %d left", n)
+	}
+
+	// The author deletes without a reason and without an audit entry.
+	if err := f.s.DeletePhoto(ctx, leo, p1.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := files.Open(ctx, p1.Key); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("photo file after delete: %v", err)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM audit_log`); n != 0 {
+		t.Errorf("the author's delete wrote %d audit entries", n)
+	}
+
+	// An admin deletes with a reason; the files fail to go.
+	files.failDelete = true
+	if err := f.s.DeletePhoto(ctx, ana, p2.ID, "  Foto de outra coisa. "); !errors.Is(err, ErrFilesLeft) {
+		t.Errorf("err = %v, want ErrFilesLeft", err)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM review_photos`); n != 0 {
+		t.Errorf("%d photo rows left", n)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM audit_log WHERE actor_id = 1 AND action = 'review.photo_delete' AND target_type = 'photo' AND target_id = ?
+		AND json_extract(data, '$.reason') = 'Foto de outra coisa.' AND json_extract(data, '$.author_id') = 2 AND json_extract(data, '$.review_id') IS NOT NULL`, p2.ID); n != 1 {
+		t.Errorf("audit entries = %d, want 1", n)
+	}
+}
+
+func TestDeleteReviewRemovesPhotoFiles(t *testing.T) {
+	ctx := context.Background()
+	f, _, root := photoFixture(t)
+	id := leoReview(t, f)
+	for range 2 {
+		if _, err := f.s.AddPhoto(ctx, 2, 1, upload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.s.Delete(ctx, ana, id, "Spam."); err != nil {
+		t.Fatal(err)
+	}
+	if n := fileCount(t, root); n != 0 {
+		t.Errorf("%d files left after deleting the review", n)
 	}
 }
 
