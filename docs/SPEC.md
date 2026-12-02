@@ -239,6 +239,9 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - Empate: mais avaliações primeiro, depois o nome. Os pratos abaixo de N ficam no fim, sem posição, dos mais avaliados
     para os menos.
   - A busca ignora maiúsculas, acentos e espaços extras.
+  - Tela Pratos (`/pratos`): busca (`?q=`), filtro por componente (`?componente=`, só os que já foram servidos) e a
+    ordem pela nota do prato ou pela nota da refeição (`?ordem=refeicao`). Funciona sem JavaScript: os filtros e a
+    ordem são links que mantêm as outras escolhas.
 - Nota média por dia da semana e por tipo de refeição.
 - Evolução da nota média (semanal) ao longo do tempo.
 - Página de cada prato: histórico de quando foi servido, notas e distribuição.

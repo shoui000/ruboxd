@@ -15,6 +15,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
+	"github.com/shoui000/ruboxd/internal/stats"
 	"github.com/shoui000/ruboxd/internal/storage"
 	"github.com/shoui000/ruboxd/internal/today"
 )
@@ -31,6 +32,7 @@ type Server struct {
 	today          *today.Reader
 	reviews        *reviews.Store
 	profiles       *profile.Reader
+	stats          *stats.Reader
 	trustedProxies []netip.Prefix
 
 	loginPerIP, loginPerUser, signupPerIP Limiter
@@ -50,7 +52,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, trustedProxies: opts.TrustedProxies,
+		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, stats: opts.Stats, trustedProxies: opts.TrustedProxies,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
 		files: opts.Photos, photoSlots: make(chan struct{}, photoSlots),
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
@@ -90,6 +92,9 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
 		if s.profiles != nil {
 			s.mux.HandleFunc("GET /perfil", s.handleProfile)
+		}
+		if s.stats != nil {
+			s.mux.HandleFunc("GET /pratos", s.handleDishes)
 		}
 		// The gate lets only admins reach /admin (SPEC §2).
 		s.mux.HandleFunc("GET /admin", s.handleAdmin)
@@ -136,6 +141,8 @@ type Options struct {
 	Reviews *reviews.Store
 	// Profiles enables the Profile page.
 	Profiles *profile.Reader
+	// Stats enables the Pratos page.
+	Stats *stats.Reader
 	// Photos holds the review photos (SPEC §6); with Reviews it enables
 	// uploading and serving them.
 	Photos storage.Storage
