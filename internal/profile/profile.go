@@ -8,9 +8,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shoui000/ruboxd/internal/db/dbq"
+	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/scraper"
 )
 
@@ -29,6 +32,7 @@ type Profile struct {
 	ReviewCount int64     // reviews not invalidated by an admin
 	AvgX2       float64   // their average, rating_x2; 0 without reviews
 	Reviews     []Review  // newest meal first, at most MaxReviews
+	MoreReviews bool      // there are older reviews (see ReviewsBefore)
 	// Accompanied counts the reviews (not invalidated) with someone tagged
 	// or people without an account; with ReviewCount it gives the "%
 	// acompanhado".
@@ -102,20 +106,71 @@ func (r *Reader) Load(ctx context.Context, user dbq.User) (Profile, error) {
 	for _, c := range top {
 		p.EatenWith = append(p.EatenWith, Companion{Username: c.Username, Meals: c.Meals})
 	}
-	rows, err := q.ListUserReviews(ctx, dbq.ListUserReviewsParams{UserID: user.ID, MaxRows: MaxReviews})
+	rows, err := q.ListUserReviews(ctx, dbq.ListUserReviewsParams{UserID: user.ID, MaxRows: MaxReviews + 1})
 	if err != nil {
 		return Profile{}, fmt.Errorf("list reviews of user %d: %w", user.ID, err)
 	}
 	for _, row := range rows {
-		p.Reviews = append(p.Reviews, Review{
-			MealID:   row.MealID,
-			Date:     row.Date,
-			Kind:     scraper.Kind(row.Kind),
-			RatingX2: int(row.RatingX2),
-			Comment:  row.Comment,
-			Status:   row.Status,
-			Likes:    row.Likes,
-		})
+		p.Reviews = append(p.Reviews, review(row.MealID, row.Date, row.Kind, row.RatingX2, row.Comment, row.Status, row.Likes))
 	}
+	p.Reviews, p.MoreReviews = cut(p.Reviews)
 	return p, nil
+}
+
+func review(mealID int64, date, kind string, ratingX2 int64, comment, status string, likes int64) Review {
+	return Review{MealID: mealID, Date: date, Kind: scraper.Kind(kind), RatingX2: int(ratingX2), Comment: comment, Status: status, Likes: likes}
+}
+
+// cut keeps MaxReviews reviews and tells whether there were more (one more
+// is read to know).
+func cut(rs []Review) ([]Review, bool) {
+	if len(rs) > MaxReviews {
+		return rs[:MaxReviews], true
+	}
+	return rs, false
+}
+
+// Cursor is where a page of reviews stops: the meal date and its order in
+// the day (1 dinner, 2 lunch, 3 breakfast), as the list is sorted.
+type Cursor struct {
+	Date string
+	Rank int
+}
+
+var kindRanks = map[scraper.Kind]int{scraper.Jantar: 1, scraper.Almoco: 2, scraper.Desjejum: 3}
+
+// CursorAfter is the cursor of the page that follows review r.
+func CursorAfter(r Review) Cursor { return Cursor{Date: r.Date, Rank: kindRanks[r.Kind]} }
+
+// String writes the cursor for a URL: "2026-11-30.2".
+func (c Cursor) String() string { return c.Date + "." + strconv.Itoa(c.Rank) }
+
+// ParseCursor reads a cursor written by String.
+func ParseCursor(s string) (Cursor, bool) {
+	date, rank, ok := strings.Cut(s, ".")
+	n, err := strconv.Atoi(rank)
+	if !ok || err != nil || n < 1 || n > 3 {
+		return Cursor{}, false
+	}
+	if _, err := time.Parse(meals.DateLayout, date); err != nil {
+		return Cursor{}, false
+	}
+	return Cursor{Date: date, Rank: n}, true
+}
+
+// ReviewsBefore returns up to MaxReviews of userID's reviews older than c,
+// newest first, and whether there are more after them.
+func (r *Reader) ReviewsBefore(ctx context.Context, userID int64, c Cursor) ([]Review, bool, error) {
+	rows, err := dbq.New(r.db).ListUserReviewsBefore(ctx, dbq.ListUserReviewsBeforeParams{
+		UserID: userID, BeforeDate: c.Date, BeforeRank: int64(c.Rank), MaxRows: MaxReviews + 1,
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("list reviews of user %d before %s: %w", userID, c, err)
+	}
+	var out []Review
+	for _, row := range rows {
+		out = append(out, review(row.MealID, row.Date, row.Kind, row.RatingX2, row.Comment, row.Status, row.Likes))
+	}
+	out, more := cut(out)
+	return out, more, nil
 }

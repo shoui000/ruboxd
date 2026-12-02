@@ -144,3 +144,59 @@ func TestLoadListsAtMostMaxReviews(t *testing.T) {
 		t.Errorf("the oldest review (%s) is listed; the limit should drop it", last)
 	}
 }
+
+func TestReviewsBeforeAcrossADay(t *testing.T) {
+	// 49 lunches on 49 days, then the oldest day has all three meals: the
+	// first page ends at that day's dinner, the next one has its lunch and
+	// breakfast.
+	conn, exec := seed(t)
+	start := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	id := 0
+	add := func(date, kind string) {
+		id++
+		exec(`INSERT INTO meals (id, date, kind) VALUES (?, ?, ?)`, id, date, kind)
+	}
+	oldest := start.Format("2006-01-02")
+	for _, k := range []string{"desjejum", "almoco", "jantar"} {
+		add(oldest, k)
+	}
+	for i := 1; i < MaxReviews; i++ {
+		add(start.AddDate(0, 0, i).Format("2006-01-02"), "almoco")
+	}
+	versions(exec)
+	for m := 1; m <= id; m++ {
+		exec(`INSERT INTO reviews (user_id, meal_id, menu_version_id, rating_x2, created_at, updated_at) VALUES (2, ?1, ?1, 6, ?2, ?2)`, m, joined)
+	}
+	r := NewReader(conn)
+	p, err := r.Load(context.Background(), user(t, conn, 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := p.Reviews[len(p.Reviews)-1]
+	if !p.MoreReviews || last.Date != oldest || last.Kind != scraper.Jantar {
+		t.Fatalf("first page ends at %s %s (more %v), want the oldest dinner", last.Date, last.Kind, p.MoreReviews)
+	}
+	c := CursorAfter(last)
+	if c.String() != oldest+".1" {
+		t.Errorf("cursor = %s", c)
+	}
+	next, more, err := r.ReviewsBefore(context.Background(), 2, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if more || len(next) != 2 || next[0].Kind != scraper.Almoco || next[1].Kind != scraper.Desjejum {
+		t.Errorf("next page = %+v (more %v), want that day's lunch and breakfast", next, more)
+	}
+}
+
+func TestParseCursor(t *testing.T) {
+	for in, ok := range map[string]bool{
+		"2026-11-30.2": true, "2026-11-30.3": true, "2026-11-30.0": false, "2026-11-30.4": false,
+		"2026-11-30": false, "ontem.1": false, "": false, "2026-11-30.x": false,
+	} {
+		c, got := ParseCursor(in)
+		if got != ok || (ok && c.String() != in) {
+			t.Errorf("ParseCursor(%q) = %v, %v", in, c, got)
+		}
+	}
+}

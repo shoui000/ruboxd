@@ -27,9 +27,8 @@ type profileData struct {
 	InvitesText string // "1 de 2 usados · 1 aguardando cadastro"
 	Admin       bool   // shows the shortcut to /admin
 	Reviews     []profileReview
-	// Truncated tells the list stopped at profile.MaxReviews.
-	// TODO(#102): paginate instead.
-	Truncated bool
+	// Older links to the next page of reviews; empty when there is none.
+	Older string
 	// Companions (SPEC §2, §4): the "acompanhado" share ("62%", "" without
 	// reviews), the tags received and who they ate with most.
 	Accompanied string
@@ -133,7 +132,6 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		AvgX2:       p.AvgX2,
 		InvitesText: invitesSummary(quota, pending),
 		Admin:       user.Role == accounts.RoleAdmin,
-		Truncated:   len(p.Reviews) == profile.MaxReviews,
 	}
 	if p.ReviewCount > 0 {
 		d.Accompanied = fmt.Sprintf("%d%%", (p.Accompanied*100+p.ReviewCount/2)/p.ReviewCount)
@@ -152,19 +150,12 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 	for _, c := range p.EatenWith {
 		d.EatenWith = append(d.EatenWith, profileFriend{Username: c.Username, Meals: c.Meals, Pct: max(10, (c.Meals*10+p.EatenWith[0].Meals/2)/p.EatenWith[0].Meals*10)})
 	}
-	for _, rv := range p.Reviews {
-		t, err := time.ParseInLocation(meals.DateLayout, rv.Date, meals.Location)
-		if err != nil {
-			s.serverError(w, r, fmt.Errorf("review of meal %d: %w", rv.MealID, err))
-			return
-		}
-		d.Reviews = append(d.Reviews, profileReview{
-			MealID:   rv.MealID,
-			Title:    today.KindLabel(rv.Kind) + " de " + shortDate(t),
-			RatingX2: rv.RatingX2,
-			Comment:  rv.Comment,
-			Status:   reviewStatusPT[rv.Status] + likesSuffix(rv.Likes),
-		})
+	if d.Reviews, err = profileReviews(p.Reviews); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if p.MoreReviews {
+		d.Older = olderHref(p.Reviews)
 	}
 	pg := s.pageFor(r, "Perfil", "perfil")
 	pg.Data = d
@@ -203,4 +194,62 @@ func likesSuffix(n int64) string {
 		return " · 1 curtida"
 	}
 	return fmt.Sprintf(" · %d curtidas", n)
+}
+
+// profileReviews turns the user's reviews into lines of the list.
+func profileReviews(rs []profile.Review) ([]profileReview, error) {
+	out := make([]profileReview, 0, len(rs))
+	for _, rv := range rs {
+		t, err := time.ParseInLocation(meals.DateLayout, rv.Date, meals.Location)
+		if err != nil {
+			return nil, fmt.Errorf("review of meal %d: %w", rv.MealID, err)
+		}
+		out = append(out, profileReview{
+			MealID:   rv.MealID,
+			Title:    today.KindLabel(rv.Kind) + " de " + shortDate(t),
+			RatingX2: rv.RatingX2,
+			Comment:  rv.Comment,
+			Status:   reviewStatusPT[rv.Status] + likesSuffix(rv.Likes),
+		})
+	}
+	return out, nil
+}
+
+// olderHref links to the reviews after the last one of rs.
+func olderHref(rs []profile.Review) string {
+	return "/perfil/avaliacoes?antes=" + profile.CursorAfter(rs[len(rs)-1]).String()
+}
+
+// myReviewsData is a page of the user's older reviews (issue #102).
+type myReviewsData struct {
+	From    string // "30 nov."
+	Reviews []profileReview
+	Older   string
+}
+
+// handleMyReviews lists the user's reviews older than ?antes=, a cursor
+// from the Profile or the previous page.
+func (s *Server) handleMyReviews(w http.ResponseWriter, r *http.Request) {
+	c, ok := profile.ParseCursor(r.URL.Query().Get("antes"))
+	if !ok {
+		s.handleNotFound(w, r)
+		return
+	}
+	rs, more, err := s.profiles.ReviewsBefore(r.Context(), userFrom(r).ID, c)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	t, _ := time.ParseInLocation(meals.DateLayout, c.Date, meals.Location)
+	d := myReviewsData{From: shortDate(t)}
+	if d.Reviews, err = profileReviews(rs); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if more {
+		d.Older = olderHref(rs)
+	}
+	p := s.pageFor(r, "Minhas avaliações", "perfil")
+	p.Data = d
+	s.page(w, r, http.StatusOK, "my_reviews", p)
 }
