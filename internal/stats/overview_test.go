@@ -166,6 +166,7 @@ func TestWeekDishes(t *testing.T) {
 		{"one dish is only the best", three("opcao", 1, "a", 10, 10, 10), "a", "", false, true},
 		{"tie goes to more ratings", append(three("opcao", 1, "a", 8, 8, 8), three("opcao", 2, "b", 8, 8, 8, 8)...), "b", "a", false, false},
 		{"tie with equal counts goes by name, and the worst is never the best", append(three("opcao", 2, "b", 6, 6, 6), three("opcao", 1, "a", 6, 6, 6)...), "a", "b", false, false},
+		{"the worst tie also goes to more ratings", append(append(three("opcao", 1, "x", 4, 4, 4, 4, 4), three("opcao", 2, "y", 4, 4, 4)...), three("opcao", 3, "z", 8, 8, 8)...), "z", "x", false, false},
 		{"same dish in two components counts apart", append(three("opcao", 1, "a", 2, 2, 2), three("salada", 1, "a", 9, 9, 9)...), "a/salada", "a/opcao", false, false},
 	}
 	for _, tt := range tests {
@@ -184,5 +185,30 @@ func TestWeekDishes(t *testing.T) {
 				t.Errorf("best %q worst %q, want %q and %q", name(best), name(worst), tt.best, tt.worst)
 			}
 		})
+	}
+}
+
+func TestWeekTop(t *testing.T) {
+	r := newOverviewReader(t) // this week: frango 8,0 (3 notes) and peixe 3,0 (3 notes); pudim has 2
+	top, err := r.WeekTop(context.Background(), "2026-12-02", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, d := range top {
+		names = append(names, d.Name)
+	}
+	if diff := cmp.Diff([]string{"Frango", "Peixe"}, names); diff != "" {
+		t.Errorf("WeekTop (-want +got):\n%s", diff)
+	}
+	if one, _ := r.WeekTop(context.Background(), "2026-12-02", 1); len(one) != 1 || one[0].Name != "Frango" {
+		t.Errorf("WeekTop(1) = %+v", one)
+	}
+	// Next Monday starts a new week with nothing yet.
+	if next, _ := r.WeekTop(context.Background(), "2026-12-07", 5); len(next) != 0 {
+		t.Errorf("next week = %+v", next)
+	}
+	if _, err := r.WeekTop(context.Background(), "x", 5); err == nil {
+		t.Error("a bad date was accepted")
 	}
 }

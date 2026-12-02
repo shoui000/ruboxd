@@ -32,6 +32,18 @@
   </div>
   {{- end}}
 </div>
+{{- if .TopOn}}
+<aside class="card week-top" aria-labelledby="destaques">
+  <h2 id="destaques">Destaques da semana</h2>
+  <p class="muted small">média por prato, mínimo de {{.MinRatings}} notas</p>
+  {{- range .WeekTop}}
+  <a class="week-top-row" href="{{.URL}}"><span class="week-top-line"><span>{{.Name}}</span><strong>{{.Score}}</strong></span><span class="bar" aria-hidden="true"><span class="bar-{{.Pct}}"></span></span></a>
+  {{- else}}
+  <p class="muted small">Nenhum prato teve {{.MinRatings}} notas esta semana ainda.</p>
+  {{- end}}
+  <a class="week-top-more" href="/estatisticas">Ver estatísticas</a>
+</aside>
+{{- end}}
 <form class="logout" method="post" action="/sair">
   <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
   <button class="link-button" type="submit">Sair da conta</button>

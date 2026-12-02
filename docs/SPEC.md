@@ -513,6 +513,8 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   - **Hoje**:
     - os dias da semana viram botões no topo;
     - as 3 refeições aparecem lado a lado como cardápios, com média, contagem e o botão "Avaliar". Se a refeição ainda não abriu, aparece "abre às HH:MM";
-    - embaixo, as avaliações recentes e, ao lado, "Destaques da semana".
+    - embaixo, as avaliações recentes e, ao lado, "Destaques da semana": os 5 pratos de melhor média prato a prato
+      na semana do dia mostrado (segunda até o dia), com pelo menos N notas, com barra e link para a página do prato.
+      Só aparece no desktop.
   - **Avaliar**: duas colunas. À esquerda, versão, nota geral e prato a prato. À direita, companhia, comentário, fotos e o botão de enviar.
 - Entre os dois tamanhos, o layout quebra para uma coluna com `flex-wrap`/`auto-fit`, sem scroll horizontal.
