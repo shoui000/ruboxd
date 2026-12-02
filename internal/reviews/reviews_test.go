@@ -67,7 +67,7 @@ func newFixture(t *testing.T) fixture {
 		(1, 'prato_principal', 1, 0), (1, 'salada', 2, 1),
 		(2, 'prato_principal', 3, 0), (2, 'salada', 2, 1),
 		(3, 'prato_principal', 1, 0), (4, 'fruta', 2, 0)`)
-	f.s = NewStore(conn, f.clock, meals.DefaultSchedule())
+	f.s = NewStore(conn, f.clock, meals.DefaultSchedule(), nil)
 	return f
 }
 

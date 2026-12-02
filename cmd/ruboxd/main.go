@@ -268,7 +268,7 @@ func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) we
 		Accounts:       users,
 		Today:          today.NewReader(conn, cfg.MealOpens),
 		Profiles:       profile.NewReader(conn),
-		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens),
+		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens, nil),
 		// SPEC §7. Kept in memory: a restart clears the counts.
 		LoginPerIP:       auth.LoginPerIP.New(clock.Real{}),
 		LoginPerUsername: auth.LoginPerUsername.New(clock.Real{}),
