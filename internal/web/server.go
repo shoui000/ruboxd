@@ -88,6 +88,8 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 			// The gate lets only admins reach /admin (SPEC §2).
 			s.mux.HandleFunc("GET /admin/avaliacoes/{id}", s.handleModeratePage)
 			s.mux.HandleFunc("POST /admin/avaliacoes/{id}", s.handleModerate)
+			s.mux.HandleFunc("GET /admin/pendentes", s.handleAdminPending)
+			s.mux.HandleFunc("POST /admin/pendentes/{id}", s.handleAdminDecide)
 		}
 		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
 		if s.profiles != nil {

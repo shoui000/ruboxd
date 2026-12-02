@@ -85,7 +85,9 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   - **Pendentes**: uma card por review `pending`, com o comentário e uma tabela componente × cardápio oficial × relatado
     (o que difere em `--accent`), quantas outras reviews da mesma refeição relataram o mesmo (um prato relatado no
     lugar do cardápio, no mesmo componente, em review que não foi invalidada), e as ações
-    "Validar com o que foi relatado", "Promover a cardápio oficial e validar" e "Invalidar" (§4).
+    "Validar com o que foi relatado", "Promover a cardápio oficial e validar" e "Invalidar" (§4). É a primeira aba
+    (`/admin` abre nela, `/admin/pendentes`), com a contagem no título; uma review que outro admin já decidiu só some
+    da lista.
   - **Usuários**: a árvore de convites (indentada por quem convidou), com contagem de avaliações e de convites, pílulas
     `admin`/`banido` e um menu por usuário: gerar link de redefinição de senha, revogar convites pendentes e banir.
   - **Banir** pede confirmação numa tela que lista as consequências (sessões encerradas, convites não usados revogados,

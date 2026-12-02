@@ -72,7 +72,7 @@ func TestGate(t *testing.T) {
 		{"user sees the home page", user, "/", nil, http.StatusOK, ""},
 		{"user cannot open admin", user, "/admin", nil, http.StatusForbidden, ""},
 		{"user cannot open an admin subpage", user, "/admin/usuarios", nil, http.StatusForbidden, ""},
-		{"admin passes the gate", admin, "/admin", nil, http.StatusSeeOther, "/admin/usuarios"},
+		{"admin passes the gate", admin, "/admin", nil, http.StatusSeeOther, "/admin/pendentes"},
 		{"admin opens the user list", admin, "/admin/usuarios", nil, http.StatusOK, ""},
 		{"user cannot open the ban page", user, "/admin/usuarios/1/banir", nil, http.StatusForbidden, ""},
 		{"a path that only starts with admin is not admin", user, "/administracao", nil, http.StatusNotFound, ""},
