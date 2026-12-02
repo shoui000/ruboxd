@@ -7,6 +7,7 @@ package dbq
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
@@ -17,6 +18,30 @@ DELETE FROM review_item_ratings WHERE review_id = ?
 func (q *Queries) DeleteReviewItemRatings(ctx context.Context, reviewID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteReviewItemRatings, reviewID)
 	return err
+}
+
+const deleteServedItems = `-- name: DeleteServedItems :exec
+DELETE FROM review_served_items WHERE review_id = ?
+`
+
+func (q *Queries) DeleteServedItems(ctx context.Context, reviewID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteServedItems, reviewID)
+	return err
+}
+
+const findDishByKey = `-- name: FindDishByKey :one
+SELECT d.id FROM dishes d
+LEFT JOIN dish_aliases a ON a.dish_id = d.id
+WHERE d.norm_key = ?1 OR a.norm_key = ?1
+LIMIT 1
+`
+
+// A known dish by its normalized key or one of its aliases.
+func (q *Queries) FindDishByKey(ctx context.Context, key string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, findDishByKey, key)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getMealByID = `-- name: GetMealByID :one
@@ -31,13 +56,25 @@ type GetMealByIDRow struct {
 }
 
 // Reviews (docs/SPEC.md section 4). One per user per meal; saving again
-// edits it. The status is never touched here: an edit keeps a pending or
-// invalid review as it is.
+// edits it. UpsertReview leaves the status alone; SetReviewReport sets it
+// from the report of what was served (pending with one, valid without),
+// and an invalid review stays invalid.
 func (q *Queries) GetMealByID(ctx context.Context, id int64) (GetMealByIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getMealByID, id)
 	var i GetMealByIDRow
 	err := row.Scan(&i.ID, &i.Date, &i.Kind)
 	return i, err
+}
+
+const getReviewStatus = `-- name: GetReviewStatus :one
+SELECT status FROM reviews WHERE id = ?
+`
+
+func (q *Queries) GetReviewStatus(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, getReviewStatus, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
 }
 
 const getUserReview = `-- name: GetUserReview :one
@@ -97,6 +134,32 @@ func (q *Queries) InsertReviewItemRating(ctx context.Context, arg InsertReviewIt
 	return err
 }
 
+const insertServedItem = `-- name: InsertServedItem :exec
+INSERT INTO review_served_items (review_id, component, dish_id, raw_text, position, rating_x2)
+VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertServedItemParams struct {
+	ReviewID  int64
+	Component string
+	DishID    sql.NullInt64
+	RawText   string
+	Position  int64
+	RatingX2  sql.NullInt64
+}
+
+func (q *Queries) InsertServedItem(ctx context.Context, arg InsertServedItemParams) error {
+	_, err := q.db.ExecContext(ctx, insertServedItem,
+		arg.ReviewID,
+		arg.Component,
+		arg.DishID,
+		arg.RawText,
+		arg.Position,
+		arg.RatingX2,
+	)
+	return err
+}
+
 const listReviewItemRatings = `-- name: ListReviewItemRatings :many
 SELECT component, dish_id, rating_x2 FROM review_item_ratings WHERE review_id = ? ORDER BY component, dish_id
 `
@@ -130,6 +193,48 @@ func (q *Queries) ListReviewItemRatings(ctx context.Context, reviewID int64) ([]
 	return items, nil
 }
 
+const listServedItems = `-- name: ListServedItems :many
+SELECT component, dish_id, raw_text, position, rating_x2
+FROM review_served_items WHERE review_id = ? ORDER BY position
+`
+
+type ListServedItemsRow struct {
+	Component string
+	DishID    sql.NullInt64
+	RawText   string
+	Position  int64
+	RatingX2  sql.NullInt64
+}
+
+func (q *Queries) ListServedItems(ctx context.Context, reviewID int64) ([]ListServedItemsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listServedItems, reviewID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListServedItemsRow{}
+	for rows.Next() {
+		var i ListServedItemsRow
+		if err := rows.Scan(
+			&i.Component,
+			&i.DishID,
+			&i.RawText,
+			&i.Position,
+			&i.RatingX2,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mealVersionExists = `-- name: MealVersionExists :one
 SELECT COUNT(*) FROM menu_versions WHERE id = ? AND meal_id = ?
 `
@@ -144,6 +249,23 @@ func (q *Queries) MealVersionExists(ctx context.Context, arg MealVersionExistsPa
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const setReviewReport = `-- name: SetReviewReport :exec
+UPDATE reviews SET served_different = ?1, status = ?2
+WHERE id = ?3
+`
+
+type SetReviewReportParams struct {
+	ServedDifferent int64
+	Status          string
+	ID              int64
+}
+
+// Marks whether the review reports a different menu and sets its status.
+func (q *Queries) SetReviewReport(ctx context.Context, arg SetReviewReportParams) error {
+	_, err := q.db.ExecContext(ctx, setReviewReport, arg.ServedDifferent, arg.Status, arg.ID)
+	return err
 }
 
 const upsertReview = `-- name: UpsertReview :one

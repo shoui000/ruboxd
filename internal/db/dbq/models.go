@@ -141,6 +141,7 @@ type ReviewServedItem struct {
 	DishID    sql.NullInt64
 	RawText   string
 	Position  int64
+	RatingX2  sql.NullInt64
 }
 
 type ScrapeRun struct {
