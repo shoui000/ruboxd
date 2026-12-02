@@ -437,8 +437,9 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 /* "Na fila disseram…" (mockup B-hoje). */
 .reviews-title { margin: 22px 0 8px; font-weight: 500; font-size: var(--fs-h2); }
 .review { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.review-head { display: flex; justify-content: space-between; font-size: 14px; }
-.review-rating { color: var(--accent); font-weight: 600; }
+.review-head { display: flex; align-items: baseline; gap: 12px; font-size: 14px; }
+.review-rating { margin-left: auto; color: var(--accent); font-weight: 600; }
+.review-moderate { color: var(--muted); font-size: var(--fs-small); text-underline-offset: 3px; }
 .review p { margin: 4px 0; font: italic 16px/1.4 var(--font-display); }
 .review .pill { margin-top: 4px; }
 
@@ -585,6 +586,11 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   font-weight: 600;
   cursor: pointer;
 }
+.moderate { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; border-left: 3px solid var(--danger); }
+.moderate h1 { margin: 0; font-size: var(--fs-h2); font-weight: 700; }
+.moderate blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--line); white-space: pre-line; }
+.moderate textarea { min-height: 88px; resize: vertical; }
+.moderate-actions { display: flex; flex-direction: column; gap: 8px; }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 .btn-danger:hover { background: var(--danger); opacity: .9; }
 .cancel { align-self: center; color: var(--muted); text-underline-offset: 3px; }

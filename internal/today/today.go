@@ -78,6 +78,7 @@ type Meal struct {
 
 // ReviewItem is a review in the "Na fila disseram…" list.
 type ReviewItem struct {
+	ID        int64
 	Username  string
 	RatingX2  int
 	Comment   string
@@ -175,7 +176,7 @@ func reviewsOf(ctx context.Context, q *dbq.Queries, mealID int64) ([]ReviewItem,
 	out := make([]ReviewItem, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ReviewItem{
-			Username: row.Username, RatingX2: int(row.RatingX2), Comment: row.Comment,
+			ID: row.ID, Username: row.Username, RatingX2: int(row.RatingX2), Comment: row.Comment,
 			Status: row.Status, UpdatedAt: row.UpdatedAt,
 		})
 	}

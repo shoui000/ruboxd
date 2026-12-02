@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/scraper"
 	"github.com/shoui000/ruboxd/internal/today"
@@ -25,6 +26,7 @@ type todayData struct {
 	LongDate   string       // "30 de novembro"
 	Prev, Next string       // YYYY-MM-DD of the neighbour days
 	IsToday    bool
+	Admin      bool // each review links to its moderation page
 }
 
 // handleToday shows a day (?dia=YYYY-MM-DD, default today) with the meal in
@@ -56,6 +58,7 @@ func (s *Server) handleToday(w http.ResponseWriter, r *http.Request) {
 		Prev:      t.AddDate(0, 0, -1).Format(meals.DateLayout),
 		Next:      t.AddDate(0, 0, 1).Format(meals.DateLayout),
 		IsToday:   date == meals.Today(now),
+		Admin:     isAdmin(r),
 	}
 	p := s.pageFor(r, "Hoje", "hoje")
 	p.Data = d
@@ -69,3 +72,9 @@ func longDate(t time.Time) string {
 
 // hhmm formats an instant as "11:20" in America/Sao_Paulo.
 func hhmm(t time.Time) string { return t.In(meals.Location).Format("15:04") }
+
+// isAdmin tells whether the signed-in user is an admin.
+func isAdmin(r *http.Request) bool {
+	u := userFrom(r)
+	return u != nil && u.Role == accounts.RoleAdmin
+}
