@@ -40,6 +40,10 @@ type Input struct {
 	RatingX2  int   // overall rating, required
 	Comment   string
 	Dishes    []DishRating // optional quick ratings; zero RatingX2 = none
+	// Companions are the usernames the author ate with (see
+	// ParseCompanions); Extra counts people without an account.
+	Companions []string
+	Extra      int
 }
 
 // DishRating is the quick rating of one dish of the chosen version.
@@ -58,6 +62,9 @@ type Review struct {
 	Status    string // valid, pending or invalid
 	Dishes    []DishRating
 	UpdatedAt time.Time
+	// Companions are the tagged usernames, in alphabetical order.
+	Companions []string
+	Extra      int
 }
 
 // Meal identifies a meal for the review form.
@@ -119,6 +126,18 @@ func (s *Store) Mine(ctx context.Context, userID, mealID int64) (*Review, error)
 	for _, it := range items {
 		r.Dishes = append(r.Dishes, DishRating{Component: it.Component, DishID: it.DishID, RatingX2: int(it.RatingX2)})
 	}
+	comps, err := q.ListReviewCompanions(ctx, row.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get companions of review %d: %w", row.ID, err)
+	}
+	for _, c := range comps {
+		r.Companions = append(r.Companions, c.Username)
+	}
+	extra, err := q.GetExtraCompanions(ctx, row.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get companions of review %d: %w", row.ID, err)
+	}
+	r.Extra = int(extra)
 	return r, nil
 }
 
@@ -127,6 +146,9 @@ func (s *Store) Mine(ctx context.Context, userID, mealID int64) (*Review, error)
 func (s *Store) Save(ctx context.Context, userID, mealID int64, in Input) (int64, error) {
 	if in.RatingX2 < 1 || in.RatingX2 > 10 {
 		return 0, ErrRating
+	}
+	if in.Extra < 0 || in.Extra > MaxExtra {
+		return 0, ErrExtra
 	}
 	comment := strings.TrimSpace(in.Comment)
 	if utf8.RuneCountInString(comment) > MaxComment {
@@ -206,6 +228,9 @@ func (s *Store) Save(ctx context.Context, userID, mealID int64, in Input) (int64
 		if err != nil {
 			return 0, fmt.Errorf("save review: dish %d: %w", d.DishID, err)
 		}
+	}
+	if err := saveCompanions(ctx, q, userID, id, in.Companions, in.Extra); err != nil {
+		return 0, fmt.Errorf("save review: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("save review: commit: %w", err)
