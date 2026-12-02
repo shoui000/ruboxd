@@ -25,3 +25,19 @@ SELECT
     (SELECT COUNT(*) FROM invites i WHERE i.created_by = u.id) AS invite_count
 FROM users u
 ORDER BY u.created_at, u.id;
+
+-- A review as the admin sees it before deleting its comment or all of it.
+-- name: GetReviewForModeration :one
+SELECT r.id, r.user_id, u.username, r.meal_id, m.date, m.kind, r.rating_x2, r.comment, r.status
+FROM reviews r
+JOIN users u ON u.id = r.user_id
+JOIN meals m ON m.id = r.meal_id
+WHERE r.id = ?;
+
+-- name: ClearReviewComment :execrows
+UPDATE reviews SET comment = '', moderated_by = sqlc.arg(admin_id), moderated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND comment <> '';
+
+-- Ratings, companions, photos and likes go with it (ON DELETE CASCADE).
+-- name: DeleteReview :execrows
+DELETE FROM reviews WHERE id = ?;

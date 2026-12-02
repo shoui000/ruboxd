@@ -63,6 +63,9 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados** (os expirados ficam como estão).
     Exige um motivo (até 500 caracteres), gravado no `audit_log`. Admin não bane a si mesmo nem outro admin;
     banir de novo não muda nada.
+  - Apagar o comentário mantém a nota e o resto da review. Apagar a review leva junto as notas por prato, a companhia, as
+    fotos e as curtidas, e o autor pode avaliar a refeição de novo. Os dois pedem um motivo (até 500 caracteres), gravado
+    no `audit_log` com o autor e a refeição; o texto apagado não vai para o log.
   - Usuários já cadastrados pelos convites do banido não são afetados.
 - Gerar convite: o link aparece na resposta do próprio pedido, nunca depois (só o hash fica guardado). Cada formulário de
   "Gerar convite" tem um id de uso único, gravado com o convite (`invites.request_key`, único): reenviar o formulário ou
