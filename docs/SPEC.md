@@ -10,7 +10,7 @@ O cardápio é importado automaticamente de https://ru.ufes.br.
 | Linguagem | Go 1.27 |
 | HTTP | `net/http` (stdlib, roteamento com método e parâmetros) |
 | UI | `html/template` + HTMX (sem build de frontend) |
-| Gráficos | Chart.js (CDN, versão fixa) |
+| Gráficos | SVG gerado no servidor, sem JavaScript ([ADR 0004](adr/0004-graficos-em-svg-no-servidor.md)) |
 | Banco | SQLite via `modernc.org/sqlite` (Go puro, sem CGO), modo WAL |
 | Queries | `sqlc` |
 | Migrations | `goose`, embutidas no binário (`embed`) |
@@ -325,7 +325,7 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Senhas com bcrypt de custo 12, entre 10 caracteres e **72 bytes** (acima disso o bcrypt cortaria a senha sem avisar,
   então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
   tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
-- Cabeçalhos: CSP restritiva (self + CDN do Chart.js/HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
+- Cabeçalhos: CSP restritiva (self + CDN do HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
   - HTMX 2.0.11 do jsDelivr, com SRI; a CSP libera só aquele arquivo. Sem script nem estilo inline: o HTMX roda com
     `includeIndicatorStyles` e `allowEval` desligados.
 - Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
@@ -476,9 +476,10 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   nome em Fraunces, "servido N vezes · último DD mmm." e a tag; à direita, a média em Fraunces 22px `--accent` e a contagem.
 - **Barras de distribuição**: trilho `--accent-soft` com 10px de altura e cantos arredondados, preenchimento `--accent`,
   rótulo da faixa à esquerda e a contagem à direita.
-- **Gráfico de linha** (evolução semanal): Chart.js (§1) com uma linha `--accent` de 2px, grade horizontal em `--line`
-  só em 1, 3 e 5, sem legenda, e o último valor destacado com ponto e rótulo. A escala é fixa de 1 a 5. O `<canvas>` tem
-  `aria-label` com o resumo da série e uma tabela com os mesmos dados para leitores de tela e para quem está sem JavaScript.
+- **Gráfico de linha** (evolução semanal): SVG feito no servidor (§1, ADR 0004) com uma linha `--accent` de 2px, grade
+  horizontal em `--line` só em 1, 3 e 5, sem legenda, e o último valor destacado com ponto e rótulo. A escala é fixa de
+  1 a 5, e uma semana sem avaliações quebra a linha. O `<svg>` tem `aria-label` com o resumo da série, e uma tabela
+  `sr-only` traz os mesmos dados para leitores de tela.
 - **Barras horizontais** (média por dia da semana): trilho `--accent-soft` de 10px, preenchimento `--accent` com a escala
   começando em 1, rótulo à esquerda e o valor à direita.
 - **Pílula de estado**: 26px, texto 12px 600. Estado que pede atenção (ex.: convite pendente) em `--accent-soft` com texto

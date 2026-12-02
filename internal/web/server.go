@@ -96,6 +96,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		if s.stats != nil {
 			s.mux.HandleFunc("GET /pratos", s.handleDishes)
 			s.mux.HandleFunc("GET /pratos/{id}", s.handleDish)
+			s.mux.HandleFunc("GET /estatisticas", s.handleStats)
 		}
 		// The gate lets only admins reach /admin (SPEC §2).
 		s.mux.HandleFunc("GET /admin", s.handleAdmin)
@@ -142,7 +143,7 @@ type Options struct {
 	Reviews *reviews.Store
 	// Profiles enables the Profile page.
 	Profiles *profile.Reader
-	// Stats enables the Pratos page.
+	// Stats enables the Pratos and Estatísticas pages.
 	Stats *stats.Reader
 	// Photos holds the review photos (SPEC §6); with Reviews it enables
 	// uploading and serving them.

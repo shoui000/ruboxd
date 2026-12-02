@@ -1,0 +1,83 @@
+{{define "main"}}
+{{- with .Data}}
+<div class="stats-page">
+<h1>Estatísticas</h1>
+<p class="muted lede">{{if .Since}}{{.Total}} {{if eq .Total "1"}}avaliação validada{{else}}avaliações validadas{{end}}, desde {{.Since}}{{else}}Nenhuma avaliação validada ainda.{{end}}</p>
+
+<h2 class="label stats-label">Por refeição</h2>
+<div class="stat-cards">
+  {{- range .Meals}}
+  <div class="card stat-card"><span>{{.Label}}</span><strong>{{.Score}}</strong><span class="muted small">{{.Count}}</span></div>
+  {{- end}}
+</div>
+
+<section class="card stats-section" aria-labelledby="dias">
+  <h2 id="dias">Dia da semana</h2>
+  <p class="muted small">Média da nota geral, todas as refeições.</p>
+  <ul class="bands days">
+    {{- range .Days}}
+    <li><span class="muted">{{.Label}}</span><span class="bar" aria-hidden="true"><span class="bar-{{.Pct}}"></span></span><strong>{{.Score}}</strong></li>
+    {{- end}}
+  </ul>
+</section>
+
+<section class="card stats-section" aria-labelledby="semanas">
+  <h2 id="semanas">Semana a semana</h2>
+  <p class="muted small">Média semanal das últimas 12 semanas. Escala de 1 a 5.</p>
+  {{- with .Chart}}
+  <svg class="week-chart" role="img" aria-label="{{.Label}}" viewBox="0 0 320 150">
+    <line class="grid" x1="24" x2="316" y1="{{.Y5}}" y2="{{.Y5}}"/>
+    <line class="grid" x1="24" x2="316" y1="{{.Y3}}" y2="{{.Y3}}"/>
+    <line class="grid" x1="24" x2="316" y1="{{.Y1}}" y2="{{.Y1}}"/>
+    <text class="axis" x="0" y="{{.Y5}}" dy="4">5</text>
+    <text class="axis" x="0" y="{{.Y3}}" dy="4">3</text>
+    <text class="axis" x="0" y="{{.Y1}}" dy="4">1</text>
+    {{- range .Lines}}
+    <polyline class="line" points="{{.}}"/>
+    {{- end}}
+    {{- range .Dots}}
+    <circle class="dot" cx="{{.X}}" cy="{{.Y}}" r="2.5"/>
+    {{- end}}
+    {{- if not .Empty}}
+    <circle class="dot" cx="{{.Last.X}}" cy="{{.Last.Y}}" r="4"/>
+    <text class="last" x="{{.Last.X}}" y="{{.Last.Y}}" dx="-8" dy="-10">{{.LastLabel}}</text>
+    {{- end}}
+  </svg>
+  <div class="chart-dates muted small" aria-hidden="true"><span>{{.First}}</span><span>{{.Final}}</span></div>
+  <table class="sr-only">
+    <caption>Média por semana (semana que começa na segunda)</caption>
+    <thead><tr><th scope="col">Semana</th><th scope="col">Média</th></tr></thead>
+    <tbody>
+      {{- range .Rows}}<tr><th scope="row">{{.Label}}</th><td>{{.Score}}</td></tr>{{end}}
+    </tbody>
+  </table>
+  {{- end}}
+</section>
+
+<section class="card stats-section" aria-labelledby="social">
+  <h2 id="social">Sozinho ou acompanhado</h2>
+  <div class="social">
+    {{- range .Social}}
+    <div><span>{{.Label}}</span><strong>{{.Score}}</strong><span class="muted small">{{.Count}}</span></div>
+    {{- end}}
+  </div>
+  <p>{{.SocialText}}</p>
+</section>
+
+<h2 class="section-title">Esta semana</h2>
+{{- with .Highlights}}
+<ul class="dish-list highlights">
+  {{- range .}}
+  <li><a href="{{.URL}}">
+    <span class="dish-main"><span class="label">{{.Label}}</span><span class="dish-name">{{.Name}}</span><span class="dish-meta">{{.When}}</span></span>
+    <span class="dish-avg">{{.Score}}</span>
+  </a></li>
+  {{- end}}
+</ul>
+{{- else}}
+<p class="muted">Nenhum prato teve {{$.Data.MinRatings}} avaliações esta semana ainda.</p>
+{{- end}}
+<p class="more-link"><a href="/pratos">Ver o ranking completo de pratos</a></p>
+</div>
+{{- end}}
+{{end}}
