@@ -25,6 +25,12 @@ docker compose exec ruboxd /ruboxd createadmin <usuario>   # pede a senha duas v
 
 O `serve` aplica as migrations ao subir e começa a importar o cardápio do site do RU.
 
+Se um admin esquecer a senha, gere o link de troca no servidor (pela tela, um admin não gera o link de outro):
+
+```sh
+docker compose exec ruboxd /ruboxd resetlink <usuario>   # imprime o link, que vale 24 h
+```
+
 ## Variáveis
 
 Ficam no `.env` (nunca vai para o git). A lista completa e os padrões estão no [SPEC §10](SPEC.md#10-configuração-env).

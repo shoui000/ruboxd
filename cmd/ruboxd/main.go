@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // meal dates always use America/Sao_Paulo, even on distroless
@@ -24,6 +25,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/importer"
+	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/scraper"
@@ -40,6 +42,8 @@ comandos:
                          ou lê uma linha da entrada padrão)
   scrape-once            importa o cardápio (RSS + 7 dias) uma vez e sai
   backup <arquivo>       copia o banco para <arquivo>, com o servidor rodando
+  resetlink <usuario>    gera um link de troca de senha (24 h), inclusive de
+                         administrador
 `
 
 func main() {
@@ -117,6 +121,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			return errors.New("createadmin needs exactly one username")
 		}
 		return createAdmin(ctx, args[1], getenv, stdin, stderr, log)
+	case "resetlink":
+		if len(args) != 2 {
+			_, _ = io.WriteString(stderr, usage)
+			return errors.New("resetlink needs exactly one username")
+		}
+		return resetLink(ctx, args[1], getenv, stderr, log)
 	case "help", "-h", "--help":
 		_, _ = io.WriteString(stderr, usage)
 		return nil
@@ -151,6 +161,42 @@ func createAdmin(ctx context.Context, username string, getenv func(string) strin
 		return err
 	}
 	log.Info("admin created", slog.Int64("user_id", u.ID), slog.String("username", u.Username))
+	return nil
+}
+
+// resetLink prints a password reset link for username. It is the only way
+// to get an admin's link (#112): only who runs the server can use it. The
+// link goes to the terminal, never to the log.
+func resetLink(ctx context.Context, username string, getenv func(string) string, out io.Writer, log *slog.Logger) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	// No new empty database when RUBOXD_DATA_DIR is wrong.
+	path := filepath.Join(cfg.DataDir, "ruboxd.db")
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("resetlink: no database at %s: %w", path, err)
+	}
+	conn, err := openDB(ctx, cfg, log)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	token, expires, err := accounts.NewStore(conn, clock.Real{}, auth.Hasher{}).OperatorPasswordReset(ctx, username)
+	if err != nil {
+		return fmt.Errorf("resetlink %q: %w", username, err)
+	}
+	link := strings.TrimRight(cfg.BaseURL, "/") + "/redefinir?token=" + token
+	note := ""
+	if cfg.BaseURL == "" {
+		note = " (ponha o endereço do site antes; RUBOXD_BASE_URL não está definido)"
+	}
+	_, err = fmt.Fprintf(out, "Link de troca de senha de %s%s, vale até %s:\n%s\n",
+		auth.NormalizeUsername(username), note, expires.In(meals.Location).Format("02/01 15:04"), link)
+	if err != nil {
+		return fmt.Errorf("resetlink: %w", err)
+	}
+	log.Info("password reset link created", slog.String("via", "cli"))
 	return nil
 }
 

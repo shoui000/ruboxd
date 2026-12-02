@@ -46,6 +46,9 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
 - Esqueci a senha: o admin gera um link de redefinição de uso único (expira em 24h), pelo menu da pessoa na aba
   Usuários. O link aparece uma vez só e abre `/redefinir` (pública, como o cadastro, e com o mesmo limite de tentativas
   por IP). Trocar a senha encerra todas as sessões abertas da conta e fecha os outros links ainda abertos dela.
+  - O link de **outro admin** não sai pela tela (quem vê o link entra como a pessoa; decisão da #112): vem só do comando
+    `ruboxd resetlink <usuario>` no servidor, que imprime o link no terminal (nunca no log) e vale para qualquer conta
+    não banida. O `audit_log` registra `"via": "cli"`.
 - **Convites**
   - Um link `/cadastro?convite=<token>`, de uso único. O token tem 32 bytes aleatórios em base64url.
   - Admin: ilimitados. Usuário: **2 no total** (convites revogados não devolvem a cota).

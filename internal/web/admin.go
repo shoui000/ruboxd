@@ -21,6 +21,7 @@ type adminUserRow struct {
 	Admin       bool
 	Banned      bool
 	CanBeBanned bool
+	CanReset    bool // another admin's link comes only from the command line (#112)
 }
 
 type adminUsersData struct {
@@ -50,6 +51,7 @@ func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := adminUsersData{Count: len(users)}
+	me := userFrom(r).ID
 	for _, u := range users {
 		d.Users = append(d.Users, adminUserRow{
 			ID:          u.ID,
@@ -60,6 +62,7 @@ func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 			Admin:       u.Admin,
 			Banned:      u.Banned,
 			CanBeBanned: !u.Admin && !u.Banned,
+			CanReset:    !u.Admin || u.ID == me,
 		})
 	}
 	p := s.pageFor(r, "Admin", "")
@@ -195,7 +198,7 @@ func (s *Server) handleCreateReset(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, accounts.ErrBanned):
 		http.Redirect(w, r, "/admin/usuarios", http.StatusSeeOther)
 		return
-	case errors.Is(err, accounts.ErrForbidden):
+	case errors.Is(err, accounts.ErrForbidden), errors.Is(err, accounts.ErrResetAdmin):
 		s.page(w, r, http.StatusForbidden, "forbidden", s.pageFor(r, "Acesso negado", ""))
 		return
 	case err != nil:

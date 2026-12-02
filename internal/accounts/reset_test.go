@@ -113,6 +113,14 @@ func TestCreatePasswordResetRejects(t *testing.T) {
 			}
 			return f.admin
 		}, func(f inviteFixture) int64 { return f.user.ID }, ErrForbidden},
+		// Whoever sees the link can sign in as the other admin (#112).
+		{"another admin", func(f inviteFixture) dbq.User { return f.admin }, func(f inviteFixture) int64 {
+			other, err := f.s.CreateAdmin(context.Background(), "caio.adm", "outra-senha-longa")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return other.ID
+		}, ErrResetAdmin},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -168,4 +176,51 @@ func TestResetPasswordRejects(t *testing.T) {
 			t.Errorf("password of a banned user changed (%q, %v)", hash, err)
 		}
 	})
+}
+
+func TestAdminResetsOwnPassword(t *testing.T) {
+	f := newInviteFixture(t)
+	if _, _, err := f.s.CreatePasswordReset(context.Background(), f.admin, f.admin.ID); err != nil {
+		t.Errorf("an admin's own link: %v", err)
+	}
+}
+
+func TestOperatorPasswordReset(t *testing.T) {
+	ctx := context.Background()
+	f := newInviteFixture(t)
+	tok, expires, err := f.s.OperatorPasswordReset(ctx, "  ANA.L ")
+	if err != nil {
+		t.Fatalf("OperatorPasswordReset: %v", err)
+	}
+	if !expires.Equal(t0.Add(PasswordResetTTL)) {
+		t.Errorf("expires = %v, want 24h after now", expires)
+	}
+	if r, err := f.s.CheckPasswordReset(ctx, tok); err != nil || r.UserID != f.admin.ID {
+		t.Errorf("CheckPasswordReset = %+v, %v; want ana.l's link", r, err)
+	}
+	var n int
+	if err := f.s.db.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE action = 'user.password_reset' AND actor_id = ?1 AND target_id = ?1
+		AND json_extract(data, '$.via') = 'cli'`, f.admin.ID).Scan(&n); err != nil || n != 1 {
+		t.Errorf("audit rows = %d (%v), want 1 with via cli", n, err)
+	}
+	if err := f.s.db.QueryRow(`SELECT COUNT(*) FROM password_resets WHERE user_id = ?1 AND created_by = ?1`, f.admin.ID).Scan(&n); err != nil || n != 1 {
+		t.Errorf("reset rows = %d (%v), want 1 created by the user", n, err)
+	}
+
+	// A regular user's link from the command line: they are its actor too.
+	if _, _, err := f.s.OperatorPasswordReset(ctx, "leo_ec"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.db.QueryRow(`SELECT COUNT(*) FROM password_resets WHERE user_id = ?1 AND created_by = ?1`, f.user.ID).Scan(&n); err != nil || n != 1 {
+		t.Errorf("leo_ec's reset rows = %d (%v), want 1 created by leo_ec", n, err)
+	}
+	if _, _, err := f.s.OperatorPasswordReset(ctx, "ninguem"); !errors.Is(err, ErrUserNotFound) {
+		t.Errorf("unknown user: err = %v, want ErrUserNotFound", err)
+	}
+	if _, err := f.s.db.Exec(`UPDATE users SET banned_at = ? WHERE id = ?`, t0, f.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.s.OperatorPasswordReset(ctx, "leo_ec"); !errors.Is(err, ErrBanned) {
+		t.Errorf("banned user: err = %v, want ErrBanned", err)
+	}
 }
