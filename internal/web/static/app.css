@@ -734,3 +734,26 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   .dish-search, .dish-chips, .segmented, .sort-help, .dish-list, .empty { max-width: 720px; }
   .dish-chips { margin-left: 0; margin-right: 0; padding: 0; flex-wrap: wrap; }
 }
+
+/* Página do prato (SPEC §5, mockups B-prato e B-prato-poucas) */
+.back-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--touch); color: var(--ink); text-decoration: none; }
+.back-link svg { width: 18px; height: 18px; }
+.dish-head { margin-top: 4px; }
+.dish-head h1 { margin-top: 2px; }
+.dish-head .tag { display: block; margin: 6px 0 0; font-size: 14px; }
+.dish-card { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.dish-summary { display: flex; align-items: center; gap: 16px; }
+.dish-summary p { margin: 0; font-size: 14px; line-height: 1.5; }
+.dish-big { font: 700 var(--fs-score)/1 var(--font-display); color: var(--accent); }
+.dish-big.none { color: var(--muted); font-size: 40px; }
+.dish-card h2.label { margin: 4px 0 0; font-family: var(--font-body); font-weight: 400; }
+.bands { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bands li { display: grid; grid-template-columns: 36px 1fr 32px; align-items: center; gap: 10px; font-size: 13px; }
+.bands li > span:last-child { text-align: right; }
+.bar-0 { width: 0; }
+.section-title { margin: 28px 0 8px; font-size: var(--fs-h2); }
+.serving-avg { font: 700 18px var(--font-display); color: var(--accent); }
+.serving-avg.none { color: var(--muted); }
+.review .review-when { margin: 2px 0 0; font: 400 12px var(--font-body); }
+.dish-list li > a { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; color: var(--ink); text-decoration: none; }
+.dish-page { max-width: 720px; }

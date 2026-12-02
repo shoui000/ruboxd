@@ -43,7 +43,7 @@ func TestDishesPage(t *testing.T) {
 	f.exec(`INSERT INTO reviews (id, user_id, meal_id, menu_version_id, rating_x2, created_at, updated_at) VALUES (50, 50, 1, 2, 10, ?, ?), (51, 51, 1, 2, 4, ?, ?)`, at, at, at, at)
 	f.exec(`INSERT INTO review_item_ratings (review_id, component, dish_id, rating_x2) VALUES (50, 'prato_principal', 1, 10), (51, 'prato_principal', 1, 6)`)
 	page = flat(f.get(t, ana, "/pratos").Body.String())
-	if !strings.Contains(page, `<li><span class="dish-rank">1</span><span class="dish-main"><span class="label">Prato principal</span><span class="dish-name">Frango grelhado</span>`) ||
+	if !strings.Contains(page, `<li><a href="/pratos/1?componente=prato_principal"><span class="dish-rank">1</span><span class="dish-main"><span class="label">Prato principal</span><span class="dish-name">Frango grelhado</span>`) ||
 		!strings.Contains(page, `<span class="dish-avg">4,0</span><span class="muted small">3 aval.</span>`) {
 		t.Error("frango is not ranked first with 4,0 from 3 ratings")
 	}

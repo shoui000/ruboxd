@@ -41,6 +41,7 @@ type dishRow struct {
 	Score     string // "4,2", or "—"
 	Count     string // "38 aval.", "2 avaliações"
 	Ranked    bool
+	URL       string // the dish page in this component
 }
 
 // handleDishes shows the dish ranking: ?q= searches, ?componente= filters
@@ -113,7 +114,7 @@ func componentName(component, sectionTitle string) string {
 func dishRowFor(rk stats.Ranked) dishRow {
 	row := dishRow{
 		Rank: "–", Component: componentName(rk.Component, rk.SectionTitle), Name: rk.Name, Tags: rk.Tags,
-		Score: "—", Ranked: rk.Rank > 0,
+		Score: "—", Ranked: rk.Rank > 0, URL: dishURL(rk.DishID, rk.Component),
 	}
 	if rk.TimesServed == 1 {
 		row.Meta = "servido 1 vez"

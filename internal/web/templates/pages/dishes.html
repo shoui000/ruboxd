@@ -25,7 +25,7 @@
 {{- if .Rows}}
 <ol class="dish-list">
   {{- range .Rows}}
-  <li>
+  <li><a href="{{.URL}}">
     <span class="dish-rank">{{.Rank}}</span>
     <span class="dish-main">
       <span class="label">{{.Component}}</span>
@@ -36,7 +36,7 @@
       <span class="dish-avg{{if not .Ranked}} none{{end}}"{{if not .Ranked}} aria-label="sem média"{{end}}>{{.Score}}</span>
       <span class="muted small">{{.Count}}</span>
     </span>
-  </li>
+  </a></li>
   {{- end}}
 </ol>
 <p class="muted small sort-help">Pratos com menos de {{.MinRatings}} avaliações aparecem no fim, sem posição no ranking.</p>

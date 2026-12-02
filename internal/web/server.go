@@ -95,6 +95,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		}
 		if s.stats != nil {
 			s.mux.HandleFunc("GET /pratos", s.handleDishes)
+			s.mux.HandleFunc("GET /pratos/{id}", s.handleDish)
 		}
 		// The gate lets only admins reach /admin (SPEC §2).
 		s.mux.HandleFunc("GET /admin", s.handleAdmin)

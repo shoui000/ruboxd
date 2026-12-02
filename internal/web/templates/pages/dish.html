@@ -1,0 +1,60 @@
+{{define "main"}}
+{{- with .Data}}
+{{- $d := .Detail}}
+<div class="dish-page">
+<a class="back-link" href="/pratos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Pratos</a>
+<div class="dish-head">
+  <div class="label">{{.Component}}</div>
+  <h1>{{$d.Name}}</h1>
+  {{- with $d.Tags}}<p class="tag">{{range $i, $t := .}}{{if $i}} · {{end}}{{$t}}{{end}}</p>{{end}}
+  {{- with .Others}}
+  <p class="muted lede">Também servido como: {{range $i, $o := .}}{{if $i}}, {{end}}<a href="{{$o.URL}}">{{$o.Label}}</a>{{end}}</p>
+  {{- end}}
+</div>
+<section class="card dish-card" aria-label="Notas">
+  {{- if $d.Rank}}
+  <div class="dish-summary">
+    <div class="dish-big">{{.Score}}</div>
+    <p>média de <strong>{{$d.DishCount}} avaliações</strong> do prato<br>refeições com ele: <strong>{{.MealScore}}</strong><br>{{.RankText}}</p>
+  </div>
+  <h2 class="label">Distribuição das notas</h2>
+  <ul class="bands">
+    {{- range .Bands}}
+    <li><span class="muted">{{.Label}}</span><span class="bar" aria-hidden="true"><span class="bar-{{.Pct}}"></span></span><span>{{.N}}</span></li>
+    {{- end}}
+  </ul>
+  <p class="muted small">Meias estrelas contam na faixa de cima (4,5 entra em ★ 5).</p>
+  {{- else}}
+  <div class="dish-summary">
+    <div class="dish-big none" aria-hidden="true">—</div>
+    <p>{{if eq $d.DishCount 0}}Nenhuma avaliação até agora.{{else}}Só <strong>{{$d.DishCount}} {{if eq $d.DishCount 1}}avaliação{{else}}avaliações{{end}}</strong> até agora.{{end}} A média aparece a partir de {{.MinRatings}}, para uma nota só não decidir o ranking.</p>
+  </div>
+  {{- end}}
+</section>
+<h2 class="section-title">Quando foi servido</h2>
+<ol class="dish-list servings">
+  {{- range .Servings}}
+  <li>
+    <a href="{{.URL}}">
+      <span class="dish-main"><span><strong>{{.Date}}</strong> · {{.Meal}}</span><span class="dish-meta">{{.Note}}</span></span>
+      <span class="dish-score"><span class="serving-avg{{if eq .Score "—"}} none{{end}}">{{.Score}}</span><span class="muted small">{{.Count}}</span></span>
+    </a>
+  </li>
+  {{- end}}
+</ol>
+{{- with .Earlier}}<p class="muted small sort-help">{{if eq . 1}}E mais 1 vez antes disso.{{else}}E mais {{.}} vezes antes disso.{{end}}</p>{{end}}
+{{- with .Comments}}
+<h2 class="section-title">O que disseram</h2>
+<div class="review-list">
+  {{- range .}}
+  <article class="review">
+    <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota do prato: {{.Rating}}">★ {{.Rating}}</span></div>
+    <p>“{{.Comment}}”</p>
+    <p class="muted small review-when">{{.When}}</p>
+  </article>
+  {{- end}}
+</div>
+{{- end}}
+</div>
+{{- end}}
+{{end}}
