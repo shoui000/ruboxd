@@ -475,10 +475,26 @@ func TestSaveNoticeFollowsItsSource(t *testing.T) {
 			wantNotice: "",
 		},
 		{
-			name: "after the page clears it, RSS may announce again",
+			// The day page is the authority on cancellations (#33).
+			name: "RSS does not announce on a meal whose menu came from the page",
 			steps: []step{
 				{cancelled("Não haverá almoço."), SourceHTML, NoticeOnly},
 				{lunch("Peixe"), SourceHTML, NewVersion},
+				{cancelled("Aviso do feed"), SourceRSS, Superseded},
+			},
+			wantNotice: "",
+		},
+		{
+			name: "RSS announces on a meal whose menu came from the RSS",
+			steps: []step{
+				{lunch("Peixe"), SourceRSS, NewVersion},
+				{cancelled("Aviso do feed"), SourceRSS, NoticeOnly},
+			},
+			wantNotice: "Aviso do feed",
+		},
+		{
+			name: "RSS announces on a meal without a menu",
+			steps: []step{
 				{cancelled("Aviso do feed"), SourceRSS, NoticeOnly},
 			},
 			wantNotice: "Aviso do feed",

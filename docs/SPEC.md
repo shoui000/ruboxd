@@ -123,7 +123,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   - **exibido** na tela Hoje no lugar do cardápio, ou acima dele se ainda houver uma versão atual;
   - **limpo** quando uma importação traz pratos sem aviso. Uma importação sem pratos e sem aviso (corpo vazio) não mexe nele;
   - o aviso guarda a fonte que o gravou (`meals.notice_source`): uma fonte de prioridade menor (§3.4) nunca grava nem limpa
-    o aviso de uma maior. Depois de limpo, qualquer fonte pode avisar de novo.
+    o aviso de uma maior. Depois de limpo, qualquer fonte pode avisar de novo, menos o RSS numa refeição cujo cardápio
+    veio da página do dia ou de cima: a página é a autoridade sobre cancelamentos (decisão da #33).
 - Posts que não são cardápio (avisos de funcionamento) e cardápios só de Maruípe são ignorados e registrados no log.
 - Data: a do atributo `content` da página, convertida para America/Sao_Paulo; se faltar ou for inválida, a do título
   (`d/m/aa` ou `dd/mm/aaaa`).
