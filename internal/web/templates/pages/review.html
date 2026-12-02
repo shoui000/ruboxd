@@ -36,6 +36,23 @@
     {{- end}}
   </section>
   {{- end}}
+  <fieldset class="card companions">
+    <legend class="label">{{.CompanionsLabel}} (opcional)</legend>
+    <div class="chips">
+      {{- range .Companions}}
+      <label class="chip"><input type="checkbox" name="companhia" value="{{.}}" checked><span>@{{.}}</span></label>
+      {{- end}}
+      <input class="chip-add" type="text" name="companhia_nova" value="{{.CompanionsNew}}" list="usuarios" placeholder="+ marcar pessoa" aria-label="Marcar pessoa (username)" autocomplete="off" autocapitalize="none" spellcheck="false">
+    </div>
+    {{- if .Companions}}
+    <p class="muted small">Desmarque para tirar alguém.</p>
+    {{- end}}
+    <datalist id="usuarios">{{range .Taggable}}<option value="{{.}}">{{end}}</datalist>
+    <label class="extra">
+      <span>e mais pessoas sem conta</span>
+      <input type="number" name="sem_conta" value="{{.Extra}}" min="0" max="20" inputmode="numeric">
+    </label>
+  </fieldset>
   <label class="card field">
     <span>Comentário <span class="muted">(opcional)</span></span>
     <textarea name="comentario" rows="4" maxlength="2000">{{.Comment}}</textarea>
