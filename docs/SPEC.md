@@ -61,7 +61,8 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
   a tela diz para falar com o admin.
 - **Perfil**: quem convidou e desde quando, números pessoais (avaliações, média dada, % acompanhado), as marcações
   recebidas com o botão "Não estava" (desmarcar, §4), "com quem mais comeu" (§5), o atalho para os convites e as
-  próprias avaliações com o estado (validada, pendente) e o link para editar. "Sair da conta" é um POST.
+  próprias avaliações com o estado (validada, pendente) e o link para editar (as 50 mais recentes; "Ver avaliações
+  mais antigas" leva a `/perfil/avaliacoes`, 50 por página, paginadas pela data e refeição da última da página). "Sair da conta" é um POST.
   - "% acompanhado": das próprias reviews que contam (não invalidadas), quantas têm alguém marcado ou pessoas sem conta.
   - "Te marcaram": as 20 marcações recebidas mais recentes, cada uma com "Não estava" (`POST /marcacoes/{review}/desmarcar`).
   - "Com quem mais comeu": as 3 pessoas com mais refeições juntas, contando quem você marcou e quem marcou você, uma vez

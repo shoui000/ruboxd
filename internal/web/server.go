@@ -96,6 +96,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
 		if s.profiles != nil {
 			s.mux.HandleFunc("GET /perfil", s.handleProfile)
+			s.mux.HandleFunc("GET /perfil/avaliacoes", s.handleMyReviews)
 		}
 		if s.stats != nil {
 			s.mux.HandleFunc("GET /pratos", s.handleDishes)

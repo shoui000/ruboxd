@@ -52,17 +52,9 @@
 {{- end}}
 <h2 class="reviews-title">Minhas avaliações</h2>
 {{- if .Reviews}}
-{{- range .Reviews}}
-<article class="review">
-  <div class="review-head"><strong>{{.Title}}</strong><span class="review-rating" aria-label="nota: {{starsLabel .RatingX2}}">★ {{stars .RatingX2}}</span></div>
-  {{- with .Comment}}
-  <p>“{{.}}”</p>
-  {{- end}}
-  <div class="review-foot"><span>{{.Status}}</span><a href="/avaliar/{{.MealID}}">Editar</a></div>
-</article>
-{{- end}}
-{{- if .Truncated}}
-<p class="muted small">Mostrando as {{len .Reviews}} avaliações mais recentes.</p>
+{{- template "my-reviews" .Reviews}}
+{{- with .Older}}
+<p class="more-link"><a href="{{.}}">Ver avaliações mais antigas</a></p>
 {{- end}}
 {{- else}}
 <p class="muted">Você ainda não avaliou nenhuma refeição. Comece pela <a href="/">tela Hoje</a>.</p>

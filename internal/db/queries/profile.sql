@@ -66,3 +66,25 @@ FROM (
 GROUP BY username
 ORDER BY meals DESC, username
 LIMIT sqlc.arg(max_rows);
+
+-- The user's reviews older than a cursor (a meal date and the order of the
+-- meal in that day: 1 dinner, 2 lunch, 3 breakfast), in the same order as
+-- ListUserReviews, for "Ver avaliacoes mais antigas".
+-- name: ListUserReviewsBefore :many
+SELECT
+    r.meal_id,
+    m.date,
+    m.kind,
+    r.rating_x2,
+    r.comment,
+    r.status,
+    (SELECT COUNT(*) FROM review_likes l WHERE l.review_id = r.id) AS likes
+FROM reviews r
+JOIN meals m ON m.id = r.meal_id
+WHERE r.user_id = sqlc.arg(user_id)
+  AND (m.date < sqlc.arg(before_date)
+       OR (m.date = sqlc.arg(before_date)
+           AND CASE m.kind WHEN 'jantar' THEN 1 WHEN 'almoco' THEN 2 ELSE 3 END > CAST(sqlc.arg(before_rank) AS INTEGER)))
+ORDER BY m.date DESC,
+         CASE m.kind WHEN 'jantar' THEN 1 WHEN 'almoco' THEN 2 ELSE 3 END
+LIMIT sqlc.arg(max_rows);

@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -116,17 +115,49 @@ func TestProfilePageAdminWithoutReviews(t *testing.T) {
 	}
 }
 
-func TestProfilePageSaysWhenListIsCut(t *testing.T) {
+func TestProfileOlderReviews(t *testing.T) {
 	f := newLoginFixture(t)
 	leo := f.signUpLeo(t)
-	f.seedMeals(t, profile.MaxReviews)
+	f.seedMeals(t, profile.MaxReviews+2) // lunches from 12-01 back to 10-11
 	at := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
-	for i := range profile.MaxReviews {
+	for i := range profile.MaxReviews + 2 {
 		f.exec(`INSERT INTO reviews (user_id, meal_id, menu_version_id, rating_x2, created_at, updated_at) VALUES (?1, ?2, ?2, 6, ?3, ?3)`, leo, i+1, at)
 	}
-	body := f.get(t, f.signIn(t, "leo_ec", leoPassword), "/perfil").Body.String()
-	if want := fmt.Sprintf("Mostrando as %d avaliações mais recentes.", profile.MaxReviews); !strings.Contains(html.UnescapeString(body), want) {
-		t.Errorf("page lacks %q", want)
+	cookie := f.signIn(t, "leo_ec", leoPassword)
+	body := flat(f.get(t, cookie, "/perfil").Body.String())
+	link := `<p class="more-link"><a href="/perfil/avaliacoes?antes=2026-10-13.2">Ver avaliações mais antigas</a></p>`
+	if !strings.Contains(body, link) || strings.Count(body, `class="review-foot"`) != profile.MaxReviews {
+		t.Fatal("the profile does not list 50 reviews and link to the older ones")
+	}
+	page := flat(f.get(t, cookie, "/perfil/avaliacoes?antes=2026-10-13.2").Body.String())
+	for _, want := range []string{"<h1>Minhas avaliações</h1>", "Avaliações anteriores a 13 out.</p>", "<strong>Almoço de 12 out.</strong>", "<strong>Almoço de 11 out.</strong>"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("older page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, "more-link") || strings.Count(page, `class="review-foot"`) != 2 {
+		t.Error("the last page lists more than the 2 oldest or links further")
+	}
+	if !strings.Contains(flat(f.get(t, cookie, "/perfil/avaliacoes?antes=2026-01-01.1").Body.String()), "Não há avaliações mais antigas.") {
+		t.Error("an empty page lacks its message")
+	}
+	for _, bad := range []string{"", "?antes=x", "?antes=2026-10-13.9"} {
+		if code := f.get(t, cookie, "/perfil/avaliacoes"+bad).Code; code != http.StatusNotFound {
+			t.Errorf("%q = %d, want 404", bad, code)
+		}
+	}
+	if rec := f.get(t, nil, "/perfil/avaliacoes?antes=2026-10-13.2"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+		t.Errorf("without a session = %d", rec.Code)
+	}
+	// Exactly 50 reviews: no link.
+	g := newLoginFixture(t)
+	gleo := g.signUpLeo(t)
+	g.seedMeals(t, profile.MaxReviews)
+	for i := range profile.MaxReviews {
+		g.exec(`INSERT INTO reviews (user_id, meal_id, menu_version_id, rating_x2, created_at, updated_at) VALUES (?1, ?2, ?2, 6, ?3, ?3)`, gleo, i+1, at)
+	}
+	if strings.Contains(g.get(t, g.signIn(t, "leo_ec", leoPassword), "/perfil").Body.String(), "mais antigas") {
+		t.Error("50 reviews link to older ones")
 	}
 }
 

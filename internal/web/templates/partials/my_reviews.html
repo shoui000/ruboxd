@@ -1,0 +1,12 @@
+{{/* The user's own reviews on the Profile; the data is []web.profileReview. */}}
+{{define "my-reviews" -}}
+{{- range .}}
+<article class="review">
+  <div class="review-head"><strong>{{.Title}}</strong><span class="review-rating" aria-label="nota: {{starsLabel .RatingX2}}">★ {{stars .RatingX2}}</span></div>
+  {{- with .Comment}}
+  <p>“{{.}}”</p>
+  {{- end}}
+  <div class="review-foot"><span>{{.Status}}</span><a href="/avaliar/{{.MealID}}">Editar</a></div>
+</article>
+{{- end}}
+{{- end}}

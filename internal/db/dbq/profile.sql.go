@@ -221,3 +221,79 @@ func (q *Queries) ListUserReviews(ctx context.Context, arg ListUserReviewsParams
 	}
 	return items, nil
 }
+
+const listUserReviewsBefore = `-- name: ListUserReviewsBefore :many
+SELECT
+    r.meal_id,
+    m.date,
+    m.kind,
+    r.rating_x2,
+    r.comment,
+    r.status,
+    (SELECT COUNT(*) FROM review_likes l WHERE l.review_id = r.id) AS likes
+FROM reviews r
+JOIN meals m ON m.id = r.meal_id
+WHERE r.user_id = ?1
+  AND (m.date < ?2
+       OR (m.date = ?2
+           AND CASE m.kind WHEN 'jantar' THEN 1 WHEN 'almoco' THEN 2 ELSE 3 END > CAST(?3 AS INTEGER)))
+ORDER BY m.date DESC,
+         CASE m.kind WHEN 'jantar' THEN 1 WHEN 'almoco' THEN 2 ELSE 3 END
+LIMIT ?4
+`
+
+type ListUserReviewsBeforeParams struct {
+	UserID     int64
+	BeforeDate string
+	BeforeRank int64
+	MaxRows    int64
+}
+
+type ListUserReviewsBeforeRow struct {
+	MealID   int64
+	Date     string
+	Kind     string
+	RatingX2 int64
+	Comment  string
+	Status   string
+	Likes    int64
+}
+
+// The user's reviews older than a cursor (a meal date and the order of the
+// meal in that day: 1 dinner, 2 lunch, 3 breakfast), in the same order as
+// ListUserReviews, for "Ver avaliacoes mais antigas".
+func (q *Queries) ListUserReviewsBefore(ctx context.Context, arg ListUserReviewsBeforeParams) ([]ListUserReviewsBeforeRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUserReviewsBefore,
+		arg.UserID,
+		arg.BeforeDate,
+		arg.BeforeRank,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserReviewsBeforeRow{}
+	for rows.Next() {
+		var i ListUserReviewsBeforeRow
+		if err := rows.Scan(
+			&i.MealID,
+			&i.Date,
+			&i.Kind,
+			&i.RatingX2,
+			&i.Comment,
+			&i.Status,
+			&i.Likes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
