@@ -25,6 +25,7 @@
           <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
           <button type="submit">Gerar link de senha</button>
         </form>
+        <a href="/admin/usuarios/{{.ID}}/convites" aria-label="Convites de {{.Username}}">Convites</a>
         {{- if .CanBeBanned}}<a class="user-action" href="/admin/usuarios/{{.ID}}/banir" aria-label="Banir {{.Username}}">Banir</a>{{end}}
       </div>
     </details>

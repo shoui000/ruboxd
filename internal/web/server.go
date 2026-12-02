@@ -82,6 +82,8 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("GET /admin/usuarios/{id}/banir", s.handleBanPage)
 		s.mux.HandleFunc("POST /admin/usuarios/{id}/banir", s.handleBan)
 		s.mux.HandleFunc("POST /admin/usuarios/{id}/senha", s.handleCreateReset)
+		s.mux.HandleFunc("GET /admin/usuarios/{id}/convites", s.handleAdminInvites)
+		s.mux.HandleFunc("POST /admin/usuarios/{id}/convites/{invite}/revogar", s.handleAdminRevokeInvite)
 		s.mux.HandleFunc("GET /redefinir", s.handleResetPage)
 		s.mux.HandleFunc("POST /redefinir", s.handleReset)
 	}

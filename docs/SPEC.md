@@ -76,6 +76,8 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
     `admin`/`banido` e um menu por usuário: gerar link de redefinição de senha, revogar convites pendentes e banir.
   - **Banir** pede confirmação numa tela que lista as consequências (sessões encerradas, convites não usados revogados,
     convidados e avaliações mantidos) e exige um motivo, gravado no `audit_log`. O botão usa `--danger`.
+  - **Convites** (do menu) lista os convites do usuário com o estado de cada um; os que aguardam cadastro têm o botão
+    "Revogar", que age na hora (o convite não volta para a cota) e grava `invite.revoke` no `audit_log`.
   - **Pratos**: juntar duplicatas e editar o cardápio à mão (desenho fica para o M4).
 
 ## 3. Cardápio

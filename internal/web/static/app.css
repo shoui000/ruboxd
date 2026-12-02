@@ -568,6 +568,23 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .ban h1 { margin: 0; font-size: var(--fs-h2); font-weight: 700; }
 .ban ul { margin: 0; padding-left: 18px; line-height: 1.55; }
 .ban textarea { min-height: 88px; resize: vertical; }
+.invite-list form { margin: 0; flex: none; }
+.invite-confirm { flex: none; display: flex; align-items: center; gap: 8px; }
+.invite-confirm summary { list-style: none; display: flex; align-items: center; color: var(--muted); }
+.invite-confirm summary::-webkit-details-marker { display: none; }
+.invite-confirm .when-open, .invite-confirm[open] .when-closed { display: none; }
+.invite-confirm[open] .when-open { display: inline; }
+.invite-confirm:not([open]) summary { color: var(--danger); }
+.invite-revoke {
+  min-height: var(--touch);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 .btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 .btn-danger:hover { background: var(--danger); opacity: .9; }
 .cancel { align-self: center; color: var(--muted); text-underline-offset: 3px; }
