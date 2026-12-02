@@ -212,7 +212,10 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - **Companhia**
   - O usuário marca outros usuários. O rótulo depende da refeição: "tomou café com", "almoçou com", "jantou com".
   - Também pode informar `+N pessoas sem conta`.
-  - A pessoa marcada vê a marcação no perfil e pode se desmarcar.
+  - A pessoa marcada vê a marcação no perfil e pode se desmarcar ("Não estava"). Depois disso, o autor não consegue
+    marcá-la de novo naquela review (`review_companion_declines`); a review segue editável sem ela.
+  - Até 10 pessoas marcadas e de 0 a 20 sem conta. Username que não existe ou é de conta banida recusa a review e diz
+    quais nomes; marcar a si mesmo é ignorado. Os nomes podem vir com `@`, separados por vírgula ou espaço.
 
 Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invalid` (admin).
 

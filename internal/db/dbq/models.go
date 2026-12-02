@@ -105,6 +105,11 @@ type ReviewCompanion struct {
 	UserID   int64
 }
 
+type ReviewCompanionDecline struct {
+	ReviewID int64
+	UserID   int64
+}
+
 type ReviewItemRating struct {
 	ReviewID  int64
 	Component string
