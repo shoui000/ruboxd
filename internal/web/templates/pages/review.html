@@ -18,14 +18,32 @@
   {{- end}}
 </nav>
 {{- end}}
+{{- if .Different}}
+<p class="report-toggle"><a href="{{.CancelHref}}">Cancelar — comi o que estava no cardápio</a></p>
+{{- else}}
+<p class="report-toggle"><a href="{{.DifferentHref}}">Comeu algo diferente {{if .Versions}}das versões acima{{else}}do cardápio{{end}}?</a></p>
+{{- end}}
 <form class="review-form" method="post" action="/avaliar/{{.MealID}}">
   {{- with .Error}}
   <div class="form-error" role="alert"><span>{{.}}</span></div>
   {{- end}}
   <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
   <input type="hidden" name="versao" value="{{.VersionID}}">
+  {{- if .Different}}
+  <input type="hidden" name="diferente" value="1">
+  <fieldset class="report">
+    <legend class="muted small">Preencha só o que mudou. A avaliação fica pendente até um admin revisar.</legend>
+    {{- range .Report}}
+    <div class="report-row">
+      <input type="hidden" name="relato-{{.Index}}-componente" value="{{.Component}}">
+      <label class="report-field"><span class="muted">{{.Label}}</span><input type="text" name="relato-{{.Index}}-texto" value="{{.Text}}" maxlength="200" autocomplete="off"></label>
+      {{template "stars" .Input}}
+    </div>
+    {{- end}}
+  </fieldset>
+  {{- end}}
   <section class="card overall">{{template "stars" .Overall}}</section>
-  {{- if .Dishes}}
+  {{- if and .Dishes (not .Different)}}
   <section class="card dishes">
     <h2>Prato a prato <span class="muted">(opcional)</span></h2>
     {{- range .Dishes}}
@@ -57,7 +75,7 @@
     <span>Comentário <span class="muted">(opcional)</span></span>
     <textarea name="comentario" rows="4" maxlength="2000">{{.Comment}}</textarea>
   </label>
-  <button class="btn btn-block" type="submit">{{if .Editing}}Atualizar avaliação{{else}}Enviar avaliação{{end}}</button>
+  <button class="btn btn-block" type="submit">{{if .Different}}Enviar para revisão{{else if .Editing}}Atualizar avaliação{{else}}Enviar avaliação{{end}}</button>
 </form>
 {{- if .PhotosOn}}
 <section class="card photos" id="fotos" aria-labelledby="fotos-titulo">
