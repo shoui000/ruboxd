@@ -61,7 +61,7 @@
     <div class="review-list">
       {{- range .}}
       <article class="review">
-        <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota {{stars .RatingX2}}">★ {{stars .RatingX2}}</span></div>
+        <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota {{stars .RatingX2}}">★ {{stars .RatingX2}}</span>{{if $.Data.Admin}}<a class="review-moderate" href="/admin/avaliacoes/{{.ID}}" aria-label="Moderar a avaliação de {{.Username}}">Moderar</a>{{end}}</div>
         {{- with .Comment}}<p>“{{.}}”</p>{{end}}
         {{- if eq .Status "pending"}}<span class="pill off">aguardando revisão</span>{{else if eq .Status "invalid"}}<span class="pill off">fora das médias</span>{{end}}
       </article>

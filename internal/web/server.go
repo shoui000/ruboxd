@@ -71,6 +71,9 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		if s.reviews != nil {
 			s.mux.HandleFunc("GET /avaliar/{id}", s.handleReviewForm)
 			s.mux.HandleFunc("POST /avaliar/{id}", s.handleSaveReview)
+			// The gate lets only admins reach /admin (SPEC §2).
+			s.mux.HandleFunc("GET /admin/avaliacoes/{id}", s.handleModeratePage)
+			s.mux.HandleFunc("POST /admin/avaliacoes/{id}", s.handleModerate)
 		}
 		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
 		if s.profiles != nil {
