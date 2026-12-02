@@ -96,6 +96,112 @@ func (q *Queries) GetReviewForModeration(ctx context.Context, id int64) (GetRevi
 	return i, err
 }
 
+const listMealReports = `-- name: ListMealReports :many
+SELECT r.id AS review_id, u.username, s.component, s.raw_text
+FROM review_served_items s
+JOIN reviews r ON r.id = s.review_id
+JOIN users u ON u.id = r.user_id
+WHERE r.meal_id = ? AND r.served_different = 1 AND r.status <> 'invalid'
+ORDER BY u.username
+`
+
+type ListMealReportsRow struct {
+	ReviewID  int64
+	Username  string
+	Component string
+	RawText   string
+}
+
+// Reported dishes of the meal's reviews that still stand (not invalid), to
+// tell who else reported the same.
+func (q *Queries) ListMealReports(ctx context.Context, mealID int64) ([]ListMealReportsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMealReports, mealID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMealReportsRow{}
+	for rows.Next() {
+		var i ListMealReportsRow
+		if err := rows.Scan(
+			&i.ReviewID,
+			&i.Username,
+			&i.Component,
+			&i.RawText,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingReviews = `-- name: ListPendingReviews :many
+SELECT r.id, r.user_id, u.username, r.meal_id, m.date, m.kind, r.rating_x2, r.comment,
+       r.menu_version_id, v.version_no
+FROM reviews r
+JOIN users u ON u.id = r.user_id
+JOIN meals m ON m.id = r.meal_id
+JOIN menu_versions v ON v.id = r.menu_version_id
+WHERE r.status = 'pending'
+ORDER BY m.date, m.id, r.updated_at, r.id
+`
+
+type ListPendingReviewsRow struct {
+	ID            int64
+	UserID        int64
+	Username      string
+	MealID        int64
+	Date          string
+	Kind          string
+	RatingX2      int64
+	Comment       string
+	MenuVersionID int64
+	VersionNo     int64
+}
+
+// Pending reviews (a report of a different menu), oldest meal first, for
+// the admin's Pendentes tab.
+func (q *Queries) ListPendingReviews(ctx context.Context) ([]ListPendingReviewsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingReviews)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPendingReviewsRow{}
+	for rows.Next() {
+		var i ListPendingReviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Username,
+			&i.MealID,
+			&i.Date,
+			&i.Kind,
+			&i.RatingX2,
+			&i.Comment,
+			&i.MenuVersionID,
+			&i.VersionNo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsersForAdmin = `-- name: ListUsersForAdmin :many
 SELECT
     u.id,
@@ -174,4 +280,26 @@ func (q *Queries) RevokeUsableInvitesOf(ctx context.Context, arg RevokeUsableInv
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setReviewModerated = `-- name: SetReviewModerated :exec
+UPDATE reviews SET status = ?1, moderated_by = ?2, moderated_at = ?3
+WHERE id = ?4
+`
+
+type SetReviewModeratedParams struct {
+	Status      string
+	ModeratedBy sql.NullInt64
+	ModeratedAt sql.NullTime
+	ID          int64
+}
+
+func (q *Queries) SetReviewModerated(ctx context.Context, arg SetReviewModeratedParams) error {
+	_, err := q.db.ExecContext(ctx, setReviewModerated,
+		arg.Status,
+		arg.ModeratedBy,
+		arg.ModeratedAt,
+		arg.ID,
+	)
+	return err
 }
