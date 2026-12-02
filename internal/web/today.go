@@ -1,6 +1,7 @@
 package web
 
 import (
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/scraper"
+	"github.com/shoui000/ruboxd/internal/stats"
 	"github.com/shoui000/ruboxd/internal/today"
 )
 
@@ -27,7 +29,22 @@ type todayData struct {
 	Prev, Next string       // YYYY-MM-DD of the neighbour days
 	IsToday    bool
 	Admin      bool // each review links to its moderation page
+	// WeekTop is "Destaques da semana" (desktop only, SPEC §11.3): the best
+	// dishes of the week of the day shown. TopOn is false
+	// without statistics.
+	TopOn      bool
+	WeekTop    []weekTopRow
+	MinRatings int
 }
+
+// weekTopRow is a dish of "Destaques da semana".
+type weekTopRow struct {
+	Name, URL, Score string
+	Pct              int // bar width: the average out of 5 stars, in steps of 10
+}
+
+// weekTopShown is how many dishes "Destaques da semana" lists.
+const weekTopShown = 5
 
 // handleToday shows a day (?dia=YYYY-MM-DD, default today) with the meal in
 // ?refeicao= selected (default: Day.Current).
@@ -59,6 +76,23 @@ func (s *Server) handleToday(w http.ResponseWriter, r *http.Request) {
 		Next:      t.AddDate(0, 0, 1).Format(meals.DateLayout),
 		IsToday:   date == meals.Today(now),
 		Admin:     isAdmin(r),
+	}
+	if s.stats != nil {
+		// Future meals have no reviews (they open at the meal), so the week
+		// of a later day just stops at what exists.
+		until := date
+		top, err := s.stats.WeekTop(r.Context(), until, weekTopShown)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.TopOn, d.MinRatings = true, stats.MinRatings
+		for _, w := range top {
+			d.WeekTop = append(d.WeekTop, weekTopRow{
+				Name: w.Name, URL: dishURL(w.DishID, w.Component), Score: formatAvgStars(w.X2()),
+				Pct: int(math.Round(w.X2())) * 10,
+			})
+		}
 	}
 	p := s.pageFor(r, "Hoje", "hoje")
 	p.Data = d

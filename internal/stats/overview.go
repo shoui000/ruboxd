@@ -125,6 +125,29 @@ func (r *Reader) Overview(ctx context.Context, until string) (Overview, error) {
 // MinRatings ratings; rows come oldest first. Ties go to the dish with more
 // ratings, then by name; the worst is never the best dish itself.
 func weekDishes(rows []dbq.ListDishRatingsBetweenRow) (best, worst *WeekDish) {
+	ok := rankWeek(rows)
+	if len(ok) == 0 {
+		return nil, nil
+	}
+	best = ok[0]
+	if len(ok) == 1 {
+		return best, nil
+	}
+	tie := func(a, b *WeekDish) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name), cmp.Compare(a.Component, b.Component))
+	}
+	slices.SortFunc(ok, func(a, b *WeekDish) int { return cmp.Or(cmp.Compare(a.X2(), b.X2()), tie(a, b)) })
+	// With equal averages the tie order would pick the best again.
+	if ok[0] == best {
+		return best, ok[1]
+	}
+	return best, ok[0]
+}
+
+// rankWeek folds the ratings per component and dish and orders those with
+// at least MinRatings, best first: ties go to more ratings, then to the
+// name.
+func rankWeek(rows []dbq.ListDishRatingsBetweenRow) []*WeekDish {
 	type key struct {
 		component string
 		dish      int64
@@ -146,21 +169,29 @@ func weekDishes(rows []dbq.ListDishRatingsBetweenRow) (best, worst *WeekDish) {
 			ok = append(ok, d)
 		}
 	}
-	if len(ok) == 0 {
-		return nil, nil
+	slices.SortFunc(ok, func(a, b *WeekDish) int {
+		return cmp.Or(cmp.Compare(b.X2(), a.X2()), cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name), cmp.Compare(a.Component, b.Component))
+	})
+	return ok
+}
+
+// WeekTop returns the n best dishes of the week of until (Monday to until,
+// YYYY-MM-DD), with at least MinRatings dish-by-dish ratings each: the
+// "Destaques da semana" of the Today page (SPEC §11.3).
+func (r *Reader) WeekTop(ctx context.Context, until string, n int) ([]WeekDish, error) {
+	end, err := time.Parse(meals.DateLayout, until)
+	if err != nil {
+		return nil, fmt.Errorf("week top until %q: %w", until, err)
 	}
-	tie := func(a, b *WeekDish) int {
-		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name), cmp.Compare(a.Component, b.Component))
+	monday := end.AddDate(0, 0, -int((end.Weekday()+6)%7))
+	rows, err := dbq.New(r.db).ListDishRatingsBetween(ctx, dbq.ListDishRatingsBetweenParams{FromDate: monday.Format(meals.DateLayout), ToDate: until})
+	if err != nil {
+		return nil, fmt.Errorf("week top: %w", err)
 	}
-	slices.SortFunc(ok, func(a, b *WeekDish) int { return cmp.Or(cmp.Compare(b.X2(), a.X2()), tie(a, b)) })
-	best = ok[0]
-	if len(ok) == 1 {
-		return best, nil
+	ranked := rankWeek(rows)
+	out := make([]WeekDish, 0, min(n, len(ranked)))
+	for _, d := range ranked[:min(n, len(ranked))] {
+		out = append(out, *d)
 	}
-	slices.SortFunc(ok, func(a, b *WeekDish) int { return cmp.Or(cmp.Compare(a.X2(), b.X2()), tie(a, b)) })
-	// With equal averages the tie order would pick the best again.
-	if ok[0] == best {
-		return best, ok[1]
-	}
-	return best, ok[0]
+	return out, nil
 }

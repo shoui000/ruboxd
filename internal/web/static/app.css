@@ -803,3 +803,15 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .pending-actions { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; }
 .btn-plain { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .btn-plain:hover { background: var(--paper); }
+
+/* Destaques da semana na tela Hoje: só no desktop (SPEC §11.3, mockup B-desktop-hoje) */
+.week-top { display: none; }
+@media (min-width: 960px) {
+  .week-top { display: flex; flex-direction: column; gap: 4px; max-width: 380px; margin-top: 24px; padding: 20px; }
+  .week-top h2 { margin: 0; font-size: var(--fs-h2); }
+  .week-top > p { margin: 0 0 8px; }
+  .week-top-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .week-top-line { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .week-top-line strong { color: var(--accent); }
+  .week-top-more { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent); }
+}
