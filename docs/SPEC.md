@@ -62,6 +62,10 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
 - **Perfil**: quem convidou e desde quando, números pessoais (avaliações, média dada, % acompanhado), as marcações
   recebidas com o botão "Não estava" (desmarcar, §4), "com quem mais comeu" (§5), o atalho para os convites e as
   próprias avaliações com o estado (validada, pendente) e o link para editar. "Sair da conta" é um POST.
+  - "% acompanhado": das próprias reviews que contam (não invalidadas), quantas têm alguém marcado ou pessoas sem conta.
+  - "Te marcaram": as 20 marcações recebidas mais recentes, cada uma com "Não estava" (`POST /marcacoes/{review}/desmarcar`).
+  - "Com quem mais comeu": as 3 pessoas com mais refeições juntas, contando quem você marcou e quem marcou você, uma vez
+    por refeição; a barra é relativa à primeira.
 - **Moderação (admin)**: revogar convites, apagar comentários/fotos/reviews, banir usuários.
   - Banir encerra as sessões do usuário e **revoga os convites dele ainda não usados** (os expirados ficam como estão).
     Exige um motivo (até 500 caracteres), gravado no `audit_log`. Admin não bane a si mesmo nem outro admin;

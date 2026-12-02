@@ -14,8 +14,12 @@ import (
 	"github.com/shoui000/ruboxd/internal/scraper"
 )
 
-// MaxReviews is how many of the user's reviews the page lists.
-const MaxReviews = 50
+// How many items the page lists.
+const (
+	MaxReviews    = 50 // the user's own reviews
+	MaxTags       = 20 // tags received ("Te marcaram")
+	MaxCompanions = 3  // "Com quem mais comeu"
+)
 
 // Profile is the Profile page of one user.
 type Profile struct {
@@ -25,6 +29,26 @@ type Profile struct {
 	ReviewCount int64     // reviews not invalidated by an admin
 	AvgX2       float64   // their average, rating_x2; 0 without reviews
 	Reviews     []Review  // newest meal first, at most MaxReviews
+	// Accompanied counts the reviews (not invalidated) with someone tagged
+	// or people without an account; with ReviewCount it gives the "%
+	// acompanhado".
+	Accompanied int64
+	Tags        []Tag       // tags received, newest meal first
+	EatenWith   []Companion // who they ate with most
+}
+
+// Tag is a review of someone else that tagged the user.
+type Tag struct {
+	ReviewID int64
+	Author   string
+	Date     string // YYYY-MM-DD, local
+	Kind     scraper.Kind
+}
+
+// Companion is someone the user ate with, and in how many meals.
+type Companion struct {
+	Username string
+	Meals    int64
 }
 
 // Review is one of the user's own reviews.
@@ -60,6 +84,23 @@ func (r *Reader) Load(ctx context.Context, user dbq.User) (Profile, error) {
 	}
 	p.ReviewCount = stats.ReviewCount
 	p.AvgX2 = stats.AvgRatingX2.Float64
+	if p.Accompanied, err = q.CountAccompaniedReviews(ctx, user.ID); err != nil {
+		return Profile{}, fmt.Errorf("accompanied reviews of user %d: %w", user.ID, err)
+	}
+	tags, err := q.ListTagsOfUser(ctx, dbq.ListTagsOfUserParams{UserID: user.ID, MaxRows: MaxTags})
+	if err != nil {
+		return Profile{}, fmt.Errorf("tags of user %d: %w", user.ID, err)
+	}
+	for _, t := range tags {
+		p.Tags = append(p.Tags, Tag{ReviewID: t.ReviewID, Author: t.Author, Date: t.Date, Kind: scraper.Kind(t.Kind)})
+	}
+	top, err := q.ListTopCompanions(ctx, dbq.ListTopCompanionsParams{UserID: user.ID, MaxRows: MaxCompanions})
+	if err != nil {
+		return Profile{}, fmt.Errorf("companions of user %d: %w", user.ID, err)
+	}
+	for _, c := range top {
+		p.EatenWith = append(p.EatenWith, Companion{Username: c.Username, Meals: c.Meals})
+	}
 	rows, err := q.ListUserReviews(ctx, dbq.ListUserReviewsParams{UserID: user.ID, MaxRows: MaxReviews})
 	if err != nil {
 		return Profile{}, fmt.Errorf("list reviews of user %d: %w", user.ID, err)

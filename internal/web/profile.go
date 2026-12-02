@@ -1,13 +1,19 @@
 package web
 
 import (
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/profile"
+	"github.com/shoui000/ruboxd/internal/reviews"
+	"github.com/shoui000/ruboxd/internal/scraper"
 	"github.com/shoui000/ruboxd/internal/today"
 )
 
@@ -24,6 +30,35 @@ type profileData struct {
 	// Truncated tells the list stopped at profile.MaxReviews.
 	// TODO(#102): paginate instead.
 	Truncated bool
+	// Companions (SPEC §2, §4): the "acompanhado" share ("62%", "" without
+	// reviews), the tags received and who they ate with most.
+	Accompanied string
+	Tags        []profileTag
+	EatenWith   []profileFriend
+}
+
+// profileTag is a tag received: "leo_ec almoçou com você".
+type profileTag struct {
+	ReviewID int64
+	Author   string
+	Verb     string // "almoçou"
+	When     string // "almoço de 30 nov."
+}
+
+// profileFriend is a line of "Com quem mais comeu"; Pct sizes its bar
+// against the first one, in steps of 10 (a CSS class: the CSP has no
+// inline styles).
+type profileFriend struct {
+	Username string
+	Meals    int64
+	Pct      int64
+}
+
+// tagVerbs say what the author did with the user, by meal.
+var tagVerbs = map[scraper.Kind]string{
+	scraper.Desjejum: "tomou café",
+	scraper.Almoco:   "almoçou",
+	scraper.Jantar:   "jantou",
 }
 
 type profileReview struct {
@@ -100,6 +135,23 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		Admin:       user.Role == accounts.RoleAdmin,
 		Truncated:   len(p.Reviews) == profile.MaxReviews,
 	}
+	if p.ReviewCount > 0 {
+		d.Accompanied = fmt.Sprintf("%d%%", (p.Accompanied*100+p.ReviewCount/2)/p.ReviewCount)
+	}
+	for _, tg := range p.Tags {
+		t, err := time.ParseInLocation(meals.DateLayout, tg.Date, meals.Location)
+		if err != nil {
+			s.serverError(w, r, fmt.Errorf("tag on review %d: %w", tg.ReviewID, err))
+			return
+		}
+		d.Tags = append(d.Tags, profileTag{
+			ReviewID: tg.ReviewID, Author: tg.Author, Verb: tagVerbs[tg.Kind],
+			When: strings.ToLower(today.KindLabel(tg.Kind)) + " de " + shortDate(t),
+		})
+	}
+	for _, c := range p.EatenWith {
+		d.EatenWith = append(d.EatenWith, profileFriend{Username: c.Username, Meals: c.Meals, Pct: max(10, (c.Meals*10+p.EatenWith[0].Meals/2)/p.EatenWith[0].Meals*10)})
+	}
 	for _, rv := range p.Reviews {
 		t, err := time.ParseInLocation(meals.DateLayout, rv.Date, meals.Location)
 		if err != nil {
@@ -117,4 +169,26 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 	pg := s.pageFor(r, "Perfil", "perfil")
 	pg.Data = d
 	s.page(w, r, http.StatusOK, "profile", pg)
+}
+
+// handleUntag removes the user's own tag from a review ("Não estava") and
+// goes back to the profile.
+func (s *Server) handleUntag(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.handleNotFound(w, r)
+		return
+	}
+	user := userFrom(r)
+	err = s.reviews.Untag(r.Context(), user.ID, id)
+	switch {
+	case errors.Is(err, reviews.ErrNotTagged):
+		s.handleNotFound(w, r)
+		return
+	case err != nil:
+		s.serverError(w, r, err)
+		return
+	}
+	s.log.InfoContext(r.Context(), "companion tag removed", slog.Int64("user_id", user.ID), slog.Int64("review_id", id))
+	http.Redirect(w, r, "/perfil#marcacoes", http.StatusSeeOther)
 }

@@ -10,6 +10,22 @@ import (
 	"database/sql"
 )
 
+const countAccompaniedReviews = `-- name: CountAccompaniedReviews :one
+SELECT COUNT(*)
+FROM reviews r
+WHERE r.user_id = ? AND r.status <> 'invalid'
+  AND (r.extra_companions > 0 OR EXISTS (SELECT 1 FROM review_companions c WHERE c.review_id = r.id))
+`
+
+// Reviews (not invalidated) in which the user ate with someone: a tagged
+// user or people without an account. For the "acompanhado" percentage.
+func (q *Queries) CountAccompaniedReviews(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAccompaniedReviews, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getUserReviewStats = `-- name: GetUserReviewStats :one
 
 SELECT
@@ -32,6 +48,114 @@ func (q *Queries) GetUserReviewStats(ctx context.Context, userID int64) (GetUser
 	var i GetUserReviewStatsRow
 	err := row.Scan(&i.ReviewCount, &i.AvgRatingX2)
 	return i, err
+}
+
+const listTagsOfUser = `-- name: ListTagsOfUser :many
+SELECT r.id AS review_id, u.username AS author, m.date, m.kind
+FROM review_companions c
+JOIN reviews r ON r.id = c.review_id
+JOIN users u ON u.id = r.user_id
+JOIN meals m ON m.id = r.meal_id
+WHERE c.user_id = ?1
+ORDER BY m.date DESC,
+         CASE m.kind WHEN 'jantar' THEN 1 WHEN 'almoco' THEN 2 ELSE 3 END
+LIMIT ?2
+`
+
+type ListTagsOfUserParams struct {
+	UserID  int64
+	MaxRows int64
+}
+
+type ListTagsOfUserRow struct {
+	ReviewID int64
+	Author   string
+	Date     string
+	Kind     string
+}
+
+// Tags the user received ("Te marcaram"), newest meal first.
+func (q *Queries) ListTagsOfUser(ctx context.Context, arg ListTagsOfUserParams) ([]ListTagsOfUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTagsOfUser, arg.UserID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTagsOfUserRow{}
+	for rows.Next() {
+		var i ListTagsOfUserRow
+		if err := rows.Scan(
+			&i.ReviewID,
+			&i.Author,
+			&i.Date,
+			&i.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTopCompanions = `-- name: ListTopCompanions :many
+SELECT username, COUNT(DISTINCT meal_id) AS meals
+FROM (
+    SELECT u.username AS username, r.meal_id AS meal_id
+    FROM reviews r
+    JOIN review_companions c ON c.review_id = r.id
+    JOIN users u ON u.id = c.user_id
+    WHERE r.user_id = ?1
+    UNION ALL
+    SELECT u.username AS username, r.meal_id AS meal_id
+    FROM review_companions c
+    JOIN reviews r ON r.id = c.review_id
+    JOIN users u ON u.id = r.user_id
+    WHERE c.user_id = ?1
+) AS together
+GROUP BY username
+ORDER BY meals DESC, username
+LIMIT ?2
+`
+
+type ListTopCompanionsParams struct {
+	UserID  int64
+	MaxRows int64
+}
+
+type ListTopCompanionsRow struct {
+	Username string
+	Meals    int64
+}
+
+// People the user ate with most, counted in meals: whom they tagged and who
+// tagged them, once per meal.
+func (q *Queries) ListTopCompanions(ctx context.Context, arg ListTopCompanionsParams) ([]ListTopCompanionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTopCompanions, arg.UserID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTopCompanionsRow{}
+	for rows.Next() {
+		var i ListTopCompanionsRow
+		if err := rows.Scan(&i.Username, &i.Meals); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listUserReviews = `-- name: ListUserReviews :many
