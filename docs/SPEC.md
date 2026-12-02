@@ -96,7 +96,10 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
     "Revogar", que age na hora (o convite não volta para a cota) e grava `invite.revoke` no `audit_log`.
   - **Pratos** (`/admin/pratos`): juntar duplicatas (§3.5). Dois `<select>` com todos os pratos ("Prato que sai" e
     "Juntar em"), uma página de confirmação que lista as consequências (não dá para desfazer) e, depois, a página do
-    prato que fica. Editar o cardápio à mão também fica nesta aba.
+    prato que fica. Editar o cardápio à mão também fica nesta aba (dia + refeição, ou o link "Editar cardápio" na página
+    da refeição): um campo com um prato por linha, `Componente: Prato (tags)`, já preenchido com o cardápio atual, e o
+    aviso. Seção desconhecida se escreve `Outro (Título): prato`; componente com erro de digitação é recusado com o
+    número da linha. Salva com fonte `admin` (§3.4), até 40 pratos, e vai para o `audit_log` (`menu.edit`).
 
 ## 3. Cardápio
 

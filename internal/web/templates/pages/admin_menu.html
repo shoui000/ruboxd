@@ -1,0 +1,29 @@
+{{define "main"}}
+<div class="admin">
+<div class="admin-head">
+  <a class="back" href="/admin/pratos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Pratos</a>
+  <span class="pill">admin</span>
+</div>
+{{- with .Data}}
+<div class="kicker">Editar cardápio</div>
+<h1>{{.Title}}</h1>
+{{- with .Saved}}<p class="form-ok" role="status">{{.}} <a href="{{$.Data.Back}}">Ver na tela Hoje</a></p>{{end}}
+{{- with .Error}}<div class="form-error" role="alert"><span>{{.}}</span></div>{{end}}
+<form class="card menu-edit" method="post" action="/admin/cardapio">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <input type="hidden" name="dia" value="{{.Date}}">
+  <input type="hidden" name="refeicao" value="{{.Kind}}">
+  <label class="field">
+    <span>Pratos <span class="muted">(um por linha: “Prato principal: Frango grelhado (sem lactose)”)</span></span>
+    <textarea name="cardapio" rows="12" spellcheck="false">{{.Text}}</textarea>
+  </label>
+  <p class="muted small">Componentes: Pão, Complemento, Bebida, Suco, Fruta, Salada, Prato principal, Opção, Acompanhamento, Guarnição, Sobremesa. Para outra seção, use “Outro (Título): prato”. Salvar cria uma versão nova (fonte admin), que a leitura do site não substitui.</p>
+  <label class="field">
+    <span>Aviso <span class="muted">(opcional, ex.: refeição cancelada)</span></span>
+    <textarea name="aviso" rows="2" maxlength="2000">{{.Notice}}</textarea>
+  </label>
+  <button class="btn btn-block" type="submit">Salvar cardápio</button>
+</form>
+{{- end}}
+</div>
+{{end}}
