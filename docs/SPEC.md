@@ -212,6 +212,12 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - **"Foi servido algo diferente"**
   - O usuário marca a opção e informa o que foi servido em cada componente (texto livre com sugestões de pratos já conhecidos).
   - A review fica com status `pending` e **não entra nas estatísticas**.
+  - O relato vai em `review_served_items`: componente, texto (até 200 caracteres, no máximo 20 pratos) e a nota prato a
+    prato daquele prato, se houver. O texto é ligado ao prato conhecido de mesma chave (ou alias); prato que o site não
+    conhece fica sem `dish_id`. As notas prato a prato da versão escolhida são descartadas, porque não foi isso que a
+    pessoa comeu.
+  - Editar a review refaz o status: com relato, `pending`; sem relato, `valid`. Uma review `invalid` continua `invalid`
+    (só o admin muda isso). Por isso, uma review validada pelo admin que é editada mantendo o relato volta para a fila.
   - O admin pode:
     - `valid`: conta nas estatísticas usando os itens relatados;
     - `invalid`: continua visível, mas fica fora das estatísticas;
