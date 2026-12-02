@@ -18,6 +18,7 @@
 </nav>
 <div class="meals">
   {{- range .Day.Meals}}
+  {{- $kind := .Kind}}
   <div class="meal{{if eq .Kind $d.Selected}} is-selected{{end}}">
     <section class="card menu" aria-labelledby="menu-{{.Kind}}">
       <div class="menu-head">
@@ -63,6 +64,7 @@
       <article class="review">
         <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota: {{starsLabel .RatingX2}}">★ {{stars .RatingX2}}</span>{{if $.Data.Admin}}<a class="review-moderate" href="/admin/avaliacoes/{{.ID}}" aria-label="Moderar a avaliação de {{.Username}}">Moderar</a>{{end}}</div>
         {{- with .Comment}}<p>“{{.}}”</p>{{end}}
+        {{- with companionLine $kind .Companions .Extra}}<p class="review-with muted small">{{.}}</p>{{end}}
         {{- $author := .Username}}
         {{- with .Photos}}
         <ul class="review-photos">

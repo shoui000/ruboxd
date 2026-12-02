@@ -45,7 +45,7 @@ ORDER BY mi.position;
 -- Recent reviews of a meal for the Today page, newest first. Pending and
 -- invalid reviews stay visible (docs/SPEC.md section 4) but are marked.
 -- name: ListMealReviews :many
-SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at
+SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at, r.extra_companions
 FROM reviews r
 JOIN users u ON u.id = r.user_id
 WHERE r.meal_id = ?
@@ -62,3 +62,12 @@ FROM review_photos p
 JOIN reviews r ON r.id = p.review_id
 WHERE r.meal_id = ?
 ORDER BY p.id;
+
+-- Companions of a meal's reviews, for the "almocou com" line.
+-- name: ListMealReviewCompanions :many
+SELECT c.review_id, u.username
+FROM review_companions c
+JOIN reviews r ON r.id = c.review_id
+JOIN users u ON u.id = c.user_id
+WHERE r.meal_id = ?
+ORDER BY u.username;

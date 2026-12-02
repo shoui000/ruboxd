@@ -429,6 +429,8 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   - Ao abrir, mostra os campos por componente numa lista compacta com borda à esquerda e um aviso pequeno de que a avaliação fica pendente.
   - O botão de enviar passa a dizer "Enviar para revisão".
 - **Companhia**: chips `@usuario` removíveis, um botão "+ marcar pessoa" tracejado em `--accent` e um contador "+N pessoas sem conta".
+  Sem JavaScript: cada chip é um checkbox marcado (desmarcar tira a pessoa), "+ marcar pessoa" é um campo com sugestões
+  (`datalist`) que aceita vários nomes, e o contador é um campo numérico de 0 a 20.
 - **Fotos**: grade de 3 espaços quadrados, sendo o de adicionar tracejado em `--accent`.
 - **Botão principal**: pílula em `--accent`, texto branco e 52px de altura no celular.
 - **Campo de texto**: rótulo em cima no estilo dos rótulos de componente (11px, maiúsculas, `--muted`), input de 48px com
@@ -458,7 +460,7 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   `--accent`; estados encerrados (usado, expirado, revogado) em `--surface` com borda `--line` e texto `--muted`.
 - **Segredo mostrado uma vez** (link de convite, link de redefinição): card `--accent-soft` com borda `--accent`, campo
   somente leitura em fonte monoespaçada, botão de copiar e o aviso em negrito de que o link não aparece de novo.
-- **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
+- **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …" ("almoçou com @ana.l, @bia_m e mais 2 pessoas"; só pessoas sem conta: "almoçou com 2 pessoas sem conta"). A foto aparece como miniatura à esquerda.
 
 ### 11.3 Layout
 - **Celular (padrão, mobile first)**:

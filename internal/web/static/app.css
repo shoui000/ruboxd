@@ -655,3 +655,16 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .bar-80 { width: 80%; }
 .bar-90 { width: 90%; }
 .bar-100 { width: 100%; }
+.review-with { margin: 4px 0 0; }
+
+/* Companions on the review form (SPEC §4, §11: chips and "+ marcar pessoa") */
+.companions { border: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.companions legend { float: left; width: 100%; padding: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); font-size: var(--fs-small); cursor: pointer; }
+.chip input { accent-color: var(--accent); }
+.chip:has(input:not(:checked)) { color: var(--muted); text-decoration: line-through; }
+.chip-add { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px dashed var(--accent); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-small); min-width: 10em; }
+.chip-add::placeholder { color: var(--accent); }
+.extra { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-small); }
+.extra input { width: 5em; min-height: var(--touch); text-align: center; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); font: inherit; }
