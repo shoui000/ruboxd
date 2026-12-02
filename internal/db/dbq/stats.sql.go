@@ -8,7 +8,51 @@ package dbq
 import (
 	"context"
 	"database/sql"
+	"time"
 )
+
+const countDishRatings = `-- name: CountDishRatings :many
+SELECT rir.rating_x2, COUNT(*) AS n
+FROM review_item_ratings rir
+JOIN reviews r ON r.id = rir.review_id AND r.status = 'valid'
+WHERE rir.dish_id = ?1 AND rir.component = ?2
+GROUP BY rir.rating_x2
+`
+
+type CountDishRatingsParams struct {
+	DishID    int64
+	Component string
+}
+
+type CountDishRatingsRow struct {
+	RatingX2 int64
+	N        int64
+}
+
+// How many valid dish-by-dish ratings of a dish in a component gave each
+// rating_x2, for the distribution.
+func (q *Queries) CountDishRatings(ctx context.Context, arg CountDishRatingsParams) ([]CountDishRatingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, countDishRatings, arg.DishID, arg.Component)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountDishRatingsRow{}
+	for rows.Next() {
+		var i CountDishRatingsRow
+		if err := rows.Scan(&i.RatingX2, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const listDishAppearances = `-- name: ListDishAppearances :many
 
@@ -61,6 +105,63 @@ func (q *Queries) ListDishAppearances(ctx context.Context, until string) ([]List
 			&i.NormKey,
 			&i.MealID,
 			&i.Date,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDishComments = `-- name: ListDishComments :many
+SELECT r.id, u.username, rir.rating_x2, r.comment, m.date, m.kind
+FROM review_item_ratings rir
+JOIN reviews r ON r.id = rir.review_id AND r.status = 'valid' AND r.comment <> ''
+JOIN users u ON u.id = r.user_id
+JOIN meals m ON m.id = r.meal_id
+WHERE rir.dish_id = ?1 AND rir.component = ?2
+ORDER BY m.date DESC, r.updated_at DESC, r.id DESC
+LIMIT ?3
+`
+
+type ListDishCommentsParams struct {
+	DishID    int64
+	Component string
+	MaxRows   int64
+}
+
+type ListDishCommentsRow struct {
+	ID       int64
+	Username string
+	RatingX2 int64
+	Comment  string
+	Date     string
+	Kind     string
+}
+
+// Recent valid reviews with a comment that rated a dish in a component.
+func (q *Queries) ListDishComments(ctx context.Context, arg ListDishCommentsParams) ([]ListDishCommentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDishComments, arg.DishID, arg.Component, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDishCommentsRow{}
+	for rows.Next() {
+		var i ListDishCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.RatingX2,
+			&i.Comment,
+			&i.Date,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}
@@ -153,6 +254,79 @@ func (q *Queries) ListDishRatingStats(ctx context.Context) ([]ListDishRatingStat
 			&i.Component,
 			&i.DishID,
 			&i.RatingCount,
+			&i.AvgRatingX2,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDishServings = `-- name: ListDishServings :many
+SELECT m.id AS meal_id, m.date, m.kind,
+       v.version_no, v.is_current, v.created_at AS version_created_at,
+       (SELECT COUNT(*) FROM menu_versions v2 WHERE v2.meal_id = m.id) AS version_count,
+       (SELECT COUNT(*) FROM reviews r
+        WHERE r.meal_id = m.id AND r.status = 'valid') AS review_count,
+       (SELECT AVG(r.rating_x2) FROM reviews r
+        WHERE r.meal_id = m.id AND r.status = 'valid') AS avg_rating_x2
+FROM menu_items mi
+JOIN menu_versions v ON v.id = mi.menu_version_id
+    AND (v.is_current = 1 OR EXISTS (
+        SELECT 1 FROM reviews r WHERE r.menu_version_id = v.id AND r.status = 'valid'))
+JOIN meals m ON m.id = v.meal_id
+WHERE mi.dish_id = ?1 AND mi.component = ?2
+  AND m.date <= ?3
+ORDER BY m.date DESC, m.id DESC, v.is_current DESC, v.version_no DESC
+`
+
+type ListDishServingsParams struct {
+	DishID    int64
+	Component string
+	Until     string
+}
+
+type ListDishServingsRow struct {
+	MealID           int64
+	Date             string
+	Kind             string
+	VersionNo        int64
+	IsCurrent        int64
+	VersionCreatedAt time.Time
+	VersionCount     int64
+	ReviewCount      int64
+	AvgRatingX2      sql.NullFloat64
+}
+
+// Meals up to a date (inclusive) that served a dish in a component, newest
+// first, with the version that had it (the current one, or an older one a
+// valid review chose) and the meal's valid reviews. A meal can come twice
+// (two versions had the dish); the first row of each meal is the one to keep.
+func (q *Queries) ListDishServings(ctx context.Context, arg ListDishServingsParams) ([]ListDishServingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDishServings, arg.DishID, arg.Component, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDishServingsRow{}
+	for rows.Next() {
+		var i ListDishServingsRow
+		if err := rows.Scan(
+			&i.MealID,
+			&i.Date,
+			&i.Kind,
+			&i.VersionNo,
+			&i.IsCurrent,
+			&i.VersionCreatedAt,
+			&i.VersionCount,
+			&i.ReviewCount,
 			&i.AvgRatingX2,
 		); err != nil {
 			return nil, err
