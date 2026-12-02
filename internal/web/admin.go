@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/shoui000/ruboxd/internal/accounts"
@@ -210,4 +211,91 @@ func (s *Server) handleCreateReset(w http.ResponseWriter, r *http.Request) {
 	p := s.pageFor(r, "Link de senha", "")
 	p.Data = resetLinkData{Username: target.Username, Link: s.baseURL(r) + "/redefinir?token=" + token}
 	s.page(w, r, http.StatusOK, "admin_reset_link", p)
+}
+
+// adminInviteRow is one invite on the admin's page of a user's invites.
+type adminInviteRow struct {
+	ID int64
+	inviteRow
+}
+
+type adminInvitesData struct {
+	ID       int64
+	Username string
+	Rows     []adminInviteRow
+	Pending  int
+	Admin    bool // no quota: the page does not speak of one
+}
+
+// inviteOwner reads the user in /admin/usuarios/{id}/convites..., or
+// answers 404.
+func (s *Server) inviteOwner(w http.ResponseWriter, r *http.Request) (adminInvitesData, []accounts.Invite, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.handleNotFound(w, r)
+		return adminInvitesData{}, nil, false
+	}
+	ctx := r.Context()
+	target, err := s.accounts.ByID(ctx, id)
+	if err != nil {
+		s.handleNotFound(w, r)
+		return adminInvitesData{}, nil, false
+	}
+	invs, err := s.accounts.ListInvites(ctx, id)
+	if err != nil {
+		s.serverError(w, r, err)
+		return adminInvitesData{}, nil, false
+	}
+	return adminInvitesData{ID: target.ID, Username: target.Username, Admin: target.Role == accounts.RoleAdmin}, invs, true
+}
+
+// handleAdminInvites lists a user's invites, with a button to revoke each
+// one still waiting for a sign-up (SPEC §2).
+func (s *Server) handleAdminInvites(w http.ResponseWriter, r *http.Request) {
+	d, invs, ok := s.inviteOwner(w, r)
+	if !ok {
+		return
+	}
+	now := s.clock.Now()
+	for _, inv := range invs {
+		row := inviteRowFor(inv, now)
+		if row.Pending {
+			d.Pending++
+		}
+		d.Rows = append(d.Rows, adminInviteRow{ID: inv.ID, inviteRow: row})
+	}
+	p := s.pageFor(r, "Convites de "+d.Username, "")
+	p.Data = d
+	s.page(w, r, http.StatusOK, "admin_invites", p)
+}
+
+// handleAdminRevokeInvite revokes one invite of the user and goes back to
+// their invites. The invite must be one the user in the path created, so a
+// wrong link never revokes someone else's.
+func (s *Server) handleAdminRevokeInvite(w http.ResponseWriter, r *http.Request) {
+	d, invs, ok := s.inviteOwner(w, r)
+	if !ok {
+		return
+	}
+	invID, err := strconv.ParseInt(r.PathValue("invite"), 10, 64)
+	if err != nil || !slices.ContainsFunc(invs, func(inv accounts.Invite) bool { return inv.ID == invID }) {
+		s.handleNotFound(w, r)
+		return
+	}
+	ctx := r.Context()
+	admin := userFrom(r)
+	back := fmt.Sprintf("/admin/usuarios/%d/convites", d.ID)
+	switch err := s.accounts.RevokeInvite(ctx, *admin, invID); {
+	case errors.Is(err, accounts.ErrInviteUsed):
+		// Used in the meantime: the list shows who signed up with it.
+	case errors.Is(err, accounts.ErrForbidden):
+		s.page(w, r, http.StatusForbidden, "forbidden", s.pageFor(r, "Acesso negado", ""))
+		return
+	case err != nil:
+		s.serverError(w, r, err)
+		return
+	default:
+		s.log.InfoContext(ctx, "invite revoked", slog.Int64("admin_id", admin.ID), slog.Int64("user_id", d.ID), slog.Int64("invite_id", invID))
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }

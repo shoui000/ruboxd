@@ -1,0 +1,35 @@
+{{define "main"}}
+<div class="admin">
+<div class="admin-head">
+  <a class="back" href="/admin/usuarios"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Usuários</a>
+  <span class="pill">admin</span>
+</div>
+{{- with .Data}}
+<h1>Convites de {{.Username}}</h1>
+{{- if eq .Pending 0}}
+<p class="muted small">Nenhum convite aguardando cadastro.</p>
+{{- else}}
+<p class="muted small">Revogar um convite impede o cadastro com o link.{{if not .Admin}} O convite não volta para a cota de {{.Username}}.{{end}}</p>
+{{- end}}
+{{- if .Rows}}
+<ul class="card invite-list">
+  {{- range .Rows}}
+  <li>
+    <span class="invite-text"><span class="invite-title">{{.Title}}</span><span class="muted">{{.Detail}}</span></span>
+    {{- if .Pending}}
+    <form method="post" action="/admin/usuarios/{{$.Data.ID}}/convites/{{.ID}}/revogar">
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <button class="invite-revoke" type="submit">Revogar</button>
+    </form>
+    {{- else}}
+    <span class="pill off">{{.State}}</span>
+    {{- end}}
+  </li>
+  {{- end}}
+</ul>
+{{- else}}
+<p class="muted">{{.Username}} ainda não convidou ninguém.</p>
+{{- end}}
+{{- end}}
+</div>
+{{end}}
