@@ -21,3 +21,12 @@ SELECT id, storage_key, thumb_key, width, height
 FROM review_photos
 WHERE review_id = ?
 ORDER BY id;
+
+-- name: GetReviewPhoto :one
+SELECT p.id, p.review_id, p.storage_key, p.thumb_key, r.user_id, r.meal_id
+FROM review_photos p
+JOIN reviews r ON r.id = p.review_id
+WHERE p.id = ?;
+
+-- name: DeleteReviewPhoto :execrows
+DELETE FROM review_photos WHERE id = ?;

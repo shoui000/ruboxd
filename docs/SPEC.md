@@ -254,6 +254,9 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - O armazenamento fica atrás da interface `Storage` (`Put/Open/Delete`), para trocar por S3/R2 no futuro.
 - A foto entra numa review já salva (a própria). Os limites são conferidos de novo na transação, então dois envios ao
   mesmo tempo não passam juntos de um limite. O limite diário conta as fotos guardadas desde a meia-noite de Brasília.
+- Quem escreveu a review apaga as próprias fotos sem motivo. O admin apaga a foto de outra pessoa com motivo, gravado no
+  `audit_log` (`review.photo_delete`). Apagar a review (moderação) apaga também os arquivos das fotos. Se o disco falhar
+  depois do banco, a ação vale do mesmo jeito e o log avisa dos arquivos que sobraram.
 
 ## 7. Segurança
 
