@@ -14,11 +14,24 @@
   {{- else}}
   <p class="muted">Sem comentário.</p>
   {{- end}}
+  {{- with .Photos}}
+  <ul class="photo-grid">
+    {{- range .}}
+    <li>
+      <a href="/fotos/{{.Key}}"><img src="/fotos/{{.ThumbKey}}" alt="Foto da avaliação de {{$.Data.Author}}" loading="lazy"></a>
+      <button class="link-button danger-link" type="submit" name="acao" value="foto:{{.ID}}">Apagar esta foto</button>
+    </li>
+    {{- end}}
+  </ul>
+  {{- end}}
   <ul class="small">
     {{- if .Comment}}
     <li><strong>Apagar o comentário</strong> mantém a nota e o resto da avaliação.</li>
     {{- end}}
-    <li><strong>Apagar a avaliação</strong> tira também a nota, as notas por prato e as curtidas. {{.Author}} pode avaliar de novo.</li>
+    {{- if .Photos}}
+    <li><strong>Apagar esta foto</strong> tira só a foto; o motivo também é pedido.</li>
+    {{- end}}
+    <li><strong>Apagar a avaliação</strong> tira também a nota, as notas por prato, as fotos e as curtidas. {{.Author}} pode avaliar de novo.</li>
   </ul>
   {{- with .Error}}
   <p class="form-error" role="alert">{{.}}</p>
