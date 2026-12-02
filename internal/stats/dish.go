@@ -28,7 +28,9 @@ type DishDetail struct {
 	Components []string
 	// Bands counts the dish-by-dish ratings per star: Bands[0] is ★ 1 and
 	// Bands[4] is ★ 5. A half star counts in the band above (4,5 is ★ 5).
-	Bands    [5]int64
+	Bands [5]int64
+	// Aliases are the names of dishes an admin merged into this one.
+	Aliases  []string
 	Servings []Serving // newest first
 	Comments []Comment // newest first, at most CommentsPerDish
 }
@@ -130,6 +132,9 @@ func (r *Reader) DishDetail(ctx context.Context, dishID int64, component, until 
 		})
 	}
 
+	if d.Aliases, err = q.ListDishAliasNames(ctx, dishID); err != nil {
+		return DishDetail{}, fmt.Errorf("dish %d aliases: %w", dishID, err)
+	}
 	comments, err := q.ListDishComments(ctx, dbq.ListDishCommentsParams{DishID: dishID, Component: component, MaxRows: CommentsPerDish})
 	if err != nil {
 		return DishDetail{}, fmt.Errorf("dish %d comments: %w", dishID, err)

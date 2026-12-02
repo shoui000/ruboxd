@@ -7,6 +7,9 @@
   <div class="label">{{.Component}}</div>
   <h1>{{$d.Name}}</h1>
   {{- with $d.Tags}}<p class="tag">{{range $i, $t := .}}{{if $i}} · {{end}}{{$t}}{{end}}</p>{{end}}
+  {{- with $d.Aliases}}
+  <p class="muted lede">Também aparece como: {{range $i, $a := .}}{{if $i}}, {{end}}{{$a}}{{end}}</p>
+  {{- end}}
   {{- with .Others}}
   <p class="muted lede">Também servido como: {{range $i, $o := .}}{{if $i}}, {{end}}<a href="{{$o.URL}}">{{$o.Label}}</a>{{end}}</p>
   {{- end}}

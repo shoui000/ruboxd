@@ -5,5 +5,8 @@
   <a href="/admin/pendentes"{{if eq .Current "pendentes"}} aria-current="page"{{end}}>Pendentes ({{.Pending}})</a>
   {{- end}}
   <a href="/admin/usuarios"{{if eq .Current "usuarios"}} aria-current="page"{{end}}>Usuários</a>
+  {{- if .ShowDishes}}
+  <a href="/admin/pratos"{{if eq .Current "pratos"}} aria-current="page"{{end}}>Pratos</a>
+  {{- end}}
 </nav>
 {{- end}}

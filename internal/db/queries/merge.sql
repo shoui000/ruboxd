@@ -51,3 +51,10 @@ UPDATE menu_versions SET content_hash = ? WHERE id = ?;
 
 -- name: ListDishAliasNames :many
 SELECT display_name FROM dish_aliases WHERE dish_id = ? AND display_name <> '' ORDER BY display_name;
+
+-- Every dish with how many menus name it, for the admin's Pratos tab.
+-- name: ListDishesForAdmin :many
+SELECT d.id, d.display_name,
+       (SELECT COUNT(*) FROM menu_items mi WHERE mi.dish_id = d.id) AS uses
+FROM dishes d
+ORDER BY d.display_name, d.id;

@@ -94,7 +94,9 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
     convidados e avaliações mantidos) e exige um motivo, gravado no `audit_log`. O botão usa `--danger`.
   - **Convites** (do menu) lista os convites do usuário com o estado de cada um; os que aguardam cadastro têm o botão
     "Revogar", que age na hora (o convite não volta para a cota) e grava `invite.revoke` no `audit_log`.
-  - **Pratos**: juntar duplicatas e editar o cardápio à mão (desenho fica para o M4).
+  - **Pratos** (`/admin/pratos`): juntar duplicatas (§3.5). Dois `<select>` com todos os pratos ("Prato que sai" e
+    "Juntar em"), uma página de confirmação que lista as consequências (não dá para desfazer) e, depois, a página do
+    prato que fica. Editar o cardápio à mão também fica nesta aba.
 
 ## 3. Cardápio
 
@@ -268,7 +270,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - Mostra a média do prato, a média das refeições em que ele apareceu e a posição no ranking do componente.
   - Distribuição em 5 faixas (★ 1 a ★ 5); meia estrela conta na faixa de cima (4,5 entra em ★ 5).
   - Histórico: data, refeição, média e contagem daquele dia, e se o prato veio de uma troca de cardápio.
-  - Lista os outros nomes do prato (`dish_aliases`; depende do nome de exibição dos aliases, #134) e as 10 avaliações
+  - Lista os outros nomes do prato ("Também aparece como", o nome dos pratos juntados nele; aliases antigos, sem nome
+    guardado, não aparecem) e as 10 avaliações
     `valid` mais recentes com comentário que deram nota ao prato.
   - A página é de um prato **num componente** (`/pratos/{id}?componente=`); sem componente, vale o da última vez que
     foi servido. A posição é a do ranking pela nota do prato naquele componente.

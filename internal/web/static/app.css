@@ -815,3 +815,10 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   .week-top-line strong { color: var(--accent); }
   .week-top-more { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent); }
 }
+
+/* Admin: Pratos (juntar duplicatas, SPEC §2, §3.5) */
+.merge-form { margin-top: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.merge-form select { height: var(--touch); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); font: 400 var(--fs-body) var(--font-body); }
+.merge-confirm { margin-top: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.merge-confirm ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.merge-confirm p { margin: 0; }
