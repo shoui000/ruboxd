@@ -32,18 +32,13 @@ func (q *Queries) BanUser(ctx context.Context, arg BanUserParams) (int64, error)
 }
 
 const clearReviewComment = `-- name: ClearReviewComment :execrows
-UPDATE reviews SET comment = '', moderated_by = ?1, moderated_at = ?2
-WHERE id = ?3 AND comment <> ''
+UPDATE reviews SET comment = '' WHERE id = ? AND comment <> ''
 `
 
-type ClearReviewCommentParams struct {
-	AdminID sql.NullInt64
-	Now     sql.NullTime
-	ID      int64
-}
-
-func (q *Queries) ClearReviewComment(ctx context.Context, arg ClearReviewCommentParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, clearReviewComment, arg.AdminID, arg.Now, arg.ID)
+// moderated_by and moderated_at stay: they tell who set the status. Who
+// deleted the comment is in the audit_log.
+func (q *Queries) ClearReviewComment(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, clearReviewComment, id)
 	if err != nil {
 		return 0, err
 	}

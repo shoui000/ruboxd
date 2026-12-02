@@ -58,11 +58,7 @@ func (s *Store) ForModeration(ctx context.Context, id int64) (Moderated, error) 
 func (s *Store) DeleteComment(ctx context.Context, actor dbq.User, id int64, reason string) (bool, error) {
 	var changed bool
 	err := s.moderate(ctx, actor, id, reason, "review.comment_delete", func(q *dbq.Queries, r dbq.GetReviewForModerationRow) (bool, error) {
-		n, err := q.ClearReviewComment(ctx, dbq.ClearReviewCommentParams{
-			AdminID: sql.NullInt64{Int64: actor.ID, Valid: true},
-			Now:     sql.NullTime{Time: s.clock.Now().UTC(), Valid: true},
-			ID:      id,
-		})
+		n, err := q.ClearReviewComment(ctx, id)
 		changed = n > 0
 		return changed, err
 	})

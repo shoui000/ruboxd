@@ -64,8 +64,10 @@ func TestDeleteComment(t *testing.T) {
 	if r.Comment != "" || r.RatingX2 != 7 || len(r.Dishes) != 1 || r.Status != "valid" {
 		t.Errorf("after DeleteComment the review is %+v; want only the comment gone", r)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM reviews WHERE id = ? AND moderated_by = 1 AND moderated_at IS NOT NULL`, id); n != 1 {
-		t.Error("the review does not record who moderated it")
+	// moderated_by/moderated_at belong to the status (validated or
+	// invalidated by whom); who deleted the comment is in the audit log.
+	if n := f.count(`SELECT COUNT(*) FROM reviews WHERE id = ? AND moderated_by IS NULL AND moderated_at IS NULL`, id); n != 1 {
+		t.Error("deleting the comment marked the status as moderated")
 	}
 	if n := f.count(`SELECT COUNT(*) FROM audit_log WHERE actor_id = 1 AND action = 'review.comment_delete' AND target_type = 'review' AND target_id = ?
 		AND json_extract(data, '$.reason') = 'Ofensivo.' AND json_extract(data, '$.author_id') = 2 AND json_extract(data, '$.meal_id') = 1`, id); n != 1 {
