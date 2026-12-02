@@ -94,6 +94,11 @@ func (s *Server) handleModerate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 		return
 	}
+	if errors.Is(err, reviews.ErrFilesLeft) {
+		// Done in the database; only the photo files stayed on disk.
+		s.log.WarnContext(ctx, "photo files left after moderation", slog.Int64("review_id", d.ID), slog.Any("error", err))
+		err = nil
+	}
 	switch {
 	case errors.Is(err, reviews.ErrReason):
 		d.Error = fmt.Sprintf("Escreva o motivo, com até %d caracteres.", reviews.MaxModerationReason)

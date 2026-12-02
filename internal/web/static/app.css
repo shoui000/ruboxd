@@ -617,3 +617,15 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   .meals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .meal { display: block; }
 }
+
+/* Photos of a review (SPEC §6) */
+.photos { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.photos h2 { margin: 0; font-size: var(--fs-body); }
+.photo-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.photo-grid li { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.photo-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--accent-soft); }
+.photo-grid form { margin: 0; }
+.photo-grid .link-button { min-height: var(--touch); font-size: var(--fs-small); }
+.photo-upload { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.btn-secondary { background: var(--surface); color: var(--accent); border: 1.5px solid var(--accent); }
+.btn-secondary:hover { background: var(--accent-soft); }
