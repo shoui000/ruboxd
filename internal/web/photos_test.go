@@ -261,3 +261,63 @@ func TestPhotoDeleteWithFilesGone(t *testing.T) {
 		t.Errorf("no warning about the files:\n%s", f.logs)
 	}
 }
+
+func TestTodayShowsReviewPhotos(t *testing.T) {
+	f, _, leo := moderationSetup(t)
+	f.postPhoto(t, leo, "1", pngBytes(t), true)
+	body := f.get(t, leo, "/?refeicao=almoco").Body.String()
+	if !regexp.MustCompile(`<ul class="review-photos"><li><a href="/fotos/[0-9a-f]{32}"><img src="/fotos/[0-9a-f]{32}" alt="Foto da avaliação de leo_ec"`).MatchString(regexp.MustCompile(`>\s+<`).ReplaceAllString(body, "><")) {
+		t.Error("the Today page does not show leo_ec's photo")
+	}
+	// Ana's review has no photos: no empty list.
+	if n := strings.Count(body, `class="review-photos"`); n != 1 {
+		t.Errorf("%d photo lists, want 1", n)
+	}
+}
+
+func TestModeratePhoto(t *testing.T) {
+	f, ana, leo := moderationSetup(t)
+	f.postPhoto(t, leo, "1", pngBytes(t), true)
+	f.postPhoto(t, leo, "1", pngBytes(t), true)
+	var first, second string
+	if err := f.db.QueryRow(`SELECT MIN(id), MAX(id) FROM review_photos`).Scan(&first, &second); err != nil {
+		t.Fatal(err)
+	}
+	page := html.UnescapeString(f.get(t, ana, "/admin/avaliacoes/2").Body.String())
+	if !strings.Contains(page, `name="acao" value="foto:`+first+`">Apagar esta foto</button>`) || !strings.Contains(page, "tira só a foto") {
+		t.Fatal("the moderation page lacks the photo buttons")
+	}
+	// Ana's own review has no photos: none of leo_ec's ids are accepted there.
+	if rec := f.postModerate(t, ana, "1", "foto:"+first, "spam", true); rec.Code != http.StatusBadRequest {
+		t.Errorf("photo of another review = %d, want 400", rec.Code)
+	}
+	for _, acao := range []string{"foto:999", "foto:abc", "foto:"} {
+		if rec := f.postModerate(t, ana, "2", acao, "spam", true); rec.Code != http.StatusBadRequest {
+			t.Errorf("acao=%s = %d, want 400", acao, rec.Code)
+		}
+	}
+	rec := f.postModerate(t, ana, "2", "foto:"+first, "", true)
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `<a class="back" href="/?dia=2026-12-01&amp;refeicao=almoco">`) {
+		t.Errorf("without reason = %d; the page must still lead back to the meal", rec.Code)
+	}
+
+	rec = f.postModerate(t, ana, "2", "foto:"+first, "Foto de outra coisa.", true)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/avaliacoes/2" {
+		t.Fatalf("delete photo = %d to %q, want 303 back to the moderation page", rec.Code, rec.Header().Get("Location"))
+	}
+	if n := f.countRows(t, `SELECT COUNT(*) FROM review_photos WHERE id = ?`, first); n != 0 {
+		t.Error("the photo is still there")
+	}
+	if n := f.countRows(t, `SELECT COUNT(*) FROM review_photos WHERE id = ?`, second); n != 1 {
+		t.Error("the other photo went too")
+	}
+	if n := f.countRows(t, `SELECT COUNT(*) FROM audit_log WHERE action = 'review.photo_delete' AND target_id = ?`, first); n != 1 {
+		t.Errorf("audit entries = %d, want 1", n)
+	}
+	if !strings.Contains(f.logs.String(), "review photo deleted") || strings.Contains(f.logs.String(), "outra coisa") {
+		t.Errorf("log should record the delete without the reason:\n%s", f.logs)
+	}
+	if n := f.photoFiles(t); n != 2 {
+		t.Errorf("%d files, want 2 (the other photo)", n)
+	}
+}

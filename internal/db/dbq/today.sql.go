@@ -94,6 +94,50 @@ func (q *Queries) ListDayMeals(ctx context.Context, date string) ([]ListDayMeals
 	return items, nil
 }
 
+const listMealReviewPhotos = `-- name: ListMealReviewPhotos :many
+SELECT p.review_id, p.id, p.storage_key, p.thumb_key
+FROM review_photos p
+JOIN reviews r ON r.id = p.review_id
+WHERE r.meal_id = ?
+ORDER BY p.id
+`
+
+type ListMealReviewPhotosRow struct {
+	ReviewID   int64
+	ID         int64
+	StorageKey string
+	ThumbKey   string
+}
+
+// Photos of a meal's reviews, for the thumbnails of the review list.
+func (q *Queries) ListMealReviewPhotos(ctx context.Context, mealID int64) ([]ListMealReviewPhotosRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMealReviewPhotos, mealID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMealReviewPhotosRow{}
+	for rows.Next() {
+		var i ListMealReviewPhotosRow
+		if err := rows.Scan(
+			&i.ReviewID,
+			&i.ID,
+			&i.StorageKey,
+			&i.ThumbKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMealReviews = `-- name: ListMealReviews :many
 SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at
 FROM reviews r

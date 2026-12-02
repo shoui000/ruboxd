@@ -79,11 +79,18 @@ type Meal struct {
 // ReviewItem is a review in the "Na fila disseram…" list.
 type ReviewItem struct {
 	ID        int64
+	Photos    []PhotoItem
 	Username  string
 	RatingX2  int
 	Comment   string
 	Status    string // valid, pending or invalid
 	UpdatedAt time.Time
+}
+
+// PhotoItem is a photo of a review in the list: the thumbnail links to
+// the photo.
+type PhotoItem struct {
+	Key, ThumbKey string
 }
 
 // ReviewsPerMeal is how many recent reviews the Today page lists per meal.
@@ -173,11 +180,19 @@ func reviewsOf(ctx context.Context, q *dbq.Queries, mealID int64) ([]ReviewItem,
 	if err != nil {
 		return nil, err
 	}
+	photos, err := q.ListMealReviewPhotos(ctx, mealID)
+	if err != nil {
+		return nil, err
+	}
+	byReview := map[int64][]PhotoItem{}
+	for _, p := range photos {
+		byReview[p.ReviewID] = append(byReview[p.ReviewID], PhotoItem{Key: p.StorageKey, ThumbKey: p.ThumbKey})
+	}
 	out := make([]ReviewItem, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ReviewItem{
 			ID: row.ID, Username: row.Username, RatingX2: int(row.RatingX2), Comment: row.Comment,
-			Status: row.Status, UpdatedAt: row.UpdatedAt,
+			Status: row.Status, UpdatedAt: row.UpdatedAt, Photos: byReview[row.ID],
 		})
 	}
 	return out, nil

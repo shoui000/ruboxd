@@ -54,3 +54,11 @@ LIMIT ?;
 
 -- name: GetUserMealRating :one
 SELECT rating_x2 FROM reviews WHERE meal_id = ? AND user_id = ?;
+
+-- Photos of a meal's reviews, for the thumbnails of the review list.
+-- name: ListMealReviewPhotos :many
+SELECT p.review_id, p.id, p.storage_key, p.thumb_key
+FROM review_photos p
+JOIN reviews r ON r.id = p.review_id
+WHERE r.meal_id = ?
+ORDER BY p.id;
