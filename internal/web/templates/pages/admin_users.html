@@ -5,10 +5,8 @@
   <span class="pill">admin</span>
 </div>
 <h1>Admin</h1>
-<nav class="meal-tabs" aria-label="Seções do admin">
-  <a href="/admin/usuarios" aria-current="page">Usuários</a>
-</nav>
 {{- with .Data}}
+{{template "admin-tabs" .Tabs}}
 <p class="muted small">Quem convidou quem. {{.Count}} {{if eq .Count 1}}conta{{else}}contas{{end}}.</p>
 <ul class="card user-tree">
   {{- range .Users}}

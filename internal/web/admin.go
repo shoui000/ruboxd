@@ -25,6 +25,7 @@ type adminUserRow struct {
 }
 
 type adminUsersData struct {
+	Tabs  adminTabs
 	Users []adminUserRow
 	Count int
 }
@@ -37,8 +38,12 @@ func plural(n int64, one, many string) string {
 	return fmt.Sprintf("%d %s", n, many)
 }
 
-// handleAdmin opens the only admin tab that exists for now.
+// handleAdmin opens the first admin tab: Pendentes when reviews are on.
 func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
+	if s.reviews != nil {
+		http.Redirect(w, r, "/admin/pendentes", http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, "/admin/usuarios", http.StatusSeeOther)
 }
 
@@ -50,7 +55,12 @@ func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	d := adminUsersData{Count: len(users)}
+	tabs, err := s.tabs(r, "usuarios")
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := adminUsersData{Count: len(users), Tabs: tabs}
 	me := userFrom(r).ID
 	for _, u := range users {
 		d.Users = append(d.Users, adminUserRow{
