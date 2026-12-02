@@ -248,7 +248,11 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - Mostra a média do prato, a média das refeições em que ele apareceu e a posição no ranking do componente.
   - Distribuição em 5 faixas (★ 1 a ★ 5); meia estrela conta na faixa de cima (4,5 entra em ★ 5).
   - Histórico: data, refeição, média e contagem daquele dia, e se o prato veio de uma troca de cardápio.
-  - Lista os outros nomes do prato (`dish_aliases`) e as avaliações recentes com comentário.
+  - Lista os outros nomes do prato (`dish_aliases`; depende do nome de exibição dos aliases, #134) e as 10 avaliações
+    `valid` mais recentes com comentário que deram nota ao prato.
+  - A página é de um prato **num componente** (`/pratos/{id}?componente=`); sem componente, vale o da última vez que
+    foi servido. A posição é a do ranking pela nota do prato naquele componente.
+  - No histórico, uma refeição aparece uma vez, com a versão do cardápio que tinha o prato (a atual, se tinha).
   - Com menos de N avaliações não há média: a página explica que a nota aparece a partir de N, e na lista o prato fica
     no fim, sem posição.
 - Social: nota média sozinho vs. acompanhado; "com quem mais comeu" (no próprio perfil).
