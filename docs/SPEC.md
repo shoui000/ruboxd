@@ -257,6 +257,11 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - Com menos de N avaliações não há média: a página explica que a nota aparece a partir de N, e na lista o prato fica
     no fim, sem posição.
 - Social: nota média sozinho vs. acompanhado; "com quem mais comeu" (no próprio perfil).
+- Regras da tela Estatísticas: tudo conta só refeições até hoje. A semana vai de segunda a domingo; a evolução mostra as
+  12 últimas, a atual inclusive, e uma semana sem reviews fica sem ponto. "Acompanhado" é a review com alguém marcado
+  ou com pessoas sem conta, como no perfil. O melhor e o pior prato da semana são por componente, com pelo menos N
+  notas prato a prato desde segunda; empate vai para o mais avaliado e depois para o nome, e o pior nunca é o mesmo
+  prato que o melhor (com um prato só, não há pior).
 - Tela Estatísticas (celular, de cima para baixo): média por refeição (3 cards), média por dia da semana (barras),
   evolução semanal das últimas 12 semanas (linha), sozinho × acompanhado e o melhor e o pior prato da semana
   (só entre pratos com pelo menos N avaliações na semana), com link para o ranking completo em Pratos.

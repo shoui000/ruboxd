@@ -80,3 +80,38 @@ JOIN meals m ON m.id = r.meal_id
 WHERE rir.dish_id = sqlc.arg(dish_id) AND rir.component = sqlc.arg(component)
 ORDER BY m.date DESC, r.updated_at DESC, r.id DESC
 LIMIT sqlc.arg(max_rows);
+
+-- Valid reviews per meal day and kind up to a date (inclusive), oldest
+-- first. The overview folds them per kind, weekday and week in Go.
+-- name: ListDailyRatings :many
+SELECT m.date, m.kind,
+       COUNT(*) AS review_count,
+       CAST(SUM(r.rating_x2) AS INTEGER) AS sum_rating_x2
+FROM reviews r
+JOIN meals m ON m.id = r.meal_id
+WHERE r.status = 'valid' AND m.date <= sqlc.arg(until)
+GROUP BY m.date, m.kind
+ORDER BY m.date;
+
+-- Valid reviews up to a date (inclusive) eaten alone or with company (a
+-- tagged user or people without an account), as on the profile.
+-- name: ListCompanyRatings :many
+SELECT CAST(r.extra_companions > 0 OR EXISTS (
+           SELECT 1 FROM review_companions c WHERE c.review_id = r.id) AS INTEGER) AS accompanied,
+       COUNT(*) AS review_count,
+       CAST(SUM(r.rating_x2) AS INTEGER) AS sum_rating_x2
+FROM reviews r
+JOIN meals m ON m.id = r.meal_id
+WHERE r.status = 'valid' AND m.date <= sqlc.arg(until)
+GROUP BY 1;
+
+-- Every valid dish-by-dish rating of meals between two dates (inclusive),
+-- for the best and worst dish of the week.
+-- name: ListDishRatingsBetween :many
+SELECT rir.component, rir.dish_id, d.display_name, m.date, m.kind, rir.rating_x2
+FROM review_item_ratings rir
+JOIN reviews r ON r.id = rir.review_id AND r.status = 'valid'
+JOIN meals m ON m.id = r.meal_id
+JOIN dishes d ON d.id = rir.dish_id
+WHERE m.date BETWEEN sqlc.arg(from_date) AND sqlc.arg(to_date)
+ORDER BY m.date, m.id;
