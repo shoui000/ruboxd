@@ -230,6 +230,15 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 
 - Ranking de pratos: média da avaliação por componente; mínimo de N avaliações para entrar (padrão 3).
 - Ranking por média da nota geral das refeições em que o prato apareceu.
+  - O prato entra no ranking uma vez por componente: o grão-de-bico servido como opção e como prato principal tem duas
+    linhas, cada uma com as suas notas.
+  - "Servido N vezes" e "último" contam as refeições até hoje cujo cardápio **atual** tinha o prato, ou cuja versão
+    antiga foi escolhida numa review `valid` (quem avaliou diz que foi aquela a servida). As tags são as da última vez.
+  - A nota da refeição usa a versão do cardápio que quem avaliou escolheu: o prato conta nas reviews daquela versão.
+  - O mínimo de N vale para a nota escolhida: na nota da refeição, conta o número de reviews dessas refeições.
+  - Empate: mais avaliações primeiro, depois o nome. Os pratos abaixo de N ficam no fim, sem posição, dos mais avaliados
+    para os menos.
+  - A busca ignora maiúsculas, acentos e espaços extras.
 - Nota média por dia da semana e por tipo de refeição.
 - Evolução da nota média (semanal) ao longo do tempo.
 - Página de cada prato: histórico de quando foi servido, notas e distribuição.
