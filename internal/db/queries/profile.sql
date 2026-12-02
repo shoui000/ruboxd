@@ -24,3 +24,44 @@ WHERE r.user_id = sqlc.arg(user_id)
 ORDER BY m.date DESC,
          CASE m.kind WHEN 'jantar' THEN 1 WHEN 'almoco' THEN 2 ELSE 3 END
 LIMIT sqlc.arg(max_rows);
+
+-- Reviews (not invalidated) in which the user ate with someone: a tagged
+-- user or people without an account. For the "acompanhado" percentage.
+-- name: CountAccompaniedReviews :one
+SELECT COUNT(*)
+FROM reviews r
+WHERE r.user_id = ? AND r.status <> 'invalid'
+  AND (r.extra_companions > 0 OR EXISTS (SELECT 1 FROM review_companions c WHERE c.review_id = r.id));
+
+-- Tags the user received ("Te marcaram"), newest meal first.
+-- name: ListTagsOfUser :many
+SELECT r.id AS review_id, u.username AS author, m.date, m.kind
+FROM review_companions c
+JOIN reviews r ON r.id = c.review_id
+JOIN users u ON u.id = r.user_id
+JOIN meals m ON m.id = r.meal_id
+WHERE c.user_id = sqlc.arg(user_id)
+ORDER BY m.date DESC,
+         CASE m.kind WHEN 'jantar' THEN 1 WHEN 'almoco' THEN 2 ELSE 3 END
+LIMIT sqlc.arg(max_rows);
+
+-- People the user ate with most, counted in meals: whom they tagged and who
+-- tagged them, once per meal.
+-- name: ListTopCompanions :many
+SELECT username, COUNT(DISTINCT meal_id) AS meals
+FROM (
+    SELECT u.username AS username, r.meal_id AS meal_id
+    FROM reviews r
+    JOIN review_companions c ON c.review_id = r.id
+    JOIN users u ON u.id = c.user_id
+    WHERE r.user_id = sqlc.arg(user_id)
+    UNION ALL
+    SELECT u.username AS username, r.meal_id AS meal_id
+    FROM review_companions c
+    JOIN reviews r ON r.id = c.review_id
+    JOIN users u ON u.id = r.user_id
+    WHERE c.user_id = sqlc.arg(user_id)
+) AS together
+GROUP BY username
+ORDER BY meals DESC, username
+LIMIT sqlc.arg(max_rows);
