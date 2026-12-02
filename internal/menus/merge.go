@@ -127,3 +127,23 @@ func rehash(ctx context.Context, q *dbq.Queries, versionID int64) error {
 	h := scraper.Hash(items)
 	return q.SetVersionHash(ctx, dbq.SetVersionHashParams{ContentHash: h[:], ID: versionID})
 }
+
+// DishRef is a dish in the admin's list.
+type DishRef struct {
+	ID   int64
+	Name string
+	Uses int64 // menu items that name it
+}
+
+// Dishes lists every dish by name, for choosing what to merge.
+func (s *Store) Dishes(ctx context.Context) ([]DishRef, error) {
+	rows, err := dbq.New(s.db).ListDishesForAdmin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("dishes: %w", err)
+	}
+	out := make([]DishRef, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, DishRef{ID: r.ID, Name: r.DisplayName, Uses: r.Uses})
+	}
+	return out, nil
+}

@@ -140,6 +140,43 @@ func (q *Queries) ListDishAliasNames(ctx context.Context, dishID int64) ([]strin
 	return items, nil
 }
 
+const listDishesForAdmin = `-- name: ListDishesForAdmin :many
+SELECT d.id, d.display_name,
+       (SELECT COUNT(*) FROM menu_items mi WHERE mi.dish_id = d.id) AS uses
+FROM dishes d
+ORDER BY d.display_name, d.id
+`
+
+type ListDishesForAdminRow struct {
+	ID          int64
+	DisplayName string
+	Uses        int64
+}
+
+// Every dish with how many menus name it, for the admin's Pratos tab.
+func (q *Queries) ListDishesForAdmin(ctx context.Context) ([]ListDishesForAdminRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDishesForAdmin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDishesForAdminRow{}
+	for rows.Next() {
+		var i ListDishesForAdminRow
+		if err := rows.Scan(&i.ID, &i.DisplayName, &i.Uses); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVersionItemKeys = `-- name: ListVersionItemKeys :many
 SELECT mi.component, mi.section_title, mi.tags, d.norm_key
 FROM menu_items mi

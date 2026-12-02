@@ -13,6 +13,7 @@ import (
 
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/clock"
+	"github.com/shoui000/ruboxd/internal/menus"
 	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/stats"
@@ -33,6 +34,7 @@ type Server struct {
 	reviews        *reviews.Store
 	profiles       *profile.Reader
 	stats          *stats.Reader
+	menus          *menus.Store
 	trustedProxies []netip.Prefix
 
 	loginPerIP, loginPerUser, signupPerIP Limiter
@@ -52,7 +54,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, stats: opts.Stats, trustedProxies: opts.TrustedProxies,
+		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, stats: opts.Stats, menus: opts.Menus, trustedProxies: opts.TrustedProxies,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
 		files: opts.Photos, photoSlots: make(chan struct{}, photoSlots),
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
@@ -103,6 +105,11 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		// The gate lets only admins reach /admin (SPEC §2).
 		s.mux.HandleFunc("GET /admin", s.handleAdmin)
 		s.mux.HandleFunc("GET /admin/usuarios", s.handleAdminUsers)
+		if s.menus != nil {
+			s.mux.HandleFunc("GET /admin/pratos", s.handleAdminDishes)
+			s.mux.HandleFunc("GET /admin/pratos/juntar", s.handleMergePage)
+			s.mux.HandleFunc("POST /admin/pratos/juntar", s.handleMerge)
+		}
 		s.mux.HandleFunc("GET /admin/usuarios/{id}/banir", s.handleBanPage)
 		s.mux.HandleFunc("POST /admin/usuarios/{id}/banir", s.handleBan)
 		s.mux.HandleFunc("POST /admin/usuarios/{id}/senha", s.handleCreateReset)
@@ -147,6 +154,8 @@ type Options struct {
 	Profiles *profile.Reader
 	// Stats enables the Pratos and Estatísticas pages.
 	Stats *stats.Reader
+	// Menus enables the admin's Pratos tab (merging dishes).
+	Menus *menus.Store
 	// Photos holds the review photos (SPEC §6); with Reviews it enables
 	// uploading and serving them.
 	Photos storage.Storage

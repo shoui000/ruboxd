@@ -1,0 +1,30 @@
+{{define "main"}}
+<div class="admin">
+<div class="admin-head">
+  <a class="back" href="/perfil"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Perfil</a>
+  <span class="pill">admin</span>
+</div>
+<h1>Admin</h1>
+{{- with .Data}}
+{{template "admin-tabs" .Tabs}}
+<p class="muted small">Juntar duplicatas: as avaliações, os cardápios e os relatos do prato que sai passam para o que fica, e o nome dele vira um alias.</p>
+{{- with .Error}}<div class="form-error" role="alert"><span>{{.}}</span></div>{{end}}
+<form class="card merge-form" method="get" action="/admin/pratos/juntar">
+  <label class="field"><span>Prato que sai</span>
+    <select name="sai" required>
+      <option value="">Escolha…</option>
+      {{- range .Dishes}}<option value="{{.ID}}">{{.Name}} ({{.Uses}})</option>{{end}}
+    </select>
+  </label>
+  <label class="field"><span>Juntar em (fica)</span>
+    <select name="fica" required>
+      <option value="">Escolha…</option>
+      {{- range .Dishes}}<option value="{{.ID}}">{{.Name}} ({{.Uses}})</option>{{end}}
+    </select>
+  </label>
+  <button class="btn btn-block" type="submit">Revisar junção</button>
+</form>
+<p class="muted small">{{len .Dishes}} pratos. O número entre parênteses é quantas vezes o prato apareceu num cardápio.</p>
+{{- end}}
+</div>
+{{end}}

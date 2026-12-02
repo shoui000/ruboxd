@@ -11,14 +11,15 @@ import (
 
 // adminTabs is the tab bar of the admin pages.
 type adminTabs struct {
-	Current  string // pendentes, usuarios
-	Pending  int
-	ShowPend bool // reviews are on
+	Current    string // pendentes, usuarios, pratos
+	Pending    int
+	ShowPend   bool // reviews are on
+	ShowDishes bool // menus are on
 }
 
 // tabs counts the pending reviews for the tab bar.
 func (s *Server) tabs(r *http.Request, current string) (adminTabs, error) {
-	t := adminTabs{Current: current, ShowPend: s.reviews != nil}
+	t := adminTabs{Current: current, ShowPend: s.reviews != nil, ShowDishes: s.menus != nil}
 	if s.reviews == nil {
 		return t, nil
 	}
@@ -58,7 +59,7 @@ func (s *Server) handleAdminPending(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	d := pendingData{Tabs: adminTabs{Current: "pendentes", Pending: len(pending), ShowPend: true}}
+	d := pendingData{Tabs: adminTabs{Current: "pendentes", Pending: len(pending), ShowPend: true, ShowDishes: s.menus != nil}}
 	for _, p := range pending {
 		c := pendingCard{
 			ID: p.ID, Author: p.Author, When: mealWhen(p.Date, p.Kind), Rating: formatStars(p.RatingX2),

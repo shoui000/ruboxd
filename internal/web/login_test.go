@@ -21,6 +21,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/menus"
 	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/stats"
@@ -103,6 +104,7 @@ func newLoginFixture(t *testing.T) loginFixture {
 		Reviews:          f.reviews,
 		Profiles:         profile.NewReader(conn),
 		Stats:            stats.NewReader(conn),
+		Menus:            menus.NewStore(conn, fc),
 		Photos:           files,
 	})
 	if err != nil {

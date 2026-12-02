@@ -26,6 +26,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/importer"
 	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/menus"
 	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/scraper"
@@ -280,6 +281,7 @@ func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) (w
 		Today:          today.NewReader(conn, cfg.MealOpens),
 		Profiles:       profile.NewReader(conn),
 		Stats:          stats.NewReader(conn),
+		Menus:          menus.NewStore(conn, clock.Real{}),
 		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens, files),
 		Photos:         files,
 		// SPEC §7. Kept in memory: a restart clears the counts.
