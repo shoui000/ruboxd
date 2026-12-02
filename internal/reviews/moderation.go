@@ -56,8 +56,12 @@ func (s *Store) ForModeration(ctx context.Context, id int64) (Moderated, error) 
 // stays and the review keeps counting. It reports false when there was no
 // comment to delete. Only admins do it, with a reason for the audit log.
 func (s *Store) DeleteComment(ctx context.Context, actor dbq.User, id int64, reason string) (bool, error) {
+	reason, err := checkReason(reason)
+	if err != nil {
+		return false, err
+	}
 	var changed bool
-	err := s.moderate(ctx, actor, id, reason, "review.comment_delete", func(q *dbq.Queries, r dbq.GetReviewForModerationRow) (bool, error) {
+	err = s.moderate(ctx, actor, id, reason, "review.comment_delete", func(q *dbq.Queries, r dbq.GetReviewForModerationRow) (bool, error) {
 		n, err := q.ClearReviewComment(ctx, id)
 		changed = n > 0
 		return changed, err
@@ -70,8 +74,12 @@ func (s *Store) DeleteComment(ctx context.Context, actor dbq.User, id int64, rea
 // The photo files go after the commit;
 // failing that is ErrFilesLeft (the review is gone all the same).
 func (s *Store) Delete(ctx context.Context, actor dbq.User, id int64, reason string) error {
+	reason, err := checkReason(reason)
+	if err != nil {
+		return err
+	}
 	var keys []string
-	err := s.moderate(ctx, actor, id, reason, "review.delete", func(q *dbq.Queries, _ dbq.GetReviewForModerationRow) (bool, error) {
+	err = s.moderate(ctx, actor, id, reason, "review.delete", func(q *dbq.Queries, _ dbq.GetReviewForModerationRow) (bool, error) {
 		photos, err := q.ListReviewPhotos(ctx, id)
 		if err != nil {
 			return false, err
@@ -97,15 +105,11 @@ func checkReason(reason string) (string, error) {
 	return reason, nil
 }
 
-// moderate runs change on review id in a transaction, after checking the
-// reason and that the actor is still an admin, and writes the audit log
-// when change did something.
+// moderate runs change on review id in a transaction, after checking that
+// the actor is still an admin, and writes the audit log (with reason, which
+// the caller checked; it may be empty) when change did something.
 func (s *Store) moderate(ctx context.Context, actor dbq.User, id int64, reason, action string,
 	change func(*dbq.Queries, dbq.GetReviewForModerationRow) (bool, error)) error {
-	reason, err := checkReason(reason)
-	if err != nil {
-		return err
-	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("%s %d: %w", action, id, err)
@@ -136,7 +140,7 @@ func (s *Store) moderate(ctx context.Context, actor dbq.User, id int64, reason, 
 	}
 	// The deleted text does not go to the log: deleting it is the point.
 	data, err := json.Marshal(struct {
-		Reason   string `json:"reason"`
+		Reason   string `json:"reason,omitempty"`
 		AuthorID int64  `json:"author_id"`
 		MealID   int64  `json:"meal_id"`
 	}{reason, r.UserID, r.MealID})

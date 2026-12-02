@@ -42,3 +42,29 @@ UPDATE reviews SET comment = '' WHERE id = ? AND comment <> '';
 -- Ratings, companions, photos and likes go with it (ON DELETE CASCADE).
 -- name: DeleteReview :execrows
 DELETE FROM reviews WHERE id = ?;
+
+-- Pending reviews (a report of a different menu), oldest meal first, for
+-- the admin's Pendentes tab.
+-- name: ListPendingReviews :many
+SELECT r.id, r.user_id, u.username, r.meal_id, m.date, m.kind, r.rating_x2, r.comment,
+       r.menu_version_id, v.version_no
+FROM reviews r
+JOIN users u ON u.id = r.user_id
+JOIN meals m ON m.id = r.meal_id
+JOIN menu_versions v ON v.id = r.menu_version_id
+WHERE r.status = 'pending'
+ORDER BY m.date, m.id, r.updated_at, r.id;
+
+-- Reported dishes of the meal's reviews that still stand (not invalid), to
+-- tell who else reported the same.
+-- name: ListMealReports :many
+SELECT r.id AS review_id, u.username, s.component, s.raw_text
+FROM review_served_items s
+JOIN reviews r ON r.id = s.review_id
+JOIN users u ON u.id = r.user_id
+WHERE r.meal_id = ? AND r.served_different = 1 AND r.status <> 'invalid'
+ORDER BY u.username;
+
+-- name: SetReviewModerated :exec
+UPDATE reviews SET status = sqlc.arg(status), moderated_by = sqlc.arg(moderated_by), moderated_at = sqlc.arg(moderated_at)
+WHERE id = sqlc.arg(id);

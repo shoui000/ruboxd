@@ -83,7 +83,8 @@ Fuso horário fixo: `America/Sao_Paulo` (embutido com `time/tzdata`).
 - Toda ação de moderação vai para o `audit_log`.
 - **Telas de admin** (`/admin`, acessível pelo Perfil só para admin; o papel é conferido no servidor), em abas:
   - **Pendentes**: uma card por review `pending`, com o comentário e uma tabela componente × cardápio oficial × relatado
-    (o que difere em `--accent`), quantas outras reviews da mesma refeição relataram o mesmo, e as ações
+    (o que difere em `--accent`), quantas outras reviews da mesma refeição relataram o mesmo (um prato relatado no
+    lugar do cardápio, no mesmo componente, em review que não foi invalidada), e as ações
     "Validar com o que foi relatado", "Promover a cardápio oficial e validar" e "Invalidar" (§4).
   - **Usuários**: a árvore de convites (indentada por quem convidou), com contagem de avaliações e de convites, pílulas
     `admin`/`banido` e um menu por usuário: gerar link de redefinição de senha, revogar convites pendentes e banir.
@@ -219,7 +220,9 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   - Editar a review refaz o status: com relato, `pending`; sem relato, `valid`. Uma review `invalid` continua `invalid`
     (só o admin muda isso). Por isso, uma review validada pelo admin que é editada mantendo o relato volta para a fila.
   - O admin pode:
-    - `valid`: conta nas estatísticas usando os itens relatados;
+    - `valid`: conta nas estatísticas usando os itens relatados. As notas dos pratos relatados que o site já conhece
+      (pela chave ou por alias) viram as notas prato a prato da review; prato que o site não conhece só entra se o
+      admin promover o relato;
     - `invalid`: continua visível, mas fica fora das estatísticas;
     - promover o relato a uma nova versão oficial (fonte `report`) e validar.
 - **Companhia**
