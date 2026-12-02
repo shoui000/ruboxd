@@ -21,6 +21,7 @@ type mealData struct {
 	Back         string // the meal on the Today page
 	Newer, Older string // links to the neighbour pages; empty at the ends
 	Admin        bool   // each review links to its moderation page
+	EditHref     string // the admin's menu editor for this meal
 }
 
 // maxMealPage is the last page number the meal page accepts: 3 million
@@ -58,6 +59,9 @@ func (s *Server) handleMeal(w http.ResponseWriter, r *http.Request) {
 		LongDate: longDate(t),
 		Back:     "/?" + url.Values{"dia": {mp.Date}, "refeicao": {string(mp.Meal.Kind)}}.Encode(),
 		Admin:    isAdmin(r),
+	}
+	if d.Admin && s.menus != nil {
+		d.EditHref = "/admin/cardapio?" + url.Values{"dia": {mp.Date}, "refeicao": {string(mp.Meal.Kind)}}.Encode()
 	}
 	if page > 1 {
 		d.Newer = mealURL(id, page-1)

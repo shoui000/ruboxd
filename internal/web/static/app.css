@@ -822,3 +822,8 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .merge-confirm { margin-top: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .merge-confirm ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .merge-confirm p { margin: 0; }
+
+/* Admin: editar cardápio (SPEC §2, §3.4) */
+.menu-edit { margin-top: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.menu-edit textarea { font-family: ui-monospace, monospace; font-size: 14px; }
+.form-ok { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-card); background: var(--accent-soft); color: var(--ink); }

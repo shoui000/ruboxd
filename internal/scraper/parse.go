@@ -53,6 +53,13 @@ var components = map[string]string{
 	"sobremesa":       "sobremesa",
 }
 
+// ComponentOf maps a section title ("Prato principal", "OPÇÃO") to its
+// component; ok is false for an unknown title.
+func ComponentOf(title string) (component string, ok bool) {
+	component, ok = components[NormKey(title)]
+	return component, ok
+}
+
 // IsComponent tells whether c is a known component of the schema ("outro",
 // for unknown sections, is not one).
 func IsComponent(c string) bool {

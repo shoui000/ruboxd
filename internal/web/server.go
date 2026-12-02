@@ -109,6 +109,10 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 			s.mux.HandleFunc("GET /admin/pratos", s.handleAdminDishes)
 			s.mux.HandleFunc("GET /admin/pratos/juntar", s.handleMergePage)
 			s.mux.HandleFunc("POST /admin/pratos/juntar", s.handleMerge)
+			if s.today != nil {
+				s.mux.HandleFunc("GET /admin/cardapio", s.handleMenuEdit)
+				s.mux.HandleFunc("POST /admin/cardapio", s.handleMenuSave)
+			}
 		}
 		s.mux.HandleFunc("GET /admin/usuarios/{id}/banir", s.handleBanPage)
 		s.mux.HandleFunc("POST /admin/usuarios/{id}/banir", s.handleBan)

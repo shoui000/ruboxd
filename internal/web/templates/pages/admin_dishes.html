@@ -24,6 +24,14 @@
   </label>
   <button class="btn btn-block" type="submit">Revisar junção</button>
 </form>
+<h2 class="section-title">Editar um cardápio</h2>
+<form class="card merge-form" method="get" action="/admin/cardapio">
+  <label class="field"><span>Dia</span><input type="date" name="dia" required></label>
+  <label class="field"><span>Refeição</span>
+    <select name="refeicao"><option value="desjejum">Desjejum</option><option value="almoco" selected>Almoço</option><option value="jantar">Jantar</option></select>
+  </label>
+  <button class="btn btn-block btn-secondary" type="submit">Abrir cardápio</button>
+</form>
 <p class="muted small">{{len .Dishes}} pratos. O número entre parênteses é quantas vezes o prato apareceu num cardápio.</p>
 {{- end}}
 </div>

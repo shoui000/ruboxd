@@ -5,6 +5,7 @@
     <div class="kicker">{{.Weekday}} <a class="today-link" href="{{.Back}}">voltar para o dia</a></div>
     <h1>{{.LongDate}}</h1>
   </div>
+  {{- with .EditHref}}<a class="review-moderate" href="{{.}}">Editar cardápio</a>{{end}}
 </div>
 <div class="meal-page">
   {{- $m := .Page.Meal}}

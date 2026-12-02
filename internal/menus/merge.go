@@ -147,3 +147,28 @@ func (s *Store) Dishes(ctx context.Context) ([]DishRef, error) {
 	}
 	return out, nil
 }
+
+// SaveByAdmin saves a menu an admin wrote (source admin, SPEC §3.4) and
+// records it in the audit log with what happened.
+func (s *Store) SaveByAdmin(ctx context.Context, m scraper.Menu, adminID int64) (Result, error) {
+	res, err := s.Save(ctx, m, SourceAdmin, sql.NullInt64{Int64: adminID, Valid: true})
+	if err != nil {
+		return 0, err
+	}
+	data, err := json.Marshal(struct {
+		Date   string `json:"date"`
+		Kind   string `json:"kind"`
+		Items  int    `json:"items"`
+		Result int    `json:"result"`
+	}{m.Date, string(m.Kind), len(m.Items), int(res)})
+	if err != nil {
+		return 0, err
+	}
+	err = dbq.New(s.db).InsertAuditLog(ctx, dbq.InsertAuditLogParams{
+		ActorID: adminID, Action: "menu.edit", TargetType: "meal", Data: string(data), CreatedAt: s.clock.Now().UTC(),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("save menu %s %s: audit: %w", m.Date, m.Kind, err)
+	}
+	return res, nil
+}
