@@ -28,8 +28,9 @@ type Dish struct {
 }
 
 type DishAlias struct {
-	NormKey string
-	DishID  int64
+	NormKey     string
+	DishID      int64
+	DisplayName string
 }
 
 type Invite struct {
