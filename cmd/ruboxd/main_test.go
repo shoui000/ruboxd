@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -478,5 +479,57 @@ func TestBackupsFollowInterval(t *testing.T) {
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Errorf("task = %v, want context.Canceled", err)
+	}
+}
+
+func TestResetLinkCommand(t *testing.T) {
+	dir := t.TempDir()
+	env := map[string]string{"RUBOXD_DATA_DIR": filepath.Join(dir, "data")}
+	getenv := func(k string) string { return env[k] }
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, nil))
+	resetlink := func(args ...string) (string, error) {
+		var out bytes.Buffer
+		err := run(context.Background(), append([]string{"resetlink"}, args...), getenv, strings.NewReader(""), &out, log)
+		return out.String(), err
+	}
+
+	if _, err := resetlink(); err == nil || !strings.Contains(err.Error(), "exactly one username") {
+		t.Errorf("without a username = %v", err)
+	}
+	// No database yet: a wrong RUBOXD_DATA_DIR must not create one.
+	if _, err := resetlink("ana.l"); err == nil || !strings.Contains(err.Error(), "no database") {
+		t.Fatalf("without a database = %v, want a \"no database\" error", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "data", "ruboxd.db")); err == nil {
+		t.Fatal("resetlink created an empty database")
+	}
+	if err := run(context.Background(), []string{"createadmin", "ana.l"}, getenv, strings.NewReader("senha-bem-longa\n"), io.Discard, discardLog()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resetlink("ninguem"); !errors.Is(err, accounts.ErrUserNotFound) {
+		t.Errorf("unknown user = %v, want ErrUserNotFound", err)
+	}
+
+	out, err := resetlink("ana.l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`(?m)^/redefinir\?token=([A-Za-z0-9_-]{43})$`)
+	m := re.FindStringSubmatch(out)
+	if m == nil || !strings.Contains(out, "Link de troca de senha de ana.l") || !strings.Contains(out, "RUBOXD_BASE_URL não está definido") {
+		t.Fatalf("output without base URL:\n%s", out)
+	}
+	if strings.Contains(logs.String(), m[1]) {
+		t.Error("the token went to the log")
+	}
+
+	env["RUBOXD_BASE_URL"] = "https://ruboxd.example.org/"
+	out, err = resetlink("ana.l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?m)^https://ruboxd\.example\.org/redefinir\?token=[A-Za-z0-9_-]{43}$`).MatchString(out) || strings.Contains(out, "não está definido") {
+		t.Errorf("output with base URL:\n%s", out)
 	}
 }

@@ -150,3 +150,30 @@ func TestResetOfBannedUser(t *testing.T) {
 		t.Errorf("link for a banned user = %d to %q, want 303 to the list", rec.Code, rec.Header().Get("Location"))
 	}
 }
+
+// Another admin's reset link comes only from the command line (#112).
+func TestAdminResetOfAnotherAdmin(t *testing.T) {
+	f, ana, _, leoID := adminSetup(t)
+	caio, err := f.users.CreateAdmin(context.Background(), "caio.adm", "outra-senha-longa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	anaUser, err := f.users.ByUsername(context.Background(), "ana.l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	caioID := strconvID(caio.ID)
+	list := f.get(t, ana, "/admin/usuarios").Body.String()
+	for id, want := range map[string]bool{caioID: false, strconvID(anaUser.ID): true, leoID: true} {
+		if got := strings.Contains(list, `action="/admin/usuarios/`+id+`/senha"`); got != want {
+			t.Errorf("reset form for user %s shown = %v, want %v", id, got, want)
+		}
+	}
+	if rec := f.postAdminReset(t, ana, caioID, true); rec.Code != http.StatusForbidden {
+		t.Errorf("reset of another admin = %d, want 403", rec.Code)
+	}
+	var n int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM password_resets`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("%d reset links (%v), want none", n, err)
+	}
+}
