@@ -135,9 +135,9 @@ func TestSameReports(t *testing.T) {
 	)}
 	meal := []dbq.ListMealReportsRow{
 		{ReviewID: 1, Username: "leo_ec", Component: "prato_principal", RawText: "Frango"}, // himself
-		{ReviewID: 2, Username: "bia_m", Component: "prato_principal", RawText: "Peixe"},  // only the menu's dish
-		{ReviewID: 3, Username: "caio.r", Component: "salada", RawText: "Alface"},         // a row that did not change
-		{ReviewID: 4, Username: "duda_s", Component: "sobremesa", RawText: "Frango"},      // another component
+		{ReviewID: 2, Username: "bia_m", Component: "prato_principal", RawText: "Peixe"},   // only the menu's dish
+		{ReviewID: 3, Username: "caio.r", Component: "salada", RawText: "Alface"},          // a row that did not change
+		{ReviewID: 4, Username: "duda_s", Component: "sobremesa", RawText: "Frango"},       // another component
 		{ReviewID: 5, Username: "enzo.p", Component: "prato_principal", RawText: "FRANGO"},
 		{ReviewID: 6, Username: "enzo.p", Component: "prato_principal", RawText: "frango"}, // once each
 	}
