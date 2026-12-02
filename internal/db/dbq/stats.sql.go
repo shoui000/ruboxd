@@ -54,6 +54,96 @@ func (q *Queries) CountDishRatings(ctx context.Context, arg CountDishRatingsPara
 	return items, nil
 }
 
+const listCompanyRatings = `-- name: ListCompanyRatings :many
+SELECT CAST(r.extra_companions > 0 OR EXISTS (
+           SELECT 1 FROM review_companions c WHERE c.review_id = r.id) AS INTEGER) AS accompanied,
+       COUNT(*) AS review_count,
+       CAST(SUM(r.rating_x2) AS INTEGER) AS sum_rating_x2
+FROM reviews r
+JOIN meals m ON m.id = r.meal_id
+WHERE r.status = 'valid' AND m.date <= ?1
+GROUP BY 1
+`
+
+type ListCompanyRatingsRow struct {
+	Accompanied int64
+	ReviewCount int64
+	SumRatingX2 int64
+}
+
+// Valid reviews up to a date (inclusive) eaten alone or with company (a
+// tagged user or people without an account), as on the profile.
+func (q *Queries) ListCompanyRatings(ctx context.Context, until string) ([]ListCompanyRatingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCompanyRatings, until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCompanyRatingsRow{}
+	for rows.Next() {
+		var i ListCompanyRatingsRow
+		if err := rows.Scan(&i.Accompanied, &i.ReviewCount, &i.SumRatingX2); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDailyRatings = `-- name: ListDailyRatings :many
+SELECT m.date, m.kind,
+       COUNT(*) AS review_count,
+       CAST(SUM(r.rating_x2) AS INTEGER) AS sum_rating_x2
+FROM reviews r
+JOIN meals m ON m.id = r.meal_id
+WHERE r.status = 'valid' AND m.date <= ?1
+GROUP BY m.date, m.kind
+ORDER BY m.date
+`
+
+type ListDailyRatingsRow struct {
+	Date        string
+	Kind        string
+	ReviewCount int64
+	SumRatingX2 int64
+}
+
+// Valid reviews per meal day and kind up to a date (inclusive), oldest
+// first. The overview folds them per kind, weekday and week in Go.
+func (q *Queries) ListDailyRatings(ctx context.Context, until string) ([]ListDailyRatingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDailyRatings, until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDailyRatingsRow{}
+	for rows.Next() {
+		var i ListDailyRatingsRow
+		if err := rows.Scan(
+			&i.Date,
+			&i.Kind,
+			&i.ReviewCount,
+			&i.SumRatingX2,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDishAppearances = `-- name: ListDishAppearances :many
 
 SELECT mi.component, mi.section_title, mi.tags,
@@ -255,6 +345,62 @@ func (q *Queries) ListDishRatingStats(ctx context.Context) ([]ListDishRatingStat
 			&i.DishID,
 			&i.RatingCount,
 			&i.AvgRatingX2,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDishRatingsBetween = `-- name: ListDishRatingsBetween :many
+SELECT rir.component, rir.dish_id, d.display_name, m.date, m.kind, rir.rating_x2
+FROM review_item_ratings rir
+JOIN reviews r ON r.id = rir.review_id AND r.status = 'valid'
+JOIN meals m ON m.id = r.meal_id
+JOIN dishes d ON d.id = rir.dish_id
+WHERE m.date BETWEEN ?1 AND ?2
+ORDER BY m.date, m.id
+`
+
+type ListDishRatingsBetweenParams struct {
+	FromDate string
+	ToDate   string
+}
+
+type ListDishRatingsBetweenRow struct {
+	Component   string
+	DishID      int64
+	DisplayName string
+	Date        string
+	Kind        string
+	RatingX2    int64
+}
+
+// Every valid dish-by-dish rating of meals between two dates (inclusive),
+// for the best and worst dish of the week.
+func (q *Queries) ListDishRatingsBetween(ctx context.Context, arg ListDishRatingsBetweenParams) ([]ListDishRatingsBetweenRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDishRatingsBetween, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDishRatingsBetweenRow{}
+	for rows.Next() {
+		var i ListDishRatingsBetweenRow
+		if err := rows.Scan(
+			&i.Component,
+			&i.DishID,
+			&i.DisplayName,
+			&i.Date,
+			&i.Kind,
+			&i.RatingX2,
 		); err != nil {
 			return nil, err
 		}
