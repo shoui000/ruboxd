@@ -76,6 +76,7 @@ func TestListDayMeals(t *testing.T) {
 			VersionNo:        sql.NullInt64{Int64: 2, Valid: true},
 			VersionCreatedAt: sql.NullTime{Time: now, Valid: true},
 			ReviewCount:      2,                                          // pending and invalid do not count
+			ReviewTotal:      4,                                          // every review, for "Ver todas"
 			AvgRatingX2:      sql.NullFloat64{Float64: 6.5, Valid: true}, // (8 + 5) / 2
 		},
 		{ID: 2, Kind: "jantar", Notice: "Não haverá jantar."}, // no version, no reviews

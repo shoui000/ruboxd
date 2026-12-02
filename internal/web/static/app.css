@@ -674,3 +674,9 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .like { min-height: var(--touch); min-width: var(--touch); padding: 0 12px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-small); cursor: pointer; }
 .like.is-liked { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .review .likes { margin: 6px 0 0; font: var(--fs-small)/1.4 var(--font-body); font-style: normal; }
+
+/* Meal page: one meal with all its reviews (SPEC §4) */
+.meal-page { max-width: 640px; margin-top: 16px; }
+.reviews-more { margin: 12px 0 0; }
+.reviews-more a, .pager a { display: inline-flex; align-items: center; min-height: var(--touch); }
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }

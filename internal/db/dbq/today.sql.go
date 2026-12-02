@@ -11,6 +11,23 @@ import (
 	"time"
 )
 
+const getMealDay = `-- name: GetMealDay :one
+SELECT date, kind FROM meals WHERE id = ?
+`
+
+type GetMealDayRow struct {
+	Date string
+	Kind string
+}
+
+// The day of a meal, for the meal page.
+func (q *Queries) GetMealDay(ctx context.Context, id int64) (GetMealDayRow, error) {
+	row := q.db.QueryRowContext(ctx, getMealDay, id)
+	var i GetMealDayRow
+	err := row.Scan(&i.Date, &i.Kind)
+	return i, err
+}
+
 const getUserMealRating = `-- name: GetUserMealRating :one
 SELECT rating_x2 FROM reviews WHERE meal_id = ? AND user_id = ?
 `
@@ -39,7 +56,9 @@ SELECT
     (SELECT COUNT(*) FROM reviews r
      WHERE r.meal_id = m.id AND r.status = 'valid') AS review_count,
     (SELECT AVG(r.rating_x2) FROM reviews r
-     WHERE r.meal_id = m.id AND r.status = 'valid') AS avg_rating_x2
+     WHERE r.meal_id = m.id AND r.status = 'valid') AS avg_rating_x2,
+    (SELECT COUNT(*) FROM reviews r
+     WHERE r.meal_id = m.id) AS review_total
 FROM meals m
 LEFT JOIN menu_versions v ON v.meal_id = m.id AND v.is_current = 1
 WHERE m.date = ?
@@ -55,6 +74,7 @@ type ListDayMealsRow struct {
 	VersionCreatedAt sql.NullTime
 	ReviewCount      int64
 	AvgRatingX2      sql.NullFloat64
+	ReviewTotal      int64
 }
 
 // Read queries of the Today page (docs/SPEC.md section 11.3). Averages count
@@ -80,6 +100,7 @@ func (q *Queries) ListDayMeals(ctx context.Context, date string) ([]ListDayMeals
 			&i.VersionCreatedAt,
 			&i.ReviewCount,
 			&i.AvgRatingX2,
+			&i.ReviewTotal,
 		); err != nil {
 			return nil, err
 		}
@@ -184,12 +205,13 @@ FROM reviews r
 JOIN users u ON u.id = r.user_id
 WHERE r.meal_id = ?2
 ORDER BY r.updated_at DESC, r.id DESC
-LIMIT ?3
+LIMIT ?4 OFFSET ?3
 `
 
 type ListMealReviewsParams struct {
 	ViewerID int64
 	MealID   int64
+	SkipRows int64
 	MaxRows  int64
 }
 
@@ -206,10 +228,16 @@ type ListMealReviewsRow struct {
 	Liked           bool
 }
 
-// Recent reviews of a meal for the Today page, newest first. Pending and
-// invalid reviews stay visible (docs/SPEC.md section 4) but are marked.
+// Reviews of a meal, newest first: the most recent ones on the Today page,
+// a page of them on the meal page. Pending and invalid reviews stay visible
+// (docs/SPEC.md section 4) but are marked.
 func (q *Queries) ListMealReviews(ctx context.Context, arg ListMealReviewsParams) ([]ListMealReviewsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMealReviews, arg.ViewerID, arg.MealID, arg.MaxRows)
+	rows, err := q.db.QueryContext(ctx, listMealReviews,
+		arg.ViewerID,
+		arg.MealID,
+		arg.SkipRows,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}

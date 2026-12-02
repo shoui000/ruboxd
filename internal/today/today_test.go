@@ -2,6 +2,8 @@ package today
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -187,5 +189,85 @@ func TestLoadReviewsAndViewer(t *testing.T) {
 	}
 	if len(other.Meals[2].Reviews) != 0 {
 		t.Error("the cancelled dinner has reviews")
+	}
+}
+
+func TestLoadMealPages(t *testing.T) {
+	r := newReader(t)
+	ctx := context.Background()
+	// 3 reviews from newReader plus 30 more: 33 on lunch, the newest last.
+	for i := 0; i < 30; i++ {
+		id := int64(10 + i)
+		at := v2At.Add(time.Duration(i+1) * time.Minute)
+		if _, err := r.db.Exec(`INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, 'x', 'user', ?)`, id, fmt.Sprintf("u%02d", i), at); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.db.Exec(`INSERT INTO reviews (user_id, meal_id, menu_version_id, rating_x2, status, created_at, updated_at) VALUES (?, 1, 2, 6, 'valid', ?, ?)`, id, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := sp("2026-11-30", 13, 0)
+	names := func(rs []ReviewItem) []string {
+		var out []string
+		for _, rv := range rs {
+			out = append(out, rv.Username)
+		}
+		return out
+	}
+
+	tests := []struct {
+		name      string
+		page      int
+		wantLen   int
+		wantFirst string
+		wantLast  string
+		wantMore  bool
+		wantPage  int
+	}{
+		{"first page has the newest 30", 1, ReviewsPerPage, "u29", "u00", true, 1},
+		{"zero is the first page", 0, ReviewsPerPage, "u29", "u00", true, 1},
+		{"second page has the 3 oldest", 2, 3, "bia_m", "ana.l", false, 2},
+		{"past the end is empty", 3, 0, "", "", false, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := r.LoadMeal(ctx, 1, tt.page, now, 2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := names(p.Meal.Reviews)
+			if len(got) != tt.wantLen || p.More != tt.wantMore || p.Page != tt.wantPage {
+				t.Fatalf("got %d reviews, More %v, Page %d; want %d, %v, %d", len(got), p.More, p.Page, tt.wantLen, tt.wantMore, tt.wantPage)
+			}
+			if tt.wantLen > 0 && (got[0] != tt.wantFirst || got[len(got)-1] != tt.wantLast) {
+				t.Errorf("reviews from %s to %s, want %s to %s", got[0], got[len(got)-1], tt.wantFirst, tt.wantLast)
+			}
+			if p.Date != "2026-11-30" || p.Meal.Kind != scraper.Almoco || p.Meal.ReviewTotal != 33 || p.Meal.ReviewCount != 32 {
+				t.Errorf("meal = %s %s, %d reviews, %d valid", p.Date, p.Meal.Kind, p.Meal.ReviewTotal, p.Meal.ReviewCount)
+			}
+			if p.Meal.MyRatingX2 != 5 || len(p.Meal.Items) != 3 || !p.Meal.Changed {
+				t.Errorf("meal = %+v", p.Meal)
+			}
+		})
+	}
+
+	day, err := r.Load(ctx, "2026-11-30", now, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(day.Meals[1].Reviews); got != ReviewsPerMeal || day.Meals[1].ReviewTotal != 33 {
+		t.Errorf("Today lists %d of %d reviews, want %d of 33", got, day.Meals[1].ReviewTotal, ReviewsPerMeal)
+	}
+
+	if _, err := r.LoadMeal(ctx, 999, 1, now, 2); !errors.Is(err, ErrMealNotFound) {
+		t.Errorf("unknown meal: err = %v, want ErrMealNotFound", err)
+	}
+	// The cancelled dinner has a page too, without menu or reviews.
+	dinner, err := r.LoadMeal(ctx, 2, 1, now, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dinner.Meal.Notice != "Não haverá jantar." || len(dinner.Meal.Reviews) != 0 || dinner.More || dinner.Meal.ReviewTotal != 0 {
+		t.Errorf("dinner = %+v", dinner)
 	}
 }
