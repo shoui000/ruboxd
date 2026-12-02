@@ -757,3 +757,27 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .review .review-when { margin: 2px 0 0; font: 400 12px var(--font-body); }
 .dish-list li > a { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; color: var(--ink); text-decoration: none; }
 .dish-page { max-width: 720px; }
+
+/* Estatísticas (SPEC §5, mockup B-estatisticas). O gráfico é SVG feito no
+ * servidor (ADR 0004): as cores vêm daqui, para seguir os tokens e o tema. */
+.stats-page { max-width: 720px; }
+.stats-label { margin: 20px 0 8px; font-family: var(--font-body); font-weight: 400; }
+.stat-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat-card { padding: 14px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.stat-card strong, .social strong { font: 700 28px/1.1 var(--font-display); color: var(--accent); }
+.stats-section { margin-top: 12px; padding: 18px; }
+.stats-section h2 { margin: 0; font-size: var(--fs-h2); }
+.stats-section > p { margin: 4px 0 12px; }
+.days li { grid-template-columns: 32px 1fr 32px; }
+.week-chart { display: block; width: 100%; max-width: 480px; height: auto; }
+.week-chart .grid { stroke: var(--line); }
+.week-chart .axis { font: 11px var(--font-body); fill: var(--muted); }
+.week-chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.week-chart .dot { fill: var(--accent); }
+.week-chart .last { font: 600 13px var(--font-body); fill: var(--accent); text-anchor: end; }
+.chart-dates { display: flex; justify-content: space-between; max-width: 480px; padding: 4px 6px 0 30px; }
+.social { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.social div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.highlights li > a { justify-content: space-between; }
+.more-link { margin: 12px 0 0; }
+.more-link a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--muted); }
