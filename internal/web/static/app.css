@@ -680,3 +680,57 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .reviews-more { margin: 12px 0 0; }
 .reviews-more a, .pager a { display: inline-flex; align-items: center; min-height: var(--touch); }
 .pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }
+
+/* Pratos: ranking (SPEC §5, mockups B-pratos e B-pratos-refeicao) */
+.lede { margin: 6px 0 0; font-size: 14px; }
+.dish-search { margin-top: 16px; }
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--muted);
+}
+.search-box svg { flex: none; width: 18px; height: 18px; }
+.search-box input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 400 17px var(--font-body); }
+.search-box input:focus { outline: none; }
+.search-box:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dish-chips { display: flex; gap: 8px; margin: 12px calc(-1 * var(--gutter)) 0; padding: 0 var(--gutter); overflow-x: auto; }
+.dish-chips a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.dish-chips a[aria-current="page"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; }
+.segmented a { display: flex; align-items: center; justify-content: center; min-height: var(--touch); color: var(--ink); font-size: 14px; text-decoration: none; }
+.segmented a[aria-current="page"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sort-help { margin: 8px 0 0; line-height: 1.4; }
+.dish-list { list-style: none; margin: 12px 0 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.dish-list li { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.dish-list li:last-child { border-bottom: 0; }
+.dish-rank { flex: none; width: 24px; font: 700 18px var(--font-display); color: var(--muted); text-align: right; }
+.dish-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dish-name { font: 400 var(--fs-dish)/1.25 var(--font-display); }
+.dish-meta { font-size: 12px; color: var(--muted); }
+.dish-score { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.dish-avg { font: 700 22px var(--font-display); color: var(--accent); }
+.dish-avg.none { color: var(--muted); }
+.empty { margin-top: 16px; }
+@media (min-width: 960px) {
+  .dish-search, .dish-chips, .segmented, .sort-help, .dish-list, .empty { max-width: 720px; }
+  .dish-chips { margin-left: 0; margin-right: 0; padding: 0; flex-wrap: wrap; }
+}
