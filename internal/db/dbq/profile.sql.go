@@ -165,7 +165,8 @@ SELECT
     m.kind,
     r.rating_x2,
     r.comment,
-    r.status
+    r.status,
+    (SELECT COUNT(*) FROM review_likes l WHERE l.review_id = r.id) AS likes
 FROM reviews r
 JOIN meals m ON m.id = r.meal_id
 WHERE r.user_id = ?1
@@ -186,6 +187,7 @@ type ListUserReviewsRow struct {
 	RatingX2 int64
 	Comment  string
 	Status   string
+	Likes    int64
 }
 
 // Newest meals first; within a day, dinner before lunch before breakfast.
@@ -205,6 +207,7 @@ func (q *Queries) ListUserReviews(ctx context.Context, arg ListUserReviewsParams
 			&i.RatingX2,
 			&i.Comment,
 			&i.Status,
+			&i.Likes,
 		); err != nil {
 			return nil, err
 		}

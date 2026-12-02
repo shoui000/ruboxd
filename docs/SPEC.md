@@ -203,7 +203,7 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - **Avaliação rápida opcional por componente**: mesma escala, um valor por prato servido.
 - **Comentário** opcional (até 2000 caracteres).
 - **Fotos**: até 3 por review (ver §6).
-- **Curtidas** em reviews.
+- **Curtidas** em reviews: tocar de novo desfaz; ninguém curte a própria review. A contagem aparece na lista e no perfil.
 - **Versão do cardápio**: vem selecionada a versão atual, e o usuário pode escolher uma anterior
   (por exemplo, o cardápio trocou no meio do almoço). Não precisa de aprovação.
 - **"Foi servido algo diferente"**
