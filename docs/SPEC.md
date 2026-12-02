@@ -425,6 +425,8 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   - Ao abrir, mostra os campos por componente numa lista compacta com borda à esquerda e um aviso pequeno de que a avaliação fica pendente.
   - O botão de enviar passa a dizer "Enviar para revisão".
 - **Companhia**: chips `@usuario` removíveis, um botão "+ marcar pessoa" tracejado em `--accent` e um contador "+N pessoas sem conta".
+  Sem JavaScript: cada chip é um checkbox marcado (desmarcar tira a pessoa), "+ marcar pessoa" é um campo com sugestões
+  (`datalist`) que aceita vários nomes, e o contador é um campo numérico de 0 a 20.
 - **Fotos**: grade de 3 espaços quadrados, sendo o de adicionar tracejado em `--accent`.
 - **Botão principal**: pílula em `--accent`, texto branco e 52px de altura no celular.
 - **Campo de texto**: rótulo em cima no estilo dos rótulos de componente (11px, maiúsculas, `--muted`), input de 48px com
