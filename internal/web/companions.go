@@ -2,7 +2,6 @@ package web
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/shoui000/ruboxd/internal/scraper"
 )
@@ -34,9 +33,5 @@ func companionLine(kind scraper.Kind, names []string, extra int) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	list := parts[0]
-	if len(parts) > 1 {
-		list = strings.Join(parts[:len(parts)-1], ", ") + " e " + parts[len(parts)-1]
-	}
-	return companionVerbs[kind] + " " + list
+	return companionVerbs[kind] + " " + listPT(parts)
 }
