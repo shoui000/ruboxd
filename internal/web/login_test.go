@@ -81,7 +81,7 @@ func newLoginFixture(t *testing.T) loginFixture {
 	}
 	logs := &bytes.Buffer{}
 	f := loginFixture{byIP: &fakeLimiter{block: map[string]bool{}}, byUser: &fakeLimiter{block: map[string]bool{}}, logs: logs, users: users, clock: fc, bySignup: &fakeLimiter{block: map[string]bool{}}}
-	f.reviews = reviews.NewStore(conn, fc, meals.DefaultSchedule())
+	f.reviews = reviews.NewStore(conn, fc, meals.DefaultSchedule(), nil)
 	f.db = conn
 	f.srv, err = NewServer(slog.New(slog.NewTextHandler(logs, nil)), Options{
 		SourceURL:        testSourceURL,

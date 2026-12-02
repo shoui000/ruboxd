@@ -17,6 +17,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/db/dbq"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/scraper"
+	"github.com/shoui000/ruboxd/internal/storage"
 )
 
 // MaxComment is the longest comment, in characters (SPEC §4).
@@ -71,11 +72,13 @@ type Store struct {
 	db       *sql.DB
 	clock    clock.Clock
 	schedule meals.Schedule
+	files    storage.Storage // photo files; nil turns photos off
 }
 
-// NewStore returns a Store; schedule says when each meal opens.
-func NewStore(conn *sql.DB, clk clock.Clock, schedule meals.Schedule) *Store {
-	return &Store{db: conn, clock: clk, schedule: schedule}
+// NewStore returns a Store; schedule says when each meal opens and files
+// holds the photos (SPEC §6).
+func NewStore(conn *sql.DB, clk clock.Clock, schedule meals.Schedule, files storage.Storage) *Store {
+	return &Store{db: conn, clock: clk, schedule: schedule, files: files}
 }
 
 // Meal returns the meal with id, or ErrMealNotFound.

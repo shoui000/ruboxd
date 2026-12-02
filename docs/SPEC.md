@@ -252,6 +252,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Servido só para usuários logados, com `Content-Type: image/jpeg`, `X-Content-Type-Options: nosniff`
   e cache privado.
 - O armazenamento fica atrás da interface `Storage` (`Put/Open/Delete`), para trocar por S3/R2 no futuro.
+- A foto entra numa review já salva (a própria). Os limites são conferidos de novo na transação, então dois envios ao
+  mesmo tempo não passam juntos de um limite. O limite diário conta as fotos guardadas desde a meia-noite de Brasília.
 
 ## 7. Segurança
 
