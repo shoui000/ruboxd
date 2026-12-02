@@ -78,13 +78,17 @@ type Meal struct {
 
 // ReviewItem is a review in the "Na fila disseram…" list.
 type ReviewItem struct {
-	ID        int64
-	Photos    []PhotoItem
-	Username  string
-	RatingX2  int
-	Comment   string
-	Status    string // valid, pending or invalid
-	UpdatedAt time.Time
+	ID     int64
+	Photos []PhotoItem
+	// Companions are the tagged usernames; Extra the people without an
+	// account (SPEC §4).
+	Companions []string
+	Extra      int
+	Username   string
+	RatingX2   int
+	Comment    string
+	Status     string // valid, pending or invalid
+	UpdatedAt  time.Time
 }
 
 // PhotoItem is a photo of a review in the list: the thumbnail links to
@@ -188,11 +192,20 @@ func reviewsOf(ctx context.Context, q *dbq.Queries, mealID int64) ([]ReviewItem,
 	for _, p := range photos {
 		byReview[p.ReviewID] = append(byReview[p.ReviewID], PhotoItem{Key: p.StorageKey, ThumbKey: p.ThumbKey})
 	}
+	comps, err := q.ListMealReviewCompanions(ctx, mealID)
+	if err != nil {
+		return nil, err
+	}
+	withWhom := map[int64][]string{}
+	for _, c := range comps {
+		withWhom[c.ReviewID] = append(withWhom[c.ReviewID], c.Username)
+	}
 	out := make([]ReviewItem, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ReviewItem{
 			ID: row.ID, Username: row.Username, RatingX2: int(row.RatingX2), Comment: row.Comment,
 			Status: row.Status, UpdatedAt: row.UpdatedAt, Photos: byReview[row.ID],
+			Companions: withWhom[row.ID], Extra: int(row.ExtraCompanions),
 		})
 	}
 	return out, nil
