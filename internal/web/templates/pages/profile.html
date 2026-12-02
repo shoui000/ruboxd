@@ -26,7 +26,7 @@
 {{- if .Reviews}}
 {{- range .Reviews}}
 <article class="review">
-  <div class="review-head"><strong>{{.Title}}</strong><span class="review-rating" aria-label="nota {{stars .RatingX2}}">★ {{stars .RatingX2}}</span></div>
+  <div class="review-head"><strong>{{.Title}}</strong><span class="review-rating" aria-label="nota: {{starsLabel .RatingX2}}">★ {{stars .RatingX2}}</span></div>
   {{- with .Comment}}
   <p>“{{.}}”</p>
   {{- end}}

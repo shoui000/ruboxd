@@ -187,7 +187,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   O início vale no horário de Brasília e é inclusivo: às 10:30 o almoço já está aberto. Refeição de dia passado fica aberta;
   de dia futuro, fechada.
   A tela Hoje abre na aba da última refeição que já começou (antes das 06:30, no desjejum).
-- **Nota geral obrigatória**: 0,5 a 5 em passos de 0,5 (guardada como inteiro 1–10).
+- **Nota geral obrigatória**: 0,5 a 5 em passos de 0,5 (guardada como inteiro 1–10). Na tela, toda nota sai com uma casa
+  decimal ("4,0", "3,5"); o leitor de tela ouve "4 estrelas".
 - Formulário (`/avaliar/{id}`): a escolha da versão do cardápio são links que remontam o formulário com os pratos daquela
   versão (funciona sem JavaScript). Erro mantém o que foi preenchido; salvar volta para a tela Hoje da refeição.
   Refeição que ainda não abriu leva de volta à tela Hoje, que mostra "abre às HH:MM".
@@ -398,7 +399,7 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   que preenche a linha e a média do prato em `--accent`. As tags dietéticas ficam numa linha abaixo, em itálico, com `--tag-veg`.
 - **Nota (entrada)**: 5 estrelas, cada uma com duas áreas de toque (metade esquerda = x,5 e metade direita = x,0).
   - Nota geral: estrelas de 44px com o número grande ao lado ou em cima.
-  - Avaliação rápida: estrelas de 22–24px numa linha por componente, com área de toque de 44px de altura. Tocar de novo na mesma nota limpa.
+  - Avaliação rápida: estrelas de 22–24px numa linha por componente, com área de toque de 44px de altura. Para limpar, a linha tem a opção "Sem nota" no fim, que funciona sem JavaScript (decisão da #58).
   - No HTML real, use um grupo de `radio` (10 valores) estilizado como estrelas, acessível por teclado e funcionando sem JavaScript.
 - **Escolha da versão do cardápio**: cards de rádio em lista (desktop: lado a lado), com a versão atual primeiro.
 - **"Comeu algo diferente das versões acima?"**:

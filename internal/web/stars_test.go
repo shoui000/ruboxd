@@ -10,7 +10,8 @@ import (
 )
 
 func TestFormatStars(t *testing.T) {
-	for x2, want := range map[int]string{1: "0,5", 2: "1", 7: "3,5", 10: "5"} {
+	// Whole ratings keep the decimal, as in the mockups (B-hoje, B-perfil).
+	for x2, want := range map[int]string{1: "0,5", 2: "1,0", 7: "3,5", 8: "4,0", 10: "5,0"} {
 		if got := formatStars(x2); got != want {
 			t.Errorf("formatStars(%d) = %q, want %q", x2, got, want)
 		}

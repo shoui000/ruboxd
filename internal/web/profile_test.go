@@ -66,7 +66,7 @@ func TestProfilePage(t *testing.T) {
 		`<h1 class="username">leo_ec</h1>`, "desde dez. 2026 · convite de ana.l",
 		"<dt>avaliações</dt><dd>2</dd>", "<dt>sua média</dt><dd>3,0</dd>", // (7 + 5) / 2; the invalid one is left out
 		`href="/convites"`, "0 de 2 usados",
-		"Almoço de 1 dez.", "★ 3,5", "“O curry estava <b>ótimo</b>.”", "<span>validada</span>", `href="/avaliar/1">Editar</a>`,
+		"Almoço de 1 dez.", "★ 3,5", `aria-label="nota: 3,5 estrelas"`, `aria-label="nota: 0,5 estrela"`, "“O curry estava <b>ótimo</b>.”", "<span>validada</span>", `href="/avaliar/1">Editar</a>`,
 		"Almoço de 30 nov.", "pendente: comeu algo diferente, aguardando revisão",
 		"Almoço de 29 nov.", "invalidada pela moderação",
 		`action="/sair"`, `<a href="/perfil" aria-current="page">`,
