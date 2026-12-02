@@ -190,6 +190,11 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - Chave normalizada: minúsculas, sem acentos, espaços colapsados, sem tags.
 - `dishes` guarda um prato por chave. `dish_aliases` permite que o admin junte duplicatas
   ("Frango grelhado" + "Filé de frango grelhado").
+- Juntar o prato B no prato A, numa transação só: cardápios, notas prato a prato e relatos que citavam B passam a citar A
+  (se uma review deu nota aos dois no mesmo componente, fica a de A); a chave de B e os aliases dele viram aliases de A,
+  e o alias guarda o nome de exibição de B ("Também aparece como"); B é apagado. O `content_hash` das versões que tinham B
+  é recalculado com as chaves novas, para que ler o mesmo cardápio de novo não crie versão (#32). Vai para o
+  `audit_log` (`dish.merge`).
 
 ## 4. Reviews
 
