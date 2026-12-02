@@ -10,6 +10,7 @@ import (
 
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/reviews"
+	"github.com/shoui000/ruboxd/internal/scraper"
 	"github.com/shoui000/ruboxd/internal/today"
 )
 
@@ -37,6 +38,13 @@ type reviewFormData struct {
 	Comment   string
 	Editing   bool
 	Error     string
+	// Companions (SPEC §4): the tagged usernames (checked chips), what was
+	// typed in "+ marcar pessoa" and the people without an account.
+	CompanionsLabel string // "Almoçou com"
+	Companions      []string
+	CompanionsNew   string
+	Extra           int
+	Taggable        []string // suggestions, without the user
 	// Photos of the saved review (SPEC §6), when PhotosOn.
 	PhotosOn   bool
 	Photos     []photoThumb
@@ -112,7 +120,37 @@ func (s *Server) reviewFormFor(r *http.Request, meal reviews.Meal, versions []re
 	if err := s.addPhotos(r, &d, mine); err != nil {
 		return reviewFormData{}, err
 	}
+	if err := s.addTaggable(r, &d); err != nil {
+		return reviewFormData{}, err
+	}
 	return d, nil
+}
+
+// companionsLabels name the companion field after the meal (SPEC §4).
+var companionsLabels = map[scraper.Kind]string{
+	scraper.Desjejum: "Tomou café com",
+	scraper.Almoco:   "Almoçou com",
+	scraper.Jantar:   "Jantou com",
+}
+
+// addTaggable fills the suggestions of "+ marcar pessoa": everyone who can
+// be tagged but the user and who is tagged already.
+func (s *Server) addTaggable(r *http.Request, d *reviewFormData) error {
+	names, err := s.reviews.TaggableUsernames(r.Context())
+	if err != nil {
+		return err
+	}
+	skip := map[string]bool{userFrom(r).Username: true}
+	for _, c := range d.Companions {
+		skip[c] = true
+	}
+	d.Taggable = d.Taggable[:0]
+	for _, n := range names {
+		if !skip[n] {
+			d.Taggable = append(d.Taggable, n)
+		}
+	}
+	return nil
 }
 
 // addPhotos fills the photo section of the form for the saved review.
@@ -155,12 +193,13 @@ func (s *Server) reviewForm(meal reviews.Meal, versions []reviews.Version, mine 
 
 	t, _ := time.ParseInLocation(meals.DateLayout, meal.Date, meals.Location)
 	d := reviewFormData{
-		MealID:    meal.ID,
-		Back:      todayHref(meal),
-		Kicker:    fmt.Sprintf("%s · %s, %s", strings.ToLower(today.KindLabel(meal.Kind)), weekdaysShort[t.Weekday()], shortDate(t)),
-		VersionID: selected.ID,
-		Overall:   StarInput{Name: "nota", Legend: "Nota geral", Required: true},
-		Editing:   mine != nil,
+		MealID:          meal.ID,
+		Back:            todayHref(meal),
+		Kicker:          fmt.Sprintf("%s · %s, %s", strings.ToLower(today.KindLabel(meal.Kind)), weekdaysShort[t.Weekday()], shortDate(t)),
+		VersionID:       selected.ID,
+		Overall:         StarInput{Name: "nota", Legend: "Nota geral", Required: true},
+		Editing:         mine != nil,
+		CompanionsLabel: companionsLabels[meal.Kind],
 	}
 	if len(versions) > 1 {
 		for _, v := range versions {
@@ -187,6 +226,8 @@ func (s *Server) reviewForm(meal reviews.Meal, versions []reviews.Version, mine 
 	if mine != nil {
 		d.Overall.Value = mine.RatingX2
 		d.Comment = mine.Comment
+		d.Companions = mine.Companions
+		d.Extra = mine.Extra
 		if mine.VersionID == selected.ID {
 			for _, dr := range mine.Dishes {
 				rated[dishFieldName(dr.Component, dr.DishID)] = dr.RatingX2
@@ -212,10 +253,46 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request, status int, 
 
 // Messages of the review form (SPEC §4).
 const (
-	msgReviewNoRating    = "Escolha a nota geral, de meia a cinco estrelas."
-	msgReviewComment     = "O comentário pode ter até 2000 caracteres."
-	msgReviewMenuChanged = "O cardápio mudou enquanto você avaliava. Confira as notas e envie de novo."
+	msgReviewNoRating          = "Escolha a nota geral, de meia a cinco estrelas."
+	msgReviewComment           = "O comentário pode ter até 2000 caracteres."
+	msgReviewMenuChanged       = "O cardápio mudou enquanto você avaliava. Confira as notas e envie de novo."
+	msgReviewTooManyCompanions = "Marque até 10 pessoas."
+	msgReviewExtra             = "Pessoas sem conta: de 0 a 20."
 )
+
+// companionErrorPT explains which names cannot be tagged.
+func companionErrorPT(ce *reviews.CompanionError) string {
+	var parts []string
+	if len(ce.Unknown) > 0 {
+		parts = append(parts, "Não achamos "+listPT(ce.Unknown)+" entre as contas do site.")
+	}
+	for _, name := range ce.Declined {
+		parts = append(parts, name+" disse que não estava nesta refeição.")
+	}
+	return strings.Join(parts, " ")
+}
+
+// listPT joins names as "a, b e c".
+func listPT(names []string) string {
+	if len(names) == 1 {
+		return names[0]
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " e " + names[len(names)-1]
+}
+
+// formExtra reads the people-without-account field: empty is 0, anything
+// that is not a number is -1, which Save refuses.
+func formExtra(v string) int {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return -1
+	}
+	return n
+}
 
 // handleSaveReview saves the user's review and goes back to the Today page.
 func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
@@ -226,9 +303,11 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 	versionID := r.PostFormValue("versao")
 	d := s.reviewForm(meal, versions, nil, versionID)
 	in := reviews.Input{
-		VersionID: d.VersionID,
-		RatingX2:  formRating(r.PostFormValue("nota")),
-		Comment:   r.PostFormValue("comentario"),
+		VersionID:  d.VersionID,
+		RatingX2:   formRating(r.PostFormValue("nota")),
+		Comment:    r.PostFormValue("comentario"),
+		Companions: append(r.PostForm["companhia"], r.PostFormValue("companhia_nova")),
+		Extra:      formExtra(r.PostFormValue("sem_conta")),
 	}
 	if versionID != strconv.FormatInt(d.VersionID, 10) {
 		in.VersionID = -1 // a version the meal does not have: rejected below
@@ -260,6 +339,14 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 		}
 		d.Overall.Value = in.RatingX2
 		d.Comment = in.Comment
+		d.Companions = reviews.ParseCompanions(r.PostForm["companhia"]...)
+		d.CompanionsNew = r.PostFormValue("companhia_nova")
+		d.Extra = max(0, min(in.Extra, reviews.MaxExtra))
+		if err := s.addTaggable(r, &d); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		var ce *reviews.CompanionError
 		switch {
 		case errors.Is(err, reviews.ErrRating):
 			d.Error = msgReviewNoRating
@@ -267,6 +354,12 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 			d.Error = msgReviewComment
 		case errors.Is(err, reviews.ErrWrongVersion), errors.Is(err, reviews.ErrDishNotInMenu), errors.Is(err, reviews.ErrNoMenu):
 			d.Error = msgReviewMenuChanged
+		case errors.As(err, &ce):
+			d.Error = companionErrorPT(ce)
+		case errors.Is(err, reviews.ErrTooManyCompanions):
+			d.Error = msgReviewTooManyCompanions
+		case errors.Is(err, reviews.ErrExtra):
+			d.Error = msgReviewExtra
 		case errors.Is(err, reviews.ErrNotOpen):
 			http.Redirect(w, r, todayHref(meal), http.StatusSeeOther)
 			return
