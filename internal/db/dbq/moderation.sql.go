@@ -96,6 +96,17 @@ func (q *Queries) GetReviewForModeration(ctx context.Context, id int64) (GetRevi
 	return i, err
 }
 
+const getReviewVersion = `-- name: GetReviewVersion :one
+SELECT menu_version_id FROM reviews WHERE id = ?
+`
+
+func (q *Queries) GetReviewVersion(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getReviewVersion, id)
+	var menu_version_id int64
+	err := row.Scan(&menu_version_id)
+	return menu_version_id, err
+}
+
 const listMealReports = `-- name: ListMealReports :many
 SELECT r.id AS review_id, u.username, s.component, s.raw_text
 FROM review_served_items s
@@ -301,5 +312,19 @@ func (q *Queries) SetReviewModerated(ctx context.Context, arg SetReviewModerated
 		arg.ModeratedAt,
 		arg.ID,
 	)
+	return err
+}
+
+const setReviewVersion = `-- name: SetReviewVersion :exec
+UPDATE reviews SET menu_version_id = ?1 WHERE id = ?2
+`
+
+type SetReviewVersionParams struct {
+	MenuVersionID int64
+	ID            int64
+}
+
+func (q *Queries) SetReviewVersion(ctx context.Context, arg SetReviewVersionParams) error {
+	_, err := q.db.ExecContext(ctx, setReviewVersion, arg.MenuVersionID, arg.ID)
 	return err
 }

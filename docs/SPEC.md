@@ -224,7 +224,11 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
       (pela chave ou por alias) viram as notas prato a prato da review; prato que o site não conhece só entra se o
       admin promover o relato;
     - `invalid`: continua visível, mas fica fora das estatísticas;
-    - promover o relato a uma nova versão oficial (fonte `report`) e validar.
+    - promover o relato a uma nova versão oficial (fonte `report`) e validar. A versão nova tem os pratos relatados (os
+      que o site não conhecia viram pratos) e as seções desconhecidas da versão escolhida, que o relato não consegue
+      citar; se ela for igual à atual (grafia à parte), não há versão nova. A review passa a apontar para a versão atual
+      e todas as notas relatadas contam. Os outros relatos da refeição continuam pendentes. O `audit_log` registra a
+      decisão (`review.promote`) e a versão (`menu.promote_report`).
 - **Companhia**
   - O usuário marca outros usuários. O rótulo depende da refeição: "tomou café com", "almoçou com", "jantou com".
   - Também pode informar `+N pessoas sem conta`.

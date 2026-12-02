@@ -68,3 +68,9 @@ ORDER BY u.username;
 -- name: SetReviewModerated :exec
 UPDATE reviews SET status = sqlc.arg(status), moderated_by = sqlc.arg(moderated_by), moderated_at = sqlc.arg(moderated_at)
 WHERE id = sqlc.arg(id);
+
+-- name: SetReviewVersion :exec
+UPDATE reviews SET menu_version_id = sqlc.arg(menu_version_id) WHERE id = sqlc.arg(id);
+
+-- name: GetReviewVersion :one
+SELECT menu_version_id FROM reviews WHERE id = ?;
