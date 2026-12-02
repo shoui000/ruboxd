@@ -94,6 +94,44 @@ func (q *Queries) ListDayMeals(ctx context.Context, date string) ([]ListDayMeals
 	return items, nil
 }
 
+const listMealReviewCompanions = `-- name: ListMealReviewCompanions :many
+SELECT c.review_id, u.username
+FROM review_companions c
+JOIN reviews r ON r.id = c.review_id
+JOIN users u ON u.id = c.user_id
+WHERE r.meal_id = ?
+ORDER BY u.username
+`
+
+type ListMealReviewCompanionsRow struct {
+	ReviewID int64
+	Username string
+}
+
+// Companions of a meal's reviews, for the "almocou com" line.
+func (q *Queries) ListMealReviewCompanions(ctx context.Context, mealID int64) ([]ListMealReviewCompanionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMealReviewCompanions, mealID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMealReviewCompanionsRow{}
+	for rows.Next() {
+		var i ListMealReviewCompanionsRow
+		if err := rows.Scan(&i.ReviewID, &i.Username); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMealReviewPhotos = `-- name: ListMealReviewPhotos :many
 SELECT p.review_id, p.id, p.storage_key, p.thumb_key
 FROM review_photos p
@@ -139,7 +177,7 @@ func (q *Queries) ListMealReviewPhotos(ctx context.Context, mealID int64) ([]Lis
 }
 
 const listMealReviews = `-- name: ListMealReviews :many
-SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at
+SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at, r.extra_companions
 FROM reviews r
 JOIN users u ON u.id = r.user_id
 WHERE r.meal_id = ?
@@ -153,12 +191,13 @@ type ListMealReviewsParams struct {
 }
 
 type ListMealReviewsRow struct {
-	ID        int64
-	Username  string
-	RatingX2  int64
-	Comment   string
-	Status    string
-	UpdatedAt time.Time
+	ID              int64
+	Username        string
+	RatingX2        int64
+	Comment         string
+	Status          string
+	UpdatedAt       time.Time
+	ExtraCompanions int64
 }
 
 // Recent reviews of a meal for the Today page, newest first. Pending and
@@ -179,6 +218,7 @@ func (q *Queries) ListMealReviews(ctx context.Context, arg ListMealReviewsParams
 			&i.Comment,
 			&i.Status,
 			&i.UpdatedAt,
+			&i.ExtraCompanions,
 		); err != nil {
 			return nil, err
 		}

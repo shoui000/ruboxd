@@ -454,7 +454,7 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   `--accent`; estados encerrados (usado, expirado, revogado) em `--surface` com borda `--line` e texto `--muted`.
 - **Segredo mostrado uma vez** (link de convite, link de redefinição): card `--accent-soft` com borda `--accent`, campo
   somente leitura em fonte monoespaçada, botão de copiar e o aviso em negrito de que o link não aparece de novo.
-- **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …". A foto aparece como miniatura à esquerda.
+- **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …" ("almoçou com @ana.l, @bia_m e mais 2 pessoas"; só pessoas sem conta: "almoçou com 2 pessoas sem conta"). A foto aparece como miniatura à esquerda.
 
 ### 11.3 Layout
 - **Celular (padrão, mobile first)**:

@@ -632,3 +632,4 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .review-photos { list-style: none; margin: 8px 0 0; padding: 0; display: flex; gap: 6px; }
 .review-photos img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--accent-soft); }
 .danger-link { color: var(--danger); }
+.review-with { margin: 4px 0 0; }
