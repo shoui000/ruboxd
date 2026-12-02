@@ -252,7 +252,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
     `valid` mais recentes com comentário que deram nota ao prato.
   - A página é de um prato **num componente** (`/pratos/{id}?componente=`); sem componente, vale o da última vez que
     foi servido. A posição é a do ranking pela nota do prato naquele componente.
-  - No histórico, uma refeição aparece uma vez, com a versão do cardápio que tinha o prato (a atual, se tinha).
+  - No histórico, uma refeição aparece uma vez, com a versão do cardápio que tinha o prato (a atual, se tinha). A lista
+    mostra as 20 mais recentes e conta as outras; a média do dia aparece a partir de N reviews, como no ranking.
   - Com menos de N avaliações não há média: a página explica que a nota aparece a partir de N, e na lista o prato fica
     no fim, sem posição.
 - Social: nota média sozinho vs. acompanhado; "com quem mais comeu" (no próprio perfil).
