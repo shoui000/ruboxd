@@ -1,0 +1,27 @@
+{{define "main"}}
+{{- with .Data}}
+<div class="day-head">
+  <div>
+    <div class="kicker">{{.Weekday}} <a class="today-link" href="{{.Back}}">voltar para o dia</a></div>
+    <h1>{{.LongDate}}</h1>
+  </div>
+</div>
+<div class="meal-page">
+  {{- $m := .Page.Meal}}
+  {{- template "meal-menu" $m}}
+  {{- template "meal-score" $m}}
+  <h2 class="reviews-title">{{if eq $m.ReviewTotal 1}}1 avaliação{{else}}{{$m.ReviewTotal}} avaliações{{end}}</h2>
+  {{- with $m.Reviews}}
+  {{- template "review-list" reviewList . $m.Kind $.Data.Admin $.CSRF $.Data.Page.Page}}
+  {{- else}}
+  <p class="muted">{{if gt $.Data.Page.Page 1}}Não há avaliações nesta página.{{else}}Ninguém avaliou esta refeição ainda.{{end}}</p>
+  {{- end}}
+  {{- if or .Newer .Older}}
+  <nav class="pager" aria-label="Páginas de avaliações">
+    {{- with .Newer}}<a href="{{.}}">← Mais recentes</a>{{else}}<span></span>{{end}}
+    {{- with .Older}}<a href="{{.}}">Mais antigas →</a>{{end}}
+  </nav>
+  {{- end}}
+</div>
+{{- end}}
+{{end}}

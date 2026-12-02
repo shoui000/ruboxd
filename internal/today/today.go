@@ -68,7 +68,8 @@ type Meal struct {
 	Changed     bool      // the current menu is not the first version
 	ChangedAt   time.Time // when the current version appeared
 	VersionID   int64
-	ReviewCount int64
+	ReviewCount int64   // valid reviews, the ones in the average
+	ReviewTotal int64   // every review, pending and invalid too
 	AvgX2       float64 // average of valid reviews, rating_x2; 0 without reviews
 	Opens       time.Time
 	Open        bool // accepts reviews now
@@ -141,38 +142,109 @@ func (r *Reader) Load(ctx context.Context, date string, now time.Time, viewerID 
 
 	day := Day{Date: date, Current: r.currentFor(date, now)}
 	for _, kind := range meals.Kinds {
-		opens, err := r.schedule.Opens(date, kind)
-		if err != nil {
-			return Day{}, fmt.Errorf("load day %s: %w", date, err)
+		row, ok := byKind[kind]
+		var rowp *dbq.ListDayMealsRow
+		if ok {
+			rowp = &row
 		}
-		m := Meal{Kind: kind, Label: kindLabels[kind], Opens: opens, Open: !now.Before(opens)}
-		if row, ok := byKind[kind]; ok {
-			m.ID = row.ID
-			m.Notice = row.Notice
-			m.ReviewCount = row.ReviewCount
-			m.AvgX2 = row.AvgRatingX2.Float64
-			if m.Reviews, err = reviewsOf(ctx, q, row.ID, viewerID); err != nil {
-				return Day{}, fmt.Errorf("load day %s %s: %w", date, kind, err)
-			}
-			mine, err := q.GetUserMealRating(ctx, dbq.GetUserMealRatingParams{MealID: row.ID, UserID: viewerID})
-			switch {
-			case err == nil:
-				m.MyRatingX2 = int(mine)
-			case !errors.Is(err, sql.ErrNoRows):
-				return Day{}, fmt.Errorf("load day %s %s: %w", date, kind, err)
-			}
-			if row.VersionID.Valid {
-				m.VersionID = row.VersionID.Int64
-				m.Changed = row.VersionNo.Int64 > 1
-				m.ChangedAt = row.VersionCreatedAt.Time
-				if m.Items, err = r.items(ctx, q, m.VersionID); err != nil {
-					return Day{}, fmt.Errorf("load day %s %s: %w", date, kind, err)
-				}
-			}
+		m, err := r.meal(ctx, q, date, kind, rowp, now, viewerID, ReviewsPerMeal, 0)
+		if err != nil {
+			return Day{}, fmt.Errorf("load day %s %s: %w", date, kind, err)
 		}
 		day.Meals = append(day.Meals, m)
 	}
 	return day, nil
+}
+
+// MealPage is one meal with a page of its reviews, for the meal page.
+type MealPage struct {
+	Date string // YYYY-MM-DD, local
+	Meal Meal
+	Page int  // from 1
+	More bool // there are older reviews on the next page
+}
+
+// ReviewsPerPage is how many reviews a page of the meal page lists.
+const ReviewsPerPage = 30
+
+// ErrMealNotFound means no meal has the id.
+var ErrMealNotFound = errors.New("meal not found")
+
+// LoadMeal returns meal id with page (from 1) of its reviews, newest
+// first, as seen at now by the user viewerID.
+func (r *Reader) LoadMeal(ctx context.Context, id int64, page int, now time.Time, viewerID int64) (MealPage, error) {
+	if page < 1 {
+		page = 1
+	}
+	q := dbq.New(r.db)
+	md, err := q.GetMealDay(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return MealPage{}, ErrMealNotFound
+	}
+	if err != nil {
+		return MealPage{}, fmt.Errorf("load meal %d: %w", id, err)
+	}
+	rows, err := q.ListDayMeals(ctx, md.Date)
+	if err != nil {
+		return MealPage{}, fmt.Errorf("load meal %d: %w", id, err)
+	}
+	var row *dbq.ListDayMealsRow
+	for i := range rows {
+		if rows[i].ID == id {
+			row = &rows[i]
+		}
+	}
+	if row == nil {
+		return MealPage{}, fmt.Errorf("load meal %d: missing from day %s", id, md.Date)
+	}
+	// One review more than the page tells whether a next page exists.
+	m, err := r.meal(ctx, q, md.Date, scraper.Kind(md.Kind), row, now, viewerID, ReviewsPerPage+1, (page-1)*ReviewsPerPage)
+	if err != nil {
+		return MealPage{}, fmt.Errorf("load meal %d: %w", id, err)
+	}
+	p := MealPage{Date: md.Date, Meal: m, Page: page}
+	if len(m.Reviews) > ReviewsPerPage {
+		p.More = true
+		p.Meal.Reviews = m.Reviews[:ReviewsPerPage]
+	}
+	return p, nil
+}
+
+// meal builds one meal of date; row is nil when the scraper has not seen
+// it. The reviews are limit of them after skipping skip, newest first.
+func (r *Reader) meal(ctx context.Context, q *dbq.Queries, date string, kind scraper.Kind, row *dbq.ListDayMealsRow, now time.Time, viewerID, limit int64, skip int) (Meal, error) {
+	opens, err := r.schedule.Opens(date, kind)
+	if err != nil {
+		return Meal{}, err
+	}
+	m := Meal{Kind: kind, Label: kindLabels[kind], Opens: opens, Open: !now.Before(opens)}
+	if row == nil {
+		return m, nil
+	}
+	m.ID = row.ID
+	m.Notice = row.Notice
+	m.ReviewCount = row.ReviewCount
+	m.ReviewTotal = row.ReviewTotal
+	m.AvgX2 = row.AvgRatingX2.Float64
+	if m.Reviews, err = reviewsOf(ctx, q, row.ID, viewerID, limit, int64(skip)); err != nil {
+		return Meal{}, err
+	}
+	mine, err := q.GetUserMealRating(ctx, dbq.GetUserMealRatingParams{MealID: row.ID, UserID: viewerID})
+	switch {
+	case err == nil:
+		m.MyRatingX2 = int(mine)
+	case !errors.Is(err, sql.ErrNoRows):
+		return Meal{}, err
+	}
+	if row.VersionID.Valid {
+		m.VersionID = row.VersionID.Int64
+		m.Changed = row.VersionNo.Int64 > 1
+		m.ChangedAt = row.VersionCreatedAt.Time
+		if m.Items, err = r.items(ctx, q, m.VersionID); err != nil {
+			return Meal{}, err
+		}
+	}
+	return m, nil
 }
 
 // currentFor is the meal tab that opens first: the last one that started
@@ -184,8 +256,8 @@ func (r *Reader) currentFor(date string, now time.Time) scraper.Kind {
 	return scraper.Desjejum
 }
 
-func reviewsOf(ctx context.Context, q *dbq.Queries, mealID, viewerID int64) ([]ReviewItem, error) {
-	rows, err := q.ListMealReviews(ctx, dbq.ListMealReviewsParams{ViewerID: viewerID, MealID: mealID, MaxRows: ReviewsPerMeal})
+func reviewsOf(ctx context.Context, q *dbq.Queries, mealID, viewerID, limit, skip int64) ([]ReviewItem, error) {
+	rows, err := q.ListMealReviews(ctx, dbq.ListMealReviewsParams{ViewerID: viewerID, MealID: mealID, MaxRows: limit, SkipRows: skip})
 	if err != nil {
 		return nil, err
 	}

@@ -66,6 +66,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("POST /sair", s.handleLogout)
 		if s.today != nil {
 			s.mux.HandleFunc("GET /{$}", s.handleToday)
+			s.mux.HandleFunc("GET /refeicoes/{id}", s.handleMeal)
 		} else {
 			s.mux.HandleFunc("GET /{$}", s.handleHome)
 		}

@@ -1,0 +1,76 @@
+{{/* Parts of a meal shared by the Today page and the meal page. "meal-menu"
+and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
+(built with the reviewList function). */}}
+{{define "meal-menu" -}}
+<section class="card menu" aria-labelledby="menu-{{.Kind}}">
+  <div class="menu-head">
+    <h2 id="menu-{{.Kind}}">{{.Label}}</h2>
+    {{- if .Changed}}<span class="changed">alterado {{hhmm .ChangedAt}}</span>{{end}}
+  </div>
+  <hr class="rule">
+  {{- with .Notice}}
+  <p class="meal-notice" role="note">{{.}}</p>
+  {{- end}}
+  {{- range .Items}}
+  <div class="item">
+    <div class="label">{{.Label}}</div>
+    <div class="row">
+      <span class="dish">{{.Name}}</span>
+      <span class="leader" aria-hidden="true"></span>
+      {{- if .Count}}<span class="avg" aria-label="média {{avgStars .AvgX2}}">{{avgStars .AvgX2}}</span>{{else}}<span class="avg none" aria-label="sem notas">–</span>{{end}}
+    </div>
+    {{- range .Tags}}<span class="tag">{{.}}</span>{{end}}
+  </div>
+  {{- else}}
+  {{- if not .Notice}}<p class="muted">O cardápio ainda não foi publicado.</p>{{end}}
+  {{- end}}
+</section>
+{{- end}}
+
+{{define "meal-score" -}}
+<section class="score">
+  {{- if .ReviewCount}}
+  <div class="score-number">{{avgStars .AvgX2}}</div>
+  <div class="score-text">média de {{.ReviewCount}} {{if eq .ReviewCount 1}}avaliação{{else}}avaliações{{end}}<br>{{if .MyRatingX2}}você deu {{stars .MyRatingX2}}{{else}}você ainda não avaliou{{end}}</div>
+  {{- else}}
+  <div class="score-number">–</div>
+  <div class="score-text">sem média ainda<br>{{if .MyRatingX2}}você deu {{stars .MyRatingX2}}{{else}}você ainda não avaliou{{end}}</div>
+  {{- end}}
+  {{- if and .Open .ID}}
+  <a class="score-action" href="/avaliar/{{.ID}}">{{if .MyRatingX2}}Editar{{else}}Avaliar{{end}}</a>
+  {{- else if not .Open}}
+  <span class="score-action is-closed">abre às {{hhmm .Opens}}</span>
+  {{- end}}
+</section>
+{{- end}}
+
+{{define "review-list" -}}
+{{- $l := .}}
+<div class="review-list">
+  {{- range .Reviews}}
+  <article class="review" id="avaliacao-{{.ID}}">
+    <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota: {{starsLabel .RatingX2}}">★ {{stars .RatingX2}}</span>{{if $l.Admin}}<a class="review-moderate" href="/admin/avaliacoes/{{.ID}}" aria-label="Moderar a avaliação de {{.Username}}">Moderar</a>{{end}}</div>
+    {{- with .Comment}}<p>“{{.}}”</p>{{end}}
+    {{- with companionLine $l.Kind .Companions .Extra}}<p class="review-with muted small">{{.}}</p>{{end}}
+    {{- $author := .Username}}
+    {{- with .Photos}}
+    <ul class="review-photos">
+      {{- range .}}<li><a href="/fotos/{{.Key}}"><img src="/fotos/{{.ThumbKey}}" alt="Foto da avaliação de {{$author}}" loading="lazy"></a></li>{{end}}
+    </ul>
+    {{- end}}
+    {{- if .Mine}}
+    {{- if .Likes}}<p class="likes muted small">{{if eq .Likes 1}}1 curtida{{else}}{{.Likes}} curtidas{{end}}</p>{{end}}
+    {{- else}}
+    <form class="like-form" method="post" action="/avaliacoes/{{.ID}}/curtir">
+      <input type="hidden" name="csrf_token" value="{{$l.CSRF}}">
+      {{- if $l.Page}}
+      <input type="hidden" name="pagina" value="{{$l.Page}}">
+      {{- end}}
+      <button class="like{{if .Liked}} is-liked{{end}}" type="submit" aria-pressed="{{.Liked}}" aria-label="Curtir a avaliação de {{.Username}} ({{.Likes}} {{if eq .Likes 1}}curtida{{else}}curtidas{{end}})"><span aria-hidden="true">{{if .Liked}}♥{{else}}♡{{end}}</span> {{.Likes}}</button>
+    </form>
+    {{- end}}
+    {{- if eq .Status "pending"}}<span class="pill off">aguardando revisão</span>{{else if eq .Status "invalid"}}<span class="pill off">fora das médias</span>{{end}}
+  </article>
+  {{- end}}
+</div>
+{{- end}}

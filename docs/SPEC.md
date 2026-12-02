@@ -204,6 +204,9 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - **Comentário** opcional (até 2000 caracteres).
 - **Fotos**: até 3 por review (ver §6).
 - **Curtidas** em reviews: tocar de novo desfaz; ninguém curte a própria review. A contagem aparece na lista e no perfil.
+- **Página da refeição** (`/refeicoes/{id}`): cardápio, média e todas as reviews da refeição, das mais recentes para as
+  mais antigas, 30 por página (`?pagina=`). A tela Hoje lista só as 10 mais recentes de cada refeição e, quando há mais,
+  mostra o link "Ver todas as N avaliações". Curtir numa página volta para a mesma página.
 - **Versão do cardápio**: vem selecionada a versão atual, e o usuário pode escolher uma anterior
   (por exemplo, o cardápio trocou no meio do almoço). Não precisa de aprovação.
 - **"Foi servido algo diferente"**

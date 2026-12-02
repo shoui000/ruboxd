@@ -10,9 +10,14 @@ import (
 	"testing"
 )
 
-func (f loginFixture) postLike(t *testing.T, cookie *http.Cookie, review string, withCSRF bool) *httptest.ResponseRecorder {
+// postLike sends the like form of review; extra holds more fields as
+// name, value pairs.
+func (f loginFixture) postLike(t *testing.T, cookie *http.Cookie, review string, withCSRF bool, extra ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	form := url.Values{}
+	for i := 0; i+1 < len(extra); i += 2 {
+		form.Set(extra[i], extra[i+1])
+	}
 	if withCSRF {
 		m := regexp.MustCompile(`name="csrf_token" value="([^"]+)"`).FindStringSubmatch(f.get(t, cookie, "/perfil").Body.String())
 		if m == nil {
