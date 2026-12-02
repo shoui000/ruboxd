@@ -78,7 +78,12 @@ type Meal struct {
 
 // ReviewItem is a review in the "Na fila disseram…" list.
 type ReviewItem struct {
-	ID     int64
+	ID int64
+	// Likes counts the review's likes; Liked says the viewer is one of
+	// them, and Mine that the viewer wrote it (no button then).
+	Likes  int64
+	Liked  bool
+	Mine   bool
 	Photos []PhotoItem
 	// Companions are the tagged usernames; Extra the people without an
 	// account (SPEC §4).
@@ -146,7 +151,7 @@ func (r *Reader) Load(ctx context.Context, date string, now time.Time, viewerID 
 			m.Notice = row.Notice
 			m.ReviewCount = row.ReviewCount
 			m.AvgX2 = row.AvgRatingX2.Float64
-			if m.Reviews, err = reviewsOf(ctx, q, row.ID); err != nil {
+			if m.Reviews, err = reviewsOf(ctx, q, row.ID, viewerID); err != nil {
 				return Day{}, fmt.Errorf("load day %s %s: %w", date, kind, err)
 			}
 			mine, err := q.GetUserMealRating(ctx, dbq.GetUserMealRatingParams{MealID: row.ID, UserID: viewerID})
@@ -179,8 +184,8 @@ func (r *Reader) currentFor(date string, now time.Time) scraper.Kind {
 	return scraper.Desjejum
 }
 
-func reviewsOf(ctx context.Context, q *dbq.Queries, mealID int64) ([]ReviewItem, error) {
-	rows, err := q.ListMealReviews(ctx, dbq.ListMealReviewsParams{MealID: mealID, Limit: ReviewsPerMeal})
+func reviewsOf(ctx context.Context, q *dbq.Queries, mealID, viewerID int64) ([]ReviewItem, error) {
+	rows, err := q.ListMealReviews(ctx, dbq.ListMealReviewsParams{ViewerID: viewerID, MealID: mealID, MaxRows: ReviewsPerMeal})
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +208,7 @@ func reviewsOf(ctx context.Context, q *dbq.Queries, mealID int64) ([]ReviewItem,
 	out := make([]ReviewItem, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ReviewItem{
-			ID: row.ID, Username: row.Username, RatingX2: int(row.RatingX2), Comment: row.Comment,
+			ID: row.ID, Likes: row.Likes, Liked: row.Liked, Mine: row.UserID == viewerID, Username: row.Username, RatingX2: int(row.RatingX2), Comment: row.Comment,
 			Status: row.Status, UpdatedAt: row.UpdatedAt, Photos: byReview[row.ID],
 			Companions: withWhom[row.ID], Extra: int(row.ExtraCompanions),
 		})

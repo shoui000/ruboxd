@@ -17,7 +17,8 @@ SELECT
     m.kind,
     r.rating_x2,
     r.comment,
-    r.status
+    r.status,
+    (SELECT COUNT(*) FROM review_likes l WHERE l.review_id = r.id) AS likes
 FROM reviews r
 JOIN meals m ON m.id = r.meal_id
 WHERE r.user_id = sqlc.arg(user_id)

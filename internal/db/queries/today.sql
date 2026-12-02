@@ -45,12 +45,14 @@ ORDER BY mi.position;
 -- Recent reviews of a meal for the Today page, newest first. Pending and
 -- invalid reviews stay visible (docs/SPEC.md section 4) but are marked.
 -- name: ListMealReviews :many
-SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at, r.extra_companions
+SELECT r.id, u.username, r.user_id, r.rating_x2, r.comment, r.status, r.updated_at, r.extra_companions,
+       (SELECT COUNT(*) FROM review_likes l WHERE l.review_id = r.id) AS likes,
+       EXISTS (SELECT 1 FROM review_likes l WHERE l.review_id = r.id AND l.user_id = sqlc.arg(viewer_id)) AS liked
 FROM reviews r
 JOIN users u ON u.id = r.user_id
-WHERE r.meal_id = ?
+WHERE r.meal_id = sqlc.arg(meal_id)
 ORDER BY r.updated_at DESC, r.id DESC
-LIMIT ?;
+LIMIT sqlc.arg(max_rows);
 
 -- name: GetUserMealRating :one
 SELECT rating_x2 FROM reviews WHERE meal_id = ? AND user_id = ?;

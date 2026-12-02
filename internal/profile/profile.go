@@ -59,6 +59,7 @@ type Review struct {
 	RatingX2 int
 	Comment  string
 	Status   string // valid, pending or invalid
+	Likes    int64
 }
 
 // Reader reads profiles from the database.
@@ -113,6 +114,7 @@ func (r *Reader) Load(ctx context.Context, user dbq.User) (Profile, error) {
 			RatingX2: int(row.RatingX2),
 			Comment:  row.Comment,
 			Status:   row.Status,
+			Likes:    row.Likes,
 		})
 	}
 	return p, nil

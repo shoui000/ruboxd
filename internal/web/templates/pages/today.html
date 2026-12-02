@@ -61,7 +61,7 @@
     <h2 class="reviews-title">Na fila disseram…</h2>
     <div class="review-list">
       {{- range .}}
-      <article class="review">
+      <article class="review" id="avaliacao-{{.ID}}">
         <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota: {{starsLabel .RatingX2}}">★ {{stars .RatingX2}}</span>{{if $.Data.Admin}}<a class="review-moderate" href="/admin/avaliacoes/{{.ID}}" aria-label="Moderar a avaliação de {{.Username}}">Moderar</a>{{end}}</div>
         {{- with .Comment}}<p>“{{.}}”</p>{{end}}
         {{- with companionLine $kind .Companions .Extra}}<p class="review-with muted small">{{.}}</p>{{end}}
@@ -70,6 +70,14 @@
         <ul class="review-photos">
           {{- range .}}<li><a href="/fotos/{{.Key}}"><img src="/fotos/{{.ThumbKey}}" alt="Foto da avaliação de {{$author}}" loading="lazy"></a></li>{{end}}
         </ul>
+        {{- end}}
+        {{- if .Mine}}
+        {{- if .Likes}}<p class="likes muted small">{{if eq .Likes 1}}1 curtida{{else}}{{.Likes}} curtidas{{end}}</p>{{end}}
+        {{- else}}
+        <form class="like-form" method="post" action="/avaliacoes/{{.ID}}/curtir">
+          <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+          <button class="like{{if .Liked}} is-liked{{end}}" type="submit" aria-pressed="{{.Liked}}" aria-label="Curtir a avaliação de {{.Username}} ({{.Likes}} {{if eq .Likes 1}}curtida{{else}}curtidas{{end}})"><span aria-hidden="true">{{if .Liked}}♥{{else}}♡{{end}}</span> {{.Likes}}</button>
+        </form>
         {{- end}}
         {{- if eq .Status "pending"}}<span class="pill off">aguardando revisão</span>{{else if eq .Status "invalid"}}<span class="pill off">fora das médias</span>{{end}}
       </article>

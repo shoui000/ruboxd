@@ -163,7 +163,7 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 			Title:    today.KindLabel(rv.Kind) + " de " + shortDate(t),
 			RatingX2: rv.RatingX2,
 			Comment:  rv.Comment,
-			Status:   reviewStatusPT[rv.Status],
+			Status:   reviewStatusPT[rv.Status] + likesSuffix(rv.Likes),
 		})
 	}
 	pg := s.pageFor(r, "Perfil", "perfil")
@@ -191,4 +191,16 @@ func (s *Server) handleUntag(w http.ResponseWriter, r *http.Request) {
 	}
 	s.log.InfoContext(r.Context(), "companion tag removed", slog.Int64("user_id", user.ID), slog.Int64("review_id", id))
 	http.Redirect(w, r, "/perfil#marcacoes", http.StatusSeeOther)
+}
+
+// likesSuffix completes a review's status: " · 3 curtidas" (mockup
+// B-perfil), nothing without likes.
+func likesSuffix(n int64) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return " · 1 curtida"
+	}
+	return fmt.Sprintf(" · %d curtidas", n)
 }

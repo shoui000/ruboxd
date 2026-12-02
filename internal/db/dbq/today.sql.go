@@ -177,33 +177,39 @@ func (q *Queries) ListMealReviewPhotos(ctx context.Context, mealID int64) ([]Lis
 }
 
 const listMealReviews = `-- name: ListMealReviews :many
-SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at, r.extra_companions
+SELECT r.id, u.username, r.user_id, r.rating_x2, r.comment, r.status, r.updated_at, r.extra_companions,
+       (SELECT COUNT(*) FROM review_likes l WHERE l.review_id = r.id) AS likes,
+       EXISTS (SELECT 1 FROM review_likes l WHERE l.review_id = r.id AND l.user_id = ?1) AS liked
 FROM reviews r
 JOIN users u ON u.id = r.user_id
-WHERE r.meal_id = ?
+WHERE r.meal_id = ?2
 ORDER BY r.updated_at DESC, r.id DESC
-LIMIT ?
+LIMIT ?3
 `
 
 type ListMealReviewsParams struct {
-	MealID int64
-	Limit  int64
+	ViewerID int64
+	MealID   int64
+	MaxRows  int64
 }
 
 type ListMealReviewsRow struct {
 	ID              int64
 	Username        string
+	UserID          int64
 	RatingX2        int64
 	Comment         string
 	Status          string
 	UpdatedAt       time.Time
 	ExtraCompanions int64
+	Likes           int64
+	Liked           bool
 }
 
 // Recent reviews of a meal for the Today page, newest first. Pending and
 // invalid reviews stay visible (docs/SPEC.md section 4) but are marked.
 func (q *Queries) ListMealReviews(ctx context.Context, arg ListMealReviewsParams) ([]ListMealReviewsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMealReviews, arg.MealID, arg.Limit)
+	rows, err := q.db.QueryContext(ctx, listMealReviews, arg.ViewerID, arg.MealID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -214,11 +220,14 @@ func (q *Queries) ListMealReviews(ctx context.Context, arg ListMealReviewsParams
 		if err := rows.Scan(
 			&i.ID,
 			&i.Username,
+			&i.UserID,
 			&i.RatingX2,
 			&i.Comment,
 			&i.Status,
 			&i.UpdatedAt,
 			&i.ExtraCompanions,
+			&i.Likes,
+			&i.Liked,
 		); err != nil {
 			return nil, err
 		}

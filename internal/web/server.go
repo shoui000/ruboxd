@@ -76,6 +76,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 			s.mux.HandleFunc("GET /avaliar/{id}", s.handleReviewForm)
 			s.mux.HandleFunc("POST /avaliar/{id}", s.handleSaveReview)
 			s.mux.HandleFunc("POST /marcacoes/{id}/desmarcar", s.handleUntag)
+			s.mux.HandleFunc("POST /avaliacoes/{id}/curtir", s.handleLike)
 			if s.files != nil {
 				s.mux.HandleFunc("POST /avaliar/{id}/fotos", s.handleAddPhoto)
 				s.mux.HandleFunc("GET /fotos/{key}", s.handlePhoto)
