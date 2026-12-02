@@ -37,6 +37,10 @@ type reviewFormData struct {
 	Comment   string
 	Editing   bool
 	Error     string
+	// Photos of the saved review (SPEC §6), when PhotosOn.
+	PhotosOn   bool
+	Photos     []photoThumb
+	PhotoError string
 }
 
 // dishFieldName is the form field of a dish's quick rating.
@@ -90,13 +94,41 @@ func (s *Server) handleReviewForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	mine, err := s.reviews.Mine(r.Context(), userFrom(r).ID, meal.ID)
+	d, err := s.reviewFormFor(r, meal, versions, r.URL.Query().Get("versao"))
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	d := s.reviewForm(meal, versions, mine, r.URL.Query().Get("versao"))
 	s.reviewPage(w, r, http.StatusOK, d)
+}
+
+// reviewFormFor builds the form with the user's saved review and its photos.
+func (s *Server) reviewFormFor(r *http.Request, meal reviews.Meal, versions []reviews.Version, wanted string) (reviewFormData, error) {
+	mine, err := s.reviews.Mine(r.Context(), userFrom(r).ID, meal.ID)
+	if err != nil {
+		return reviewFormData{}, err
+	}
+	d := s.reviewForm(meal, versions, mine, wanted)
+	if err := s.addPhotos(r, &d, mine); err != nil {
+		return reviewFormData{}, err
+	}
+	return d, nil
+}
+
+// addPhotos fills the photo section of the form for the saved review.
+func (s *Server) addPhotos(r *http.Request, d *reviewFormData, mine *reviews.Review) error {
+	d.PhotosOn = s.files != nil
+	if !d.PhotosOn || mine == nil {
+		return nil
+	}
+	ps, err := s.reviews.Photos(r.Context(), mine.ID)
+	if err != nil {
+		return err
+	}
+	for _, p := range ps {
+		d.Photos = append(d.Photos, photoThumb{ID: p.ID, Key: p.Key, ThumbKey: p.ThumbKey})
+	}
+	return nil
 }
 
 // reviewForm builds the form. The selected version is ?versao= when it is
@@ -222,6 +254,10 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.Editing = mine != nil
+		if err := s.addPhotos(r, &d, mine); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 		d.Overall.Value = in.RatingX2
 		d.Comment = in.Comment
 		switch {

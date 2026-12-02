@@ -252,6 +252,10 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Servido só para usuários logados, com `Content-Type: image/jpeg`, `X-Content-Type-Options: nosniff`
   e cache privado.
 - O armazenamento fica atrás da interface `Storage` (`Put/Open/Delete`), para trocar por S3/R2 no futuro.
+- Na tela de avaliar, a seção "Fotos" aparece depois que a avaliação foi enviada: uma foto por envio, até 3, cada uma com
+  "Remover". As fotos ficam em `/fotos/<chave>` (cache privado; a chave nunca se repete).
+- No máximo 2 fotos são decodificadas ao mesmo tempo; as outras esperam a vez (um PNG de 16 bits com 40 MP ocupa
+  ~320 MB ao decodificar; decisão da #71).
 - A foto entra numa review já salva (a própria). Os limites são conferidos de novo na transação, então dois envios ao
   mesmo tempo não passam juntos de um limite. O limite diário conta as fotos guardadas desde a meia-noite de Brasília.
 - Quem escreveu a review apaga as próprias fotos sem motivo. O admin apaga a foto de outra pessoa com motivo, gravado no

@@ -15,12 +15,15 @@ import (
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
+	"github.com/shoui000/ruboxd/internal/storage"
 	"github.com/shoui000/ruboxd/internal/today"
 )
 
 // Server is the application's HTTP handler.
 type Server struct {
-	app            http.Handler // mux wrapped in sessions and CSRF
+	files          storage.Storage // review photos; nil turns them off
+	photoSlots     chan struct{}   // uploads being decoded (#71)
+	app            http.Handler    // mux wrapped in sessions and CSRF
 	sessions       *scs.SessionManager
 	accounts       *accounts.Store
 	clock          clock.Clock
@@ -49,6 +52,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 	s := &Server{
 		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, trustedProxies: opts.TrustedProxies,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
+		files: opts.Photos, photoSlots: make(chan struct{}, photoSlots),
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
 	if s.clock == nil {
@@ -71,6 +75,11 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		if s.reviews != nil {
 			s.mux.HandleFunc("GET /avaliar/{id}", s.handleReviewForm)
 			s.mux.HandleFunc("POST /avaliar/{id}", s.handleSaveReview)
+			if s.files != nil {
+				s.mux.HandleFunc("POST /avaliar/{id}/fotos", s.handleAddPhoto)
+				s.mux.HandleFunc("GET /fotos/{key}", s.handlePhoto)
+				s.mux.HandleFunc("POST /fotos/{id}/apagar", s.handleDeletePhoto)
+			}
 			// The gate lets only admins reach /admin (SPEC §2).
 			s.mux.HandleFunc("GET /admin/avaliacoes/{id}", s.handleModeratePage)
 			s.mux.HandleFunc("POST /admin/avaliacoes/{id}", s.handleModerate)
@@ -124,6 +133,9 @@ type Options struct {
 	Reviews *reviews.Store
 	// Profiles enables the Profile page.
 	Profiles *profile.Reader
+	// Photos holds the review photos (SPEC §6); with Reviews it enables
+	// uploading and serving them.
+	Photos storage.Storage
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is
 	// believed (RUBOXD_TRUSTED_PROXIES).
 	TrustedProxies []netip.Prefix

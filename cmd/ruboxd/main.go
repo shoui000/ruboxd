@@ -29,6 +29,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/scraper"
+	"github.com/shoui000/ruboxd/internal/storage"
 	"github.com/shoui000/ruboxd/internal/today"
 	"github.com/shoui000/ruboxd/internal/web"
 )
@@ -88,7 +89,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		store := auth.NewSessionStore(conn, clock.Real{})
 		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
-		return serve(ctx, cfg, log, webOptions(cfg, conn, store), together(log, background, cleanup, backups(cfg, conn, log)))
+		opts, err := webOptions(cfg, conn, store)
+		if err != nil {
+			return err
+		}
+		return serve(ctx, cfg, log, opts, together(log, background, cleanup, backups(cfg, conn, log)))
 	case "backup":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
@@ -257,9 +262,14 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 
 // webOptions assembles what the web server needs from the configuration
 // and the database.
-func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) web.Options {
+func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) (web.Options, error) {
 	users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{})
 	users.InviteTTL = cfg.InviteTTL
+	// SPEC §6: /data/uploads/ab/cd/<key>.jpg.
+	files, err := storage.NewDisk(filepath.Join(cfg.DataDir, "uploads"))
+	if err != nil {
+		return web.Options{}, err
+	}
 	return web.Options{
 		SourceURL:      cfg.SourceURL,
 		BaseURL:        cfg.BaseURL,
@@ -268,12 +278,13 @@ func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore) we
 		Accounts:       users,
 		Today:          today.NewReader(conn, cfg.MealOpens),
 		Profiles:       profile.NewReader(conn),
-		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens, nil),
+		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens, files),
+		Photos:         files,
 		// SPEC §7. Kept in memory: a restart clears the counts.
 		LoginPerIP:       auth.LoginPerIP.New(clock.Real{}),
 		LoginPerUsername: auth.LoginPerUsername.New(clock.Real{}),
 		SignupPerIP:      auth.SignupPerIP.New(clock.Real{}),
-	}
+	}, nil
 }
 
 // together runs the non-nil tasks side by side and returns when all have

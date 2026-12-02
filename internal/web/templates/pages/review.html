@@ -42,5 +42,39 @@
   </label>
   <button class="btn btn-block" type="submit">{{if .Editing}}Atualizar avaliação{{else}}Enviar avaliação{{end}}</button>
 </form>
+{{- if .PhotosOn}}
+<section class="card photos" id="fotos" aria-labelledby="fotos-titulo">
+  <h2 id="fotos-titulo">Fotos <span class="muted">(até 3)</span></h2>
+  {{- with .Photos}}
+  <ul class="photo-grid">
+    {{- range .}}
+    <li>
+      <a href="/fotos/{{.Key}}"><img src="/fotos/{{.ThumbKey}}" alt="Foto da sua avaliação" loading="lazy"></a>
+      <form method="post" action="/fotos/{{.ID}}/apagar">
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+        <input type="hidden" name="refeicao" value="{{$.Data.MealID}}">
+        <button class="link-button" type="submit">Remover</button>
+      </form>
+    </li>
+    {{- end}}
+  </ul>
+  {{- end}}
+  {{- with .PhotoError}}
+  <p class="form-error" role="alert">{{.}}</p>
+  {{- end}}
+  {{- if not .Editing}}
+  <p class="muted small">Envie a avaliação primeiro; depois dá para pôr fotos.</p>
+  {{- else if lt (len .Photos) 3}}
+  <form class="photo-upload" method="post" action="/avaliar/{{.MealID}}/fotos" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+    <label class="field">
+      <span>Foto <span class="muted">(JPEG, PNG ou WebP, até 8 MB)</span></span>
+      <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required>
+    </label>
+    <button class="btn btn-block btn-secondary" type="submit">Enviar foto</button>
+  </form>
+  {{- end}}
+</section>
+{{- end}}
 {{- end}}
 {{end}}

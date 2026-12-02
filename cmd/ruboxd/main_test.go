@@ -370,7 +370,12 @@ func TestWebOptionsLimitAttempts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	opts := webOptions(config.Defaults(), conn, auth.NewSessionStore(conn, clock.Real{}))
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	opts, err := webOptions(cfg, conn, auth.NewSessionStore(conn, clock.Real{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, tt := range map[string]struct {
 		got  web.Limiter
 		want auth.Limit
