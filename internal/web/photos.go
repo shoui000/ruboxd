@@ -101,7 +101,7 @@ func (s *Server) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/avaliar/"+strconv.FormatInt(meal.ID, 10)+"#fotos", http.StatusSeeOther)
 		return
 	}
-	d, err := s.reviewFormFor(r, meal, versions, "")
+	d, err := s.reviewFormFor(r, meal, versions, "", "")
 	if err != nil {
 		s.serverError(w, r, err)
 		return

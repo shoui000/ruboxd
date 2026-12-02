@@ -45,10 +45,75 @@ type reviewFormData struct {
 	CompanionsNew   string
 	Extra           int
 	Taggable        []string // suggestions, without the user
+	// "Comeu algo diferente" (SPEC §4, §11): Different shows one field per
+	// dish of the chosen version, filled with the menu, instead of the dish
+	// ratings; the review goes pending. The links switch the mode.
+	Different     bool
+	DifferentHref string
+	CancelHref    string
+	Report        []reportRow
 	// Photos of the saved review (SPEC §6), when PhotosOn.
 	PhotosOn   bool
 	Photos     []photoThumb
 	PhotoError string
+}
+
+// reportRow is one dish of "comeu algo diferente": what was served in a
+// component, with its dish-by-dish rating.
+type reportRow struct {
+	Index     int
+	Component string
+	Label     string
+	Text      string
+	Input     StarInput
+}
+
+// reportField is the form field of row i of the report.
+func reportField(i int, part string) string { return "relato-" + strconv.Itoa(i) + "-" + part }
+
+// reportRows fills the report: the saved one when it is for this version,
+// else the dishes of the version (the author changes only what differs).
+func reportRows(selected reviews.Version, mine *reviews.Review) []reportRow {
+	var items []reviews.ServedItem
+	if mine != nil && mine.VersionID == selected.ID && len(mine.Served) > 0 {
+		items = mine.Served
+	} else {
+		for _, it := range selected.Items {
+			if scraper.IsComponent(it.Component) {
+				items = append(items, reviews.ServedItem{Component: it.Component, Text: it.Name})
+			}
+		}
+	}
+	rows := make([]reportRow, 0, len(items))
+	for i, it := range items {
+		rows = append(rows, reportRowFor(i, it))
+	}
+	return rows
+}
+
+func reportRowFor(i int, it reviews.ServedItem) reportRow {
+	label := today.ComponentLabel(it.Component, "")
+	return reportRow{
+		Index: i, Component: it.Component, Label: label, Text: it.Text,
+		Input: StarInput{Name: reportField(i, "nota"), Legend: "Nota de " + label, Value: it.RatingX2, Small: true, Clearable: true},
+	}
+}
+
+// formReport reads the report rows of the form, at most MaxServed+1 (one
+// more makes Save refuse a form that sends too many).
+func formReport(r *http.Request) []reviews.ServedItem {
+	var out []reviews.ServedItem
+	for i := 0; i <= reviews.MaxServed; i++ {
+		c, ok := r.PostForm[reportField(i, "componente")]
+		if !ok {
+			break
+		}
+		out = append(out, reviews.ServedItem{
+			Component: c[0], Text: r.PostFormValue(reportField(i, "texto")),
+			RatingX2: formRating(r.PostFormValue(reportField(i, "nota"))),
+		})
+	}
+	return out
 }
 
 // dishFieldName is the form field of a dish's quick rating.
@@ -102,7 +167,7 @@ func (s *Server) handleReviewForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d, err := s.reviewFormFor(r, meal, versions, r.URL.Query().Get("versao"))
+	d, err := s.reviewFormFor(r, meal, versions, r.URL.Query().Get("versao"), r.URL.Query().Get("diferente"))
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -111,12 +176,12 @@ func (s *Server) handleReviewForm(w http.ResponseWriter, r *http.Request) {
 }
 
 // reviewFormFor builds the form with the user's saved review and its photos.
-func (s *Server) reviewFormFor(r *http.Request, meal reviews.Meal, versions []reviews.Version, wanted string) (reviewFormData, error) {
+func (s *Server) reviewFormFor(r *http.Request, meal reviews.Meal, versions []reviews.Version, wanted, different string) (reviewFormData, error) {
 	mine, err := s.reviews.Mine(r.Context(), userFrom(r).ID, meal.ID)
 	if err != nil {
 		return reviewFormData{}, err
 	}
-	d := s.reviewForm(meal, versions, mine, wanted)
+	d := s.reviewForm(meal, versions, mine, wanted, different)
 	if err := s.addPhotos(r, &d, mine); err != nil {
 		return reviewFormData{}, err
 	}
@@ -171,7 +236,9 @@ func (s *Server) addPhotos(r *http.Request, d *reviewFormData, mine *reviews.Rev
 
 // reviewForm builds the form. The selected version is ?versao= when it is
 // one of the meal's, else the one of the saved review, else the current.
-func (s *Server) reviewForm(meal reviews.Meal, versions []reviews.Version, mine *reviews.Review, wanted string) reviewFormData {
+// different is ?diferente=: "1" opens the report, "0" closes it, and
+// empty opens it when the saved review has one.
+func (s *Server) reviewForm(meal reviews.Meal, versions []reviews.Version, mine *reviews.Review, wanted, different string) reviewFormData {
 	selected := versions[0] // newest
 	for _, v := range versions {
 		if v.Current {
@@ -201,6 +268,12 @@ func (s *Server) reviewForm(meal reviews.Meal, versions []reviews.Version, mine 
 		Editing:         mine != nil,
 		CompanionsLabel: companionsLabels[meal.Kind],
 	}
+	base := fmt.Sprintf("/avaliar/%d?versao=%d", meal.ID, selected.ID)
+	d.DifferentHref, d.CancelHref = base+"&diferente=1", base+"&diferente=0"
+	d.Different = different == "1" || (different == "" && mine != nil && len(mine.Served) > 0)
+	if d.Different {
+		d.Report = reportRows(selected, mine)
+	}
 	if len(versions) > 1 {
 		for _, v := range versions {
 			c := versionChoice{
@@ -210,6 +283,9 @@ func (s *Server) reviewForm(meal reviews.Meal, versions []reviews.Version, mine 
 			}
 			if v.Current {
 				c.Title += " · atual"
+			}
+			if d.Different {
+				c.Href += "&diferente=1" // switching versions keeps the report open
 			}
 			verb := "publicada"
 			if v.No > 1 {
@@ -258,6 +334,8 @@ const (
 	msgReviewMenuChanged       = "O cardápio mudou enquanto você avaliava. Confira as notas e envie de novo."
 	msgReviewTooManyCompanions = "Marque até 10 pessoas."
 	msgReviewExtra             = "Pessoas sem conta: de 0 a 20."
+	msgReviewServedEmpty       = "Diga o que foi servido em pelo menos um prato."
+	msgReviewServed            = "Confira os pratos relatados: até 20, com até 200 caracteres cada."
 )
 
 // companionErrorPT explains which names cannot be tagged.
@@ -301,7 +379,8 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	versionID := r.PostFormValue("versao")
-	d := s.reviewForm(meal, versions, nil, versionID)
+	different := r.PostFormValue("diferente") == "1"
+	d := s.reviewForm(meal, versions, nil, versionID, "0")
 	in := reviews.Input{
 		VersionID:  d.VersionID,
 		RatingX2:   formRating(r.PostFormValue("nota")),
@@ -322,6 +401,13 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 		v := formRating(r.PostFormValue(dishFieldName(it.Component, it.DishID)))
 		in.Dishes = append(in.Dishes, reviews.DishRating{Component: it.Component, DishID: it.DishID, RatingX2: v})
 		d.Dishes[i].Input.Value = v
+	}
+	if different {
+		in.Different, in.Served = true, formReport(r)
+		d.Different = true
+		for i, it := range in.Served {
+			d.Report = append(d.Report, reportRowFor(i, it))
+		}
 	}
 
 	user := userFrom(r)
@@ -360,6 +446,10 @@ func (s *Server) handleSaveReview(w http.ResponseWriter, r *http.Request) {
 			d.Error = msgReviewTooManyCompanions
 		case errors.Is(err, reviews.ErrExtra):
 			d.Error = msgReviewExtra
+		case errors.Is(err, reviews.ErrServedEmpty):
+			d.Error = msgReviewServedEmpty
+		case errors.Is(err, reviews.ErrServed):
+			d.Error = msgReviewServed
 		case errors.Is(err, reviews.ErrNotOpen):
 			http.Redirect(w, r, todayHref(meal), http.StatusSeeOther)
 			return

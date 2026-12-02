@@ -781,3 +781,13 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .highlights li > a { justify-content: space-between; }
 .more-link { margin: 12px 0 0; }
 .more-link a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--muted); }
+
+/* "Comeu algo diferente" (SPEC §11: link discreto e lista compacta com borda à esquerda) */
+.report-toggle { margin: 10px 0 0; }
+.report-toggle a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--muted); font-size: 14px; text-underline-offset: 3px; }
+.report { margin: 0; padding: 4px 0 4px 14px; border: 0; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.report legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; }
+.report-row { display: flex; flex-direction: column; gap: 4px; }
+.report-field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.report-field input { min-width: 0; height: var(--touch); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); font: 400 var(--fs-body) var(--font-body); }
+.report .stars legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
