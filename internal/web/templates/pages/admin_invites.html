@@ -17,10 +17,13 @@
   <li>
     <span class="invite-text"><span class="invite-title">{{.Title}}</span><span class="muted">{{.Detail}}</span></span>
     {{- if .Pending}}
-    <form method="post" action="/admin/usuarios/{{$.Data.ID}}/convites/{{.ID}}/revogar">
-      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-      <button class="invite-revoke" type="submit">Revogar</button>
-    </form>
+    <details class="invite-confirm">
+      <summary class="invite-revoke"><span class="when-closed">Revogar</span><span class="when-open">Cancelar</span></summary>
+      <form method="post" action="/admin/usuarios/{{$.Data.ID}}/convites/{{.ID}}/revogar">
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+        <button class="invite-revoke" type="submit" aria-label="Confirmar: revogar o convite {{.Detail}}">Confirmar</button>
+      </form>
+    </details>
     {{- else}}
     <span class="pill off">{{.State}}</span>
     {{- end}}

@@ -64,7 +64,9 @@ func TestAdminInvitesPage(t *testing.T) {
 		`<span class="invite-title">Usado por bia_m</span>`,
 		`<span class="pill off">usado</span>`,
 		`<span class="invite-title">Aguardando cadastro</span>`,
-		`<form method="post" action="/admin/usuarios/` + leoID + `/convites/` + ids[1] + `/revogar"><input type="hidden" name="csrf_token"`,
+		// Revoking cannot be undone, so the button asks once more.
+		`<details class="invite-confirm"><summary class="invite-revoke"><span class="when-closed">Revogar</span><span class="when-open">Cancelar</span></summary><form method="post" action="/admin/usuarios/` + leoID + `/convites/` + ids[1] + `/revogar"><input type="hidden" name="csrf_token"`,
+		`aria-label="Confirmar: revogar o convite criado em `,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
