@@ -47,6 +47,8 @@ comandos:
   backup <arquivo>       copia o banco para <arquivo>, com o servidor rodando
   resetlink <usuario>    gera um link de troca de senha (24 h), inclusive de
                          administrador
+  healthcheck            confere se o servidor responde em /healthz (usado
+                         pelo HEALTHCHECK da imagem, que não tem shell)
 `
 
 func main() {
@@ -134,6 +136,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			return errors.New("resetlink needs exactly one username")
 		}
 		return resetLink(ctx, args[1], getenv, stderr, log)
+	case "healthcheck":
+		return healthcheck(ctx, getenv)
 	case "help", "-h", "--help":
 		_, _ = io.WriteString(stderr, usage)
 		return nil
