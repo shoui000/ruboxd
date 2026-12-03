@@ -73,7 +73,7 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	token := r.PostFormValue("token")
 	password := r.PostFormValue("password")
-	ipKey := "ip:" + s.clientIP(r)
+	ipKey := s.ipKey(r)
 
 	check, err := s.accounts.CheckPasswordReset(ctx, token)
 	if p, ok := resetProblemFor(err); ok {

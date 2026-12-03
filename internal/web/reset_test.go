@@ -37,6 +37,12 @@ func (f loginFixture) postAdminReset(t *testing.T, cookie *http.Cookie, id strin
 // postReset sends the public reset form, with the CSRF token of its page.
 func (f loginFixture) postReset(t *testing.T, tok, password, confirm string) *httptest.ResponseRecorder {
 	t.Helper()
+	return f.postResetFrom(t, testIP+":40000", tok, password, confirm)
+}
+
+// postResetFrom is postReset from the client address addr.
+func (f loginFixture) postResetFrom(t *testing.T, addr, tok, password, confirm string) *httptest.ResponseRecorder {
+	t.Helper()
 	rec := f.get(t, nil, "/redefinir?token="+tok)
 	cookies := rec.Result().Cookies()
 	m := regexp.MustCompile(`name="csrf_token" value="([^"]+)"`).FindStringSubmatch(rec.Body.String())
@@ -46,7 +52,7 @@ func (f loginFixture) postReset(t *testing.T, tok, password, confirm string) *ht
 	form := url.Values{"csrf_token": {html.UnescapeString(m[1])}, "token": {tok}, "password": {password}, "password_confirm": {confirm}}
 	req := httptest.NewRequest(http.MethodPost, "/redefinir", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.RemoteAddr = testIP + ":40000"
+	req.RemoteAddr = addr
 	req.AddCookie(cookies[0])
 	out := httptest.NewRecorder()
 	f.srv.ServeHTTP(out, req)
@@ -119,6 +125,18 @@ func TestPasswordResetFlow(t *testing.T) {
 	}
 	if rec := f.get(t, nil, "/redefinir?token="+tok); rec.Code != http.StatusGone || !strings.Contains(html.UnescapeString(rec.Body.String()), "Este link já foi usado") {
 		t.Errorf("used link = %d", rec.Code)
+	}
+}
+
+func TestResetCountsAnIPv6ClientByItsSlash64(t *testing.T) {
+	f, ana, _, leoID := adminSetup(t)
+	m := resetLinkRe.FindStringSubmatch(f.postAdminReset(t, ana, leoID, true).Body.String())
+	if m == nil {
+		t.Fatal("no reset link")
+	}
+	f.postResetFrom(t, "[2001:db8:1:2::1]:443", m[1], "curta", "curta")
+	if !slices.Contains(f.bySignup.fails, "ip:2001:db8:1:2::/64") {
+		t.Errorf("IP failures = %v, want the /64 of the client (SPEC §7)", f.bySignup.fails)
 	}
 }
 
