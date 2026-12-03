@@ -118,7 +118,7 @@ As [issues](https://github.com/shoui000/ruboxd/issues) são o backlog do projeto
 
 ## Segurança
 
-- Todo POST exige token CSRF. Toda rota fora de `/login`, `/cadastro` e `/static` exige sessão.
+- Todo POST exige token CSRF. Toda rota fora de `/login`, `/cadastro`, `/redefinir` (link de troca de senha) e `/static` exige sessão.
 - Rotas de admin verificam o papel no servidor, nunca só escondendo o botão.
 - Uploads: siga a seção §6 do SPEC (limite de tamanho, checagem de dimensões antes de decodificar, recodificação para JPEG, nome aleatório).
 - Templates: use só `html/template`. `template.HTML` exige justificativa em comentário.
@@ -131,7 +131,7 @@ As [issues](https://github.com/shoui000/ruboxd/issues) são o backlog do projeto
 - CSS escrito à mão em `internal/web/static/`, com variáveis em `:root` e modo claro/escuro.
 - **Siga o design aprovado** (`docs/SPEC.md` §11 e os mockups em `docs/design/`). Cores, fontes e medidas vêm só de `docs/design/tokens.css`: nada de hex solto no CSS.
 - **Mobile first**: a maioria dos usuários vai usar no celular, na fila do RU.
-- Bibliotecas externas (HTMX, Chart.js) com versão fixa e SRI.
+- Bibliotecas externas (como o HTMX) com versão fixa e SRI. Gráficos são SVG feito no servidor (ADR 0004).
 - Todo layout tem um rodapé com o link "Código-fonte" para o repositório. A licença AGPL-3.0 (§13) exige que os usuários do site tenham acesso ao código.
 - Acessibilidade: labels nos campos, contraste AA e o input de nota (meia estrela) acessível por teclado.
 

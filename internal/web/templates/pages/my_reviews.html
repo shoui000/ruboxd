@@ -1,0 +1,15 @@
+{{define "main"}}
+{{- with .Data}}
+<a class="back-link" href="/perfil"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Perfil</a>
+<h1>Minhas avaliações</h1>
+<p class="muted lede">Avaliações anteriores a {{.From}}</p>
+{{- if .Reviews}}
+{{- template "my-reviews" .Reviews}}
+{{- with .Older}}
+<p class="more-link"><a href="{{.}}">Ver avaliações mais antigas</a></p>
+{{- end}}
+{{- else}}
+<p class="muted">Não há avaliações mais antigas.</p>
+{{- end}}
+{{- end}}
+{{end}}

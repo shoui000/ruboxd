@@ -18,59 +18,32 @@
 </nav>
 <div class="meals">
   {{- range .Day.Meals}}
+  {{- $kind := .Kind}}
   <div class="meal{{if eq .Kind $d.Selected}} is-selected{{end}}">
-    <section class="card menu" aria-labelledby="menu-{{.Kind}}">
-      <div class="menu-head">
-        <h2 id="menu-{{.Kind}}">{{.Label}}</h2>
-        {{- if .Changed}}<span class="changed">alterado {{hhmm .ChangedAt}}</span>{{end}}
-      </div>
-      <hr class="rule">
-      {{- with .Notice}}
-      <p class="meal-notice" role="note">{{.}}</p>
-      {{- end}}
-      {{- range .Items}}
-      <div class="item">
-        <div class="label">{{.Label}}</div>
-        <div class="row">
-          <span class="dish">{{.Name}}</span>
-          <span class="leader" aria-hidden="true"></span>
-          {{- if .Count}}<span class="avg" aria-label="média {{avgStars .AvgX2}}">{{avgStars .AvgX2}}</span>{{else}}<span class="avg none" aria-label="sem notas">–</span>{{end}}
-        </div>
-        {{- range .Tags}}<span class="tag">{{.}}</span>{{end}}
-      </div>
-      {{- else}}
-      {{- if not .Notice}}<p class="muted">O cardápio ainda não foi publicado.</p>{{end}}
-      {{- end}}
-    </section>
-    <section class="score">
-      {{- if .ReviewCount}}
-      <div class="score-number">{{avgStars .AvgX2}}</div>
-      <div class="score-text">média de {{.ReviewCount}} {{if eq .ReviewCount 1}}avaliação{{else}}avaliações{{end}}<br>{{if .MyRatingX2}}você deu {{stars .MyRatingX2}}{{else}}você ainda não avaliou{{end}}</div>
-      {{- else}}
-      <div class="score-number">–</div>
-      <div class="score-text">sem média ainda<br>{{if .MyRatingX2}}você deu {{stars .MyRatingX2}}{{else}}você ainda não avaliou{{end}}</div>
-      {{- end}}
-      {{- if and .Open .ID}}
-      <a class="score-action" href="/avaliar/{{.ID}}">{{if .MyRatingX2}}Editar{{else}}Avaliar{{end}}</a>
-      {{- else if not .Open}}
-      <span class="score-action is-closed">abre às {{hhmm .Opens}}</span>
-      {{- end}}
-    </section>
+    {{- template "meal-menu" .}}
+    {{- template "meal-score" .}}
     {{- with .Reviews}}
     <h2 class="reviews-title">Na fila disseram…</h2>
-    <div class="review-list">
-      {{- range .}}
-      <article class="review">
-        <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota {{stars .RatingX2}}">★ {{stars .RatingX2}}</span></div>
-        {{- with .Comment}}<p>“{{.}}”</p>{{end}}
-        {{- if eq .Status "pending"}}<span class="pill off">aguardando revisão</span>{{else if eq .Status "invalid"}}<span class="pill off">fora das médias</span>{{end}}
-      </article>
-      {{- end}}
-    </div>
+    {{- template "review-list" reviewList . $kind $.Data.Admin $.CSRF 0}}
+    {{- end}}
+    {{- if gt .ReviewTotal (len .Reviews)}}
+    <p class="reviews-more"><a href="/refeicoes/{{.ID}}">Ver todas as {{.ReviewTotal}} avaliações</a></p>
     {{- end}}
   </div>
   {{- end}}
 </div>
+{{- if .TopOn}}
+<aside class="card week-top" aria-labelledby="destaques">
+  <h2 id="destaques">Destaques da semana</h2>
+  <p class="muted small">média por prato, mínimo de {{.MinRatings}} notas</p>
+  {{- range .WeekTop}}
+  <a class="week-top-row" href="{{.URL}}"><span class="week-top-line"><span>{{.Name}}</span><strong>{{.Score}}</strong></span><span class="bar" aria-hidden="true"><span class="bar-{{.Pct}}"></span></span></a>
+  {{- else}}
+  <p class="muted small">Nenhum prato teve {{.MinRatings}} notas esta semana ainda.</p>
+  {{- end}}
+  <a class="week-top-more" href="/estatisticas">Ver estatísticas</a>
+</aside>
+{{- end}}
 <form class="logout" method="post" action="/sair">
   <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
   <button class="link-button" type="submit">Sair da conta</button>

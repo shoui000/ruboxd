@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -36,6 +37,7 @@ func TestRunCommands(t *testing.T) {
 	}{
 		{name: "help prints usage", args: []string{"help"}, wantUsage: true},
 		{name: "unknown command fails with usage", args: []string{"deploy"}, wantErr: `unknown command "deploy"`, wantUsage: true},
+		{name: "backup needs a file name", args: []string{"backup"}, wantErr: "exactly one file name", wantUsage: true},
 		{name: "createadmin needs a username", args: []string{"createadmin"}, wantErr: "exactly one username", wantUsage: true},
 		{name: "createadmin rejects an invalid username", args: []string{"createadmin", "a"}, wantErr: "3 to 20"},
 		{name: "serve rejects invalid config", args: []string{"serve"}, wantErr: "RUBOXD_INVITE_TTL",
@@ -368,7 +370,12 @@ func TestWebOptionsLimitAttempts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	opts := webOptions(config.Defaults(), conn, auth.NewSessionStore(conn, clock.Real{}), slog.New(slog.DiscardHandler))
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	opts, err := webOptions(cfg, conn, auth.NewSessionStore(conn, clock.Real{}), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, tt := range map[string]struct {
 		got  web.Limiter
 		want auth.Limit
@@ -388,5 +395,146 @@ func TestWebOptionsLimitAttempts(t *testing.T) {
 	}
 	if opts.Sessions == nil || opts.Accounts == nil {
 		t.Error("sessions or accounts missing")
+	}
+}
+
+func TestBackupCommand(t *testing.T) {
+	dir := t.TempDir()
+	getenv := func(k string) string {
+		if k == "RUBOXD_DATA_DIR" {
+			return filepath.Join(dir, "data")
+		}
+		return ""
+	}
+	out := filepath.Join(dir, "copia.db")
+	backupTo := func() error {
+		return run(context.Background(), []string{"backup", out}, getenv, strings.NewReader(""), io.Discard, discardLog())
+	}
+	// No database yet: a wrong RUBOXD_DATA_DIR must not produce an empty copy.
+	if err := backupTo(); err == nil || !strings.Contains(err.Error(), "no database") {
+		t.Fatalf("backup without a database = %v, want a \"no database\" error", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "data", "ruboxd.db")); err == nil {
+		t.Fatal("backup created an empty database")
+	}
+	if err := run(context.Background(), []string{"migrate"}, getenv, strings.NewReader(""), io.Discard, discardLog()); err != nil {
+		t.Fatal(err)
+	}
+	// One migration undone: backup copies the database as it is, without
+	// applying it (the copy before an upgrade must be the old database).
+	live, err := db.Open(context.Background(), filepath.Join(dir, "data", "ruboxd.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := live.Exec(`DELETE FROM goose_db_version WHERE id = (SELECT MAX(id) FROM goose_db_version)`); err != nil {
+		t.Fatal(err)
+	}
+	var liveRows int
+	if err := live.QueryRow(`SELECT COUNT(*) FROM goose_db_version`).Scan(&liveRows); err != nil {
+		t.Fatal(err)
+	}
+	live.Close()
+	if err := backupTo(); err != nil {
+		t.Fatalf("backup: %v", err)
+	}
+	conn, err := db.Open(context.Background(), out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var n int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM goose_db_version`).Scan(&n); err != nil || n != liveRows {
+		t.Errorf("the copy has %d migration rows (err=%v), want %d: backup must not migrate", n, err, liveRows)
+	}
+	if err := backupTo(); !errors.Is(err, os.ErrExist) {
+		t.Errorf("second backup to the same file = %v, want os.ErrExist", err)
+	}
+}
+
+func TestBackupsFollowInterval(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	conn, err := db.Open(ctx, filepath.Join(dir, "ruboxd.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if backups(config.Config{DataDir: dir, BackupEvery: 0, BackupKeep: 7}, conn, discardLog()) != nil {
+		t.Error("RUBOXD_BACKUP_INTERVAL=0 still schedules backups")
+	}
+	task := backups(config.Config{DataDir: dir, BackupEvery: time.Hour, BackupKeep: 7}, conn, discardLog())
+	if task == nil {
+		t.Fatal("no backup task with an interval set")
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() { done <- task(runCtx) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		matches, _ := filepath.Glob(filepath.Join(dir, "backups", "ruboxd-*.db"))
+		if len(matches) == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			cancel()
+			t.Fatalf("no copy in %s/backups after 5s", dir)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("task = %v, want context.Canceled", err)
+	}
+}
+
+func TestResetLinkCommand(t *testing.T) {
+	dir := t.TempDir()
+	env := map[string]string{"RUBOXD_DATA_DIR": filepath.Join(dir, "data")}
+	getenv := func(k string) string { return env[k] }
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, nil))
+	resetlink := func(args ...string) (string, error) {
+		var out bytes.Buffer
+		err := run(context.Background(), append([]string{"resetlink"}, args...), getenv, strings.NewReader(""), &out, log)
+		return out.String(), err
+	}
+
+	if _, err := resetlink(); err == nil || !strings.Contains(err.Error(), "exactly one username") {
+		t.Errorf("without a username = %v", err)
+	}
+	// No database yet: a wrong RUBOXD_DATA_DIR must not create one.
+	if _, err := resetlink("ana.l"); err == nil || !strings.Contains(err.Error(), "no database") {
+		t.Fatalf("without a database = %v, want a \"no database\" error", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "data", "ruboxd.db")); err == nil {
+		t.Fatal("resetlink created an empty database")
+	}
+	if err := run(context.Background(), []string{"createadmin", "ana.l"}, getenv, strings.NewReader("senha-bem-longa\n"), io.Discard, discardLog()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resetlink("ninguem"); !errors.Is(err, accounts.ErrUserNotFound) {
+		t.Errorf("unknown user = %v, want ErrUserNotFound", err)
+	}
+
+	out, err := resetlink("ana.l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`(?m)^/redefinir\?token=([A-Za-z0-9_-]{43})$`)
+	m := re.FindStringSubmatch(out)
+	if m == nil || !strings.Contains(out, "Link de troca de senha de ana.l") || !strings.Contains(out, "RUBOXD_BASE_URL não está definido") {
+		t.Fatalf("output without base URL:\n%s", out)
+	}
+	if strings.Contains(logs.String(), m[1]) {
+		t.Error("the token went to the log")
+	}
+
+	env["RUBOXD_BASE_URL"] = "https://ruboxd.example.org/"
+	out, err = resetlink("ana.l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?m)^https://ruboxd\.example\.org/redefinir\?token=[A-Za-z0-9_-]{43}$`).MatchString(out) || strings.Contains(out, "não está definido") {
+		t.Errorf("output with base URL:\n%s", out)
 	}
 }

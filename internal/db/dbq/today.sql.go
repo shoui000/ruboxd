@@ -11,6 +11,23 @@ import (
 	"time"
 )
 
+const getMealDay = `-- name: GetMealDay :one
+SELECT date, kind FROM meals WHERE id = ?
+`
+
+type GetMealDayRow struct {
+	Date string
+	Kind string
+}
+
+// The day of a meal, for the meal page.
+func (q *Queries) GetMealDay(ctx context.Context, id int64) (GetMealDayRow, error) {
+	row := q.db.QueryRowContext(ctx, getMealDay, id)
+	var i GetMealDayRow
+	err := row.Scan(&i.Date, &i.Kind)
+	return i, err
+}
+
 const getUserMealRating = `-- name: GetUserMealRating :one
 SELECT rating_x2 FROM reviews WHERE meal_id = ? AND user_id = ?
 `
@@ -39,7 +56,9 @@ SELECT
     (SELECT COUNT(*) FROM reviews r
      WHERE r.meal_id = m.id AND r.status = 'valid') AS review_count,
     (SELECT AVG(r.rating_x2) FROM reviews r
-     WHERE r.meal_id = m.id AND r.status = 'valid') AS avg_rating_x2
+     WHERE r.meal_id = m.id AND r.status = 'valid') AS avg_rating_x2,
+    (SELECT COUNT(*) FROM reviews r
+     WHERE r.meal_id = m.id) AS review_total
 FROM meals m
 LEFT JOIN menu_versions v ON v.meal_id = m.id AND v.is_current = 1
 WHERE m.date = ?
@@ -55,6 +74,7 @@ type ListDayMealsRow struct {
 	VersionCreatedAt sql.NullTime
 	ReviewCount      int64
 	AvgRatingX2      sql.NullFloat64
+	ReviewTotal      int64
 }
 
 // Read queries of the Today page (docs/SPEC.md section 11.3). Averages count
@@ -80,6 +100,89 @@ func (q *Queries) ListDayMeals(ctx context.Context, date string) ([]ListDayMeals
 			&i.VersionCreatedAt,
 			&i.ReviewCount,
 			&i.AvgRatingX2,
+			&i.ReviewTotal,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMealReviewCompanions = `-- name: ListMealReviewCompanions :many
+SELECT c.review_id, u.username
+FROM review_companions c
+JOIN reviews r ON r.id = c.review_id
+JOIN users u ON u.id = c.user_id
+WHERE r.meal_id = ?
+ORDER BY u.username
+`
+
+type ListMealReviewCompanionsRow struct {
+	ReviewID int64
+	Username string
+}
+
+// Companions of a meal's reviews, for the "almocou com" line.
+func (q *Queries) ListMealReviewCompanions(ctx context.Context, mealID int64) ([]ListMealReviewCompanionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMealReviewCompanions, mealID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMealReviewCompanionsRow{}
+	for rows.Next() {
+		var i ListMealReviewCompanionsRow
+		if err := rows.Scan(&i.ReviewID, &i.Username); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMealReviewPhotos = `-- name: ListMealReviewPhotos :many
+SELECT p.review_id, p.id, p.storage_key, p.thumb_key
+FROM review_photos p
+JOIN reviews r ON r.id = p.review_id
+WHERE r.meal_id = ?
+ORDER BY p.id
+`
+
+type ListMealReviewPhotosRow struct {
+	ReviewID   int64
+	ID         int64
+	StorageKey string
+	ThumbKey   string
+}
+
+// Photos of a meal's reviews, for the thumbnails of the review list.
+func (q *Queries) ListMealReviewPhotos(ctx context.Context, mealID int64) ([]ListMealReviewPhotosRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMealReviewPhotos, mealID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMealReviewPhotosRow{}
+	for rows.Next() {
+		var i ListMealReviewPhotosRow
+		if err := rows.Scan(
+			&i.ReviewID,
+			&i.ID,
+			&i.StorageKey,
+			&i.ThumbKey,
 		); err != nil {
 			return nil, err
 		}
@@ -95,32 +198,46 @@ func (q *Queries) ListDayMeals(ctx context.Context, date string) ([]ListDayMeals
 }
 
 const listMealReviews = `-- name: ListMealReviews :many
-SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at
+SELECT r.id, u.username, r.user_id, r.rating_x2, r.comment, r.status, r.updated_at, r.extra_companions,
+       (SELECT COUNT(*) FROM review_likes l WHERE l.review_id = r.id) AS likes,
+       EXISTS (SELECT 1 FROM review_likes l WHERE l.review_id = r.id AND l.user_id = ?1) AS liked
 FROM reviews r
 JOIN users u ON u.id = r.user_id
-WHERE r.meal_id = ?
+WHERE r.meal_id = ?2
 ORDER BY r.updated_at DESC, r.id DESC
-LIMIT ?
+LIMIT ?4 OFFSET ?3
 `
 
 type ListMealReviewsParams struct {
-	MealID int64
-	Limit  int64
+	ViewerID int64
+	MealID   int64
+	SkipRows int64
+	MaxRows  int64
 }
 
 type ListMealReviewsRow struct {
-	ID        int64
-	Username  string
-	RatingX2  int64
-	Comment   string
-	Status    string
-	UpdatedAt time.Time
+	ID              int64
+	Username        string
+	UserID          int64
+	RatingX2        int64
+	Comment         string
+	Status          string
+	UpdatedAt       time.Time
+	ExtraCompanions int64
+	Likes           int64
+	Liked           bool
 }
 
-// Recent reviews of a meal for the Today page, newest first. Pending and
-// invalid reviews stay visible (docs/SPEC.md section 4) but are marked.
+// Reviews of a meal, newest first: the most recent ones on the Today page,
+// a page of them on the meal page. Pending and invalid reviews stay visible
+// (docs/SPEC.md section 4) but are marked.
 func (q *Queries) ListMealReviews(ctx context.Context, arg ListMealReviewsParams) ([]ListMealReviewsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMealReviews, arg.MealID, arg.Limit)
+	rows, err := q.db.QueryContext(ctx, listMealReviews,
+		arg.ViewerID,
+		arg.MealID,
+		arg.SkipRows,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -131,10 +248,14 @@ func (q *Queries) ListMealReviews(ctx context.Context, arg ListMealReviewsParams
 		if err := rows.Scan(
 			&i.ID,
 			&i.Username,
+			&i.UserID,
 			&i.RatingX2,
 			&i.Comment,
 			&i.Status,
 			&i.UpdatedAt,
+			&i.ExtraCompanions,
+			&i.Likes,
+			&i.Liked,
 		); err != nil {
 			return nil, err
 		}

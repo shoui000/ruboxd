@@ -13,18 +13,25 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // meal dates always use America/Sao_Paulo, even on distroless
 
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/auth"
+	"github.com/shoui000/ruboxd/internal/backup"
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/config"
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/importer"
+	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/menus"
+	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
 	"github.com/shoui000/ruboxd/internal/scraper"
+	"github.com/shoui000/ruboxd/internal/stats"
+	"github.com/shoui000/ruboxd/internal/storage"
 	"github.com/shoui000/ruboxd/internal/today"
 	"github.com/shoui000/ruboxd/internal/web"
 )
@@ -37,6 +44,11 @@ comandos:
   createadmin <usuario>  cria um administrador (pede a senha no terminal,
                          ou lê uma linha da entrada padrão)
   scrape-once            importa o cardápio (RSS + 7 dias) uma vez e sai
+  backup <arquivo>       copia o banco para <arquivo>, com o servidor rodando
+  resetlink <usuario>    gera um link de troca de senha (24 h), inclusive de
+                         administrador
+  healthcheck            confere se o servidor responde em /healthz (usado
+                         pelo HEALTHCHECK da imagem, que não tem shell)
 `
 
 func main() {
@@ -81,13 +93,51 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		store := auth.NewSessionStore(conn, clock.Real{})
 		cleanup := func(ctx context.Context) error { return store.CleanExpired(ctx, scraper.SleepContext, log) }
-		return serve(ctx, cfg, log, webOptions(cfg, conn, store, log), together(log, background, cleanup))
+		opts, err := webOptions(cfg, conn, store, log)
+		if err != nil {
+			return err
+		}
+		return serve(ctx, cfg, log, opts, together(log, background, cleanup, backups(cfg, conn, log)))
+	case "backup":
+		if len(args) != 2 {
+			_, _ = io.WriteString(stderr, usage)
+			return errors.New("backup needs exactly one file name")
+		}
+		cfg, err := config.Load(getenv)
+		if err != nil {
+			return err
+		}
+		// Copy the database as it is: no migrations (the copy before an
+		// upgrade must be the old database) and no new empty database when
+		// RUBOXD_DATA_DIR is wrong.
+		path := filepath.Join(cfg.DataDir, "ruboxd.db")
+		if _, err := os.Stat(path); err != nil {
+			return fmt.Errorf("backup: no database at %s: %w", path, err)
+		}
+		conn, err := db.Open(ctx, path)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		if err := backup.Snapshot(ctx, conn, args[1]); err != nil {
+			return err
+		}
+		log.Info("database backup written", slog.String("file", args[1]))
+		return nil
 	case "createadmin":
 		if len(args) != 2 {
 			_, _ = io.WriteString(stderr, usage)
 			return errors.New("createadmin needs exactly one username")
 		}
 		return createAdmin(ctx, args[1], getenv, stdin, stderr, log)
+	case "resetlink":
+		if len(args) != 2 {
+			_, _ = io.WriteString(stderr, usage)
+			return errors.New("resetlink needs exactly one username")
+		}
+		return resetLink(ctx, args[1], getenv, stderr, log)
+	case "healthcheck":
+		return healthcheck(ctx, getenv)
 	case "help", "-h", "--help":
 		_, _ = io.WriteString(stderr, usage)
 		return nil
@@ -125,8 +175,61 @@ func createAdmin(ctx context.Context, username string, getenv func(string) strin
 	return nil
 }
 
+// resetLink prints a password reset link for username. It is the only way
+// to get an admin's link (#112): only who runs the server can use it. The
+// link goes to the terminal, never to the log.
+func resetLink(ctx context.Context, username string, getenv func(string) string, out io.Writer, log *slog.Logger) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	// No new empty database when RUBOXD_DATA_DIR is wrong.
+	path := filepath.Join(cfg.DataDir, "ruboxd.db")
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("resetlink: no database at %s: %w", path, err)
+	}
+	conn, err := openDB(ctx, cfg, log)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	token, expires, err := accounts.NewStore(conn, clock.Real{}, auth.Hasher{}).OperatorPasswordReset(ctx, username)
+	if err != nil {
+		return fmt.Errorf("resetlink %q: %w", username, err)
+	}
+	link := strings.TrimRight(cfg.BaseURL, "/") + "/redefinir?token=" + token
+	note := ""
+	if cfg.BaseURL == "" {
+		note = " (ponha o endereço do site antes; RUBOXD_BASE_URL não está definido)"
+	}
+	_, err = fmt.Fprintf(out, "Link de troca de senha de %s%s, vale até %s:\n%s\n",
+		auth.NormalizeUsername(username), note, expires.In(meals.Location).Format("02/01 15:04"), link)
+	if err != nil {
+		return fmt.Errorf("resetlink: %w", err)
+	}
+	log.Info("password reset link created", slog.String("via", "cli"))
+	return nil
+}
+
 // openDB opens the database inside the data directory and applies pending
 // migrations, so a fresh container is ready without a separate step.
+// backups is the task that copies the database to DataDir/backups every
+// cfg.BackupEvery, or nil when the copies are off.
+func backups(cfg config.Config, conn *sql.DB, log *slog.Logger) func(context.Context) error {
+	if cfg.BackupEvery == 0 {
+		return nil
+	}
+	return backup.Scheduler{
+		DB:    conn,
+		Dir:   filepath.Join(cfg.DataDir, "backups"),
+		Every: cfg.BackupEvery,
+		Keep:  cfg.BackupKeep,
+		Clock: clock.Real{},
+		Log:   log,
+		Sleep: scraper.SleepContext,
+	}.Run
+}
+
 func openDB(ctx context.Context, cfg config.Config, log *slog.Logger) (*sql.DB, error) {
 	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
@@ -165,9 +268,14 @@ func scheduler(ctx context.Context, cfg config.Config, conn *sql.DB, log *slog.L
 
 // webOptions assembles what the web server needs from the configuration
 // and the database.
-func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore, log *slog.Logger) web.Options {
+func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore, log *slog.Logger) (web.Options, error) {
 	users := accounts.NewStore(conn, clock.Real{}, auth.Hasher{})
 	users.InviteTTL = cfg.InviteTTL
+	// SPEC §6: /data/uploads/ab/cd/<key>.jpg.
+	files, err := storage.NewDisk(filepath.Join(cfg.DataDir, "uploads"))
+	if err != nil {
+		return web.Options{}, err
+	}
 	return web.Options{
 		SourceURL:      cfg.SourceURL,
 		BaseURL:        cfg.BaseURL,
@@ -175,12 +283,16 @@ func webOptions(cfg config.Config, conn *sql.DB, sessions *auth.SessionStore, lo
 		Sessions:       auth.NewSessionManager(sessions, cfg.SecureCookies),
 		Accounts:       users,
 		Today:          today.NewReader(conn, cfg.MealOpens),
-		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens),
+		Profiles:       profile.NewReader(conn),
+		Stats:          stats.NewReader(conn),
+		Menus:          menus.NewStore(conn, clock.Real{}),
+		Reviews:        reviews.NewStore(conn, clock.Real{}, cfg.MealOpens, files),
+		Photos:         files,
 		// SPEC §7. Kept in memory: a restart clears the counts.
 		LoginPerIP:       limiter(auth.LoginPerIP, "login_per_ip", log),
 		LoginPerUsername: limiter(auth.LoginPerUsername, "login_per_username", log),
 		SignupPerIP:      limiter(auth.SignupPerIP, "signup_per_ip", log),
-	}
+	}, nil
 }
 
 // limiter returns a Limiter enforcing l that logs a warning when its map is

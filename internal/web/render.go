@@ -44,14 +44,17 @@ type renderer struct {
 func newRenderer(a *assets, sourceURL string) (*renderer, error) {
 	r := &renderer{pages: map[string]*template.Template{}, assets: a}
 	funcs := template.FuncMap{
-		"static":    a.url,
-		"sourceURL": func() string { return sourceURL },
-		"initials":  initials,
-		"stars":     formatStars,
-		"avgStars":  formatAvgStars,
-		"hhmm":      hhmm,
-		"htmxSrc":   func() string { return htmxSrc },
-		"htmxSRI":   func() string { return htmxIntegrity },
+		"static":        a.url,
+		"sourceURL":     func() string { return sourceURL },
+		"initials":      initials,
+		"stars":         formatStars,
+		"avgStars":      formatAvgStars,
+		"starsLabel":    starsLabel,
+		"companionLine": companionLine,
+		"reviewList":    reviewList,
+		"hhmm":          hhmm,
+		"htmxSrc":       func() string { return htmxSrc },
+		"htmxSRI":       func() string { return htmxIntegrity },
 	}
 	var err error
 	r.base, err = template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/partials/*.html")

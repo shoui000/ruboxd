@@ -19,3 +19,4 @@ deixam de valer quando ela é aceita. Depois disso a ADR não é mais editada.
 | [0001](0001-tokens-guardados-como-hash.md) | Tokens de convite e de redefinição guardados só como hash |
 | [0002](0002-versionamento-do-cardapio.md) | Versionamento do cardápio por hash do conteúdo |
 | [0003](0003-scraper-e-agendador.md) | Scraper sem `gofeed` e agendador no pacote `importer` |
+| [0004](0004-graficos-em-svg-no-servidor.md) | Gráficos em SVG feito no servidor, sem Chart.js |
