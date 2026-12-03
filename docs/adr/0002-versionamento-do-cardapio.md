@@ -21,7 +21,7 @@ Precisamos detectar troca de verdade sem criar uma versão nova a cada leitura.
   de prioridade maior. Sem isso, o scraper desfaria a correção do admin 15 minutos depois, e um RSS atrasado ficaria
   alternando com a página do dia, criando uma versão a cada execução.
 - No máximo uma versão atual por refeição, garantido pelo banco com um índice único parcial (`WHERE is_current = 1`).
-- O **aviso tem fonte própria** (`meals.notice_source`) e segue a mesma prioridade: uma fonte menor nunca grava nem limpa o aviso de uma maior, mesmo quando o cardápio dela é descartado.
+- O **aviso tem fonte própria** (`meals.notice_source`) e segue a mesma prioridade: uma fonte menor nunca grava nem limpa o aviso de uma maior, mesmo quando o cardápio dela é descartado. Uma fonte abaixo da página do dia (o RSS) também não grava nem limpa o aviso de uma refeição cujo cardápio atual veio da página ou de cima: a página é a autoridade sobre cancelamentos (#33). A página continua avisando sobre um cardápio corrigido pelo admin.
 - O hash usa a chave do prato **já resolvida pelos aliases**, então dois nomes do mesmo prato não geram versão.
 - **Página sem pratos** (refeição cancelada ou ainda não publicada): guarda só o aviso em `meals.notice` e **não cria versão**. Se já havia uma, ela continua atual, para as avaliações não ficarem apontando para um cardápio vazio. Página sem pratos e sem aviso não muda nada.
 - A gravação acontece numa única transação; se qualquer passo falha, nada fica pela metade.

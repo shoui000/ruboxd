@@ -28,8 +28,9 @@ type Dish struct {
 }
 
 type DishAlias struct {
-	NormKey string
-	DishID  int64
+	NormKey     string
+	DishID      int64
+	DisplayName string
 }
 
 type Invite struct {
@@ -105,6 +106,11 @@ type ReviewCompanion struct {
 	UserID   int64
 }
 
+type ReviewCompanionDecline struct {
+	ReviewID int64
+	UserID   int64
+}
+
 type ReviewItemRating struct {
 	ReviewID  int64
 	Component string
@@ -136,6 +142,7 @@ type ReviewServedItem struct {
 	DishID    sql.NullInt64
 	RawText   string
 	Position  int64
+	RatingX2  sql.NullInt64
 }
 
 type ScrapeRun struct {

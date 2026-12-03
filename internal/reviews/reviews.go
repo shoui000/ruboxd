@@ -17,6 +17,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/db/dbq"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/scraper"
+	"github.com/shoui000/ruboxd/internal/storage"
 )
 
 // MaxComment is the longest comment, in characters (SPEC §4).
@@ -39,6 +40,15 @@ type Input struct {
 	RatingX2  int   // overall rating, required
 	Comment   string
 	Dishes    []DishRating // optional quick ratings; zero RatingX2 = none
+	// Companions are the usernames the author ate with (see
+	// ParseCompanions); Extra counts people without an account.
+	Companions []string
+	Extra      int
+	// Different says the author ate something else than the chosen version
+	// (SPEC §4): Served lists it, the review goes pending, and Dishes is
+	// ignored (the dish ratings go with the reported dishes).
+	Different bool
+	Served    []ServedItem
 }
 
 // DishRating is the quick rating of one dish of the chosen version.
@@ -57,6 +67,12 @@ type Review struct {
 	Status    string // valid, pending or invalid
 	Dishes    []DishRating
 	UpdatedAt time.Time
+	// Companions are the tagged usernames, in alphabetical order.
+	Companions []string
+	Extra      int
+	// Served is what the author reported eating instead of the menu; empty
+	// without a report.
+	Served []ServedItem
 }
 
 // Meal identifies a meal for the review form.
@@ -71,11 +87,13 @@ type Store struct {
 	db       *sql.DB
 	clock    clock.Clock
 	schedule meals.Schedule
+	files    storage.Storage // photo files; nil turns photos off
 }
 
-// NewStore returns a Store; schedule says when each meal opens.
-func NewStore(conn *sql.DB, clk clock.Clock, schedule meals.Schedule) *Store {
-	return &Store{db: conn, clock: clk, schedule: schedule}
+// NewStore returns a Store; schedule says when each meal opens and files
+// holds the photos (SPEC §6).
+func NewStore(conn *sql.DB, clk clock.Clock, schedule meals.Schedule, files storage.Storage) *Store {
+	return &Store{db: conn, clock: clk, schedule: schedule, files: files}
 }
 
 // Meal returns the meal with id, or ErrMealNotFound.
@@ -116,18 +134,46 @@ func (s *Store) Mine(ctx context.Context, userID, mealID int64) (*Review, error)
 	for _, it := range items {
 		r.Dishes = append(r.Dishes, DishRating{Component: it.Component, DishID: it.DishID, RatingX2: int(it.RatingX2)})
 	}
+	comps, err := q.ListReviewCompanions(ctx, row.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get companions of review %d: %w", row.ID, err)
+	}
+	for _, c := range comps {
+		r.Companions = append(r.Companions, c.Username)
+	}
+	extra, err := q.GetExtraCompanions(ctx, row.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get companions of review %d: %w", row.ID, err)
+	}
+	r.Extra = int(extra)
+	if r.Served, err = servedOf(ctx, q, row.ID); err != nil {
+		return nil, fmt.Errorf("get report of review %d: %w", row.ID, err)
+	}
 	return r, nil
 }
 
 // Save creates or replaces userID's review of mealID. The per-dish ratings
-// are replaced too: a dish left without a rating loses its old one.
+// are replaced too: a dish left without a rating loses its old one. A
+// report (in.Different) makes the review pending; saving without one makes
+// it valid again, unless an admin invalidated it.
 func (s *Store) Save(ctx context.Context, userID, mealID int64, in Input) (int64, error) {
 	if in.RatingX2 < 1 || in.RatingX2 > 10 {
 		return 0, ErrRating
 	}
+	if in.Extra < 0 || in.Extra > MaxExtra {
+		return 0, ErrExtra
+	}
 	comment := strings.TrimSpace(in.Comment)
 	if utf8.RuneCountInString(comment) > MaxComment {
 		return 0, ErrCommentTooLong
+	}
+	var served []ServedItem
+	if in.Different {
+		var err error
+		if served, err = cleanServed(in.Served); err != nil {
+			return 0, err
+		}
+		in.Dishes = nil
 	}
 	meal, err := s.Meal(ctx, mealID)
 	if err != nil {
@@ -203,6 +249,12 @@ func (s *Store) Save(ctx context.Context, userID, mealID int64, in Input) (int64
 		if err != nil {
 			return 0, fmt.Errorf("save review: dish %d: %w", d.DishID, err)
 		}
+	}
+	if err := saveCompanions(ctx, q, userID, id, in.Companions, in.Extra); err != nil {
+		return 0, fmt.Errorf("save review: %w", err)
+	}
+	if err := saveReport(ctx, q, id, served); err != nil {
+		return 0, fmt.Errorf("save review: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("save review: commit: %w", err)

@@ -119,10 +119,20 @@ func (s *Store) save(ctx context.Context, q *dbq.Queries, m scraper.Menu, src So
 		return 0, fmt.Errorf("get meal: %w", err)
 	}
 
+	cur, err := q.CurrentMenuVersion(ctx, mealID)
+	hasCur := err == nil
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("current version: %w", err)
+	}
+
 	// The notice follows its own source: a lower-priority source never
 	// writes or clears a notice written by a higher one, also when its menu
-	// ends up discarded.
-	noticeAllowed := priority[src] >= priority[Source(meal.NoticeSource)]
+	// ends up discarded. A source below the day page also leaves the notice
+	// alone once the menu came from the page or above: the page is the
+	// authority on cancellations (#33), so it still announces over an admin
+	// correction.
+	noticeAllowed := priority[src] >= priority[Source(meal.NoticeSource)] &&
+		(!hasCur || priority[src] >= min(priority[Source(cur.Source)], priority[SourceHTML]))
 	if noticeAllowed && m.Notice != meal.Notice {
 		noticeSrc := string(src)
 		if m.Notice == "" {
@@ -139,11 +149,6 @@ func (s *Store) save(ctx context.Context, q *dbq.Queries, m scraper.Menu, src So
 		return NoticeOnly, nil
 	}
 
-	cur, err := q.CurrentMenuVersion(ctx, mealID)
-	hasCur := err == nil
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("current version: %w", err)
-	}
 	hash, err := resolvedHash(ctx, q, m.Items)
 	if err != nil {
 		return 0, err

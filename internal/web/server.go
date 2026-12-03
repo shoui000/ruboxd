@@ -13,19 +13,28 @@ import (
 
 	"github.com/shoui000/ruboxd/internal/accounts"
 	"github.com/shoui000/ruboxd/internal/clock"
+	"github.com/shoui000/ruboxd/internal/menus"
+	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
+	"github.com/shoui000/ruboxd/internal/stats"
+	"github.com/shoui000/ruboxd/internal/storage"
 	"github.com/shoui000/ruboxd/internal/today"
 )
 
 // Server is the application's HTTP handler.
 type Server struct {
-	app            http.Handler // mux wrapped in sessions and CSRF
+	files          storage.Storage // review photos; nil turns them off
+	photoSlots     chan struct{}   // uploads being decoded (#71)
+	app            http.Handler    // mux wrapped in sessions and CSRF
 	sessions       *scs.SessionManager
 	accounts       *accounts.Store
 	clock          clock.Clock
 	publicURL      string
 	today          *today.Reader
 	reviews        *reviews.Store
+	profiles       *profile.Reader
+	stats          *stats.Reader
+	menus          *menus.Store
 	trustedProxies []netip.Prefix
 
 	loginPerIP, loginPerUser, signupPerIP Limiter
@@ -45,8 +54,9 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 	s := &Server{
-		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, trustedProxies: opts.TrustedProxies,
+		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, stats: opts.Stats, menus: opts.Menus, trustedProxies: opts.TrustedProxies,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
+		files: opts.Photos, photoSlots: make(chan struct{}, photoSlots),
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
 	if s.clock == nil {
@@ -60,6 +70,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		s.mux.HandleFunc("POST /sair", s.handleLogout)
 		if s.today != nil {
 			s.mux.HandleFunc("GET /{$}", s.handleToday)
+			s.mux.HandleFunc("GET /refeicoes/{id}", s.handleMeal)
 		} else {
 			s.mux.HandleFunc("GET /{$}", s.handleHome)
 		}
@@ -69,8 +80,48 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 		if s.reviews != nil {
 			s.mux.HandleFunc("GET /avaliar/{id}", s.handleReviewForm)
 			s.mux.HandleFunc("POST /avaliar/{id}", s.handleSaveReview)
+			s.mux.HandleFunc("POST /marcacoes/{id}/desmarcar", s.handleUntag)
+			s.mux.HandleFunc("POST /avaliacoes/{id}/curtir", s.handleLike)
+			if s.files != nil {
+				s.mux.HandleFunc("POST /avaliar/{id}/fotos", s.handleAddPhoto)
+				s.mux.HandleFunc("GET /fotos/{key}", s.handlePhoto)
+				s.mux.HandleFunc("POST /fotos/{id}/apagar", s.handleDeletePhoto)
+			}
+			// The gate lets only admins reach /admin (SPEC §2).
+			s.mux.HandleFunc("GET /admin/avaliacoes/{id}", s.handleModeratePage)
+			s.mux.HandleFunc("POST /admin/avaliacoes/{id}", s.handleModerate)
+			s.mux.HandleFunc("GET /admin/pendentes", s.handleAdminPending)
+			s.mux.HandleFunc("POST /admin/pendentes/{id}", s.handleAdminDecide)
 		}
 		s.mux.HandleFunc("POST /convites", s.handleCreateInvite)
+		if s.profiles != nil {
+			s.mux.HandleFunc("GET /perfil", s.handleProfile)
+			s.mux.HandleFunc("GET /perfil/avaliacoes", s.handleMyReviews)
+		}
+		if s.stats != nil {
+			s.mux.HandleFunc("GET /pratos", s.handleDishes)
+			s.mux.HandleFunc("GET /pratos/{id}", s.handleDish)
+			s.mux.HandleFunc("GET /estatisticas", s.handleStats)
+		}
+		// The gate lets only admins reach /admin (SPEC §2).
+		s.mux.HandleFunc("GET /admin", s.handleAdmin)
+		s.mux.HandleFunc("GET /admin/usuarios", s.handleAdminUsers)
+		if s.menus != nil {
+			s.mux.HandleFunc("GET /admin/pratos", s.handleAdminDishes)
+			s.mux.HandleFunc("GET /admin/pratos/juntar", s.handleMergePage)
+			s.mux.HandleFunc("POST /admin/pratos/juntar", s.handleMerge)
+			if s.today != nil {
+				s.mux.HandleFunc("GET /admin/cardapio", s.handleMenuEdit)
+				s.mux.HandleFunc("POST /admin/cardapio", s.handleMenuSave)
+			}
+		}
+		s.mux.HandleFunc("GET /admin/usuarios/{id}/banir", s.handleBanPage)
+		s.mux.HandleFunc("POST /admin/usuarios/{id}/banir", s.handleBan)
+		s.mux.HandleFunc("POST /admin/usuarios/{id}/senha", s.handleCreateReset)
+		s.mux.HandleFunc("GET /admin/usuarios/{id}/convites", s.handleAdminInvites)
+		s.mux.HandleFunc("POST /admin/usuarios/{id}/convites/{invite}/revogar", s.handleAdminRevokeInvite)
+		s.mux.HandleFunc("GET /redefinir", s.handleResetPage)
+		s.mux.HandleFunc("POST /redefinir", s.handleReset)
 	}
 	// GET only, so a wrong method on a known path stays 405.
 	s.mux.HandleFunc("GET /", s.handleNotFound)
@@ -104,6 +155,15 @@ type Options struct {
 	Today *today.Reader
 	// Reviews enables the review form.
 	Reviews *reviews.Store
+	// Profiles enables the Profile page.
+	Profiles *profile.Reader
+	// Stats enables the Pratos and Estatísticas pages.
+	Stats *stats.Reader
+	// Menus enables the admin's Pratos tab (merging dishes).
+	Menus *menus.Store
+	// Photos holds the review photos (SPEC §6); with Reviews it enables
+	// uploading and serving them.
+	Photos storage.Storage
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is
 	// believed (RUBOXD_TRUSTED_PROXIES).
 	TrustedProxies []netip.Prefix

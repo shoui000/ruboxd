@@ -1,0 +1,53 @@
+{{define "main"}}
+<div class="admin">
+{{- with .Data}}
+<div class="admin-head">
+  <a class="back" href="{{.Back}}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Voltar</a>
+  <span class="pill">admin</span>
+</div>
+<form class="card moderate" method="post" action="/admin/avaliacoes/{{.ID}}">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <h1>Avaliação de {{.Author}}</h1>
+  <p class="muted small">{{.Meal}} · ★ {{stars .RatingX2}}</p>
+  {{- if .Comment}}
+  <blockquote>“{{.Comment}}”</blockquote>
+  {{- else}}
+  <p class="muted">Sem comentário.</p>
+  {{- end}}
+  {{- with .Photos}}
+  <ul class="photo-grid">
+    {{- range .}}
+    <li>
+      <a href="/fotos/{{.Key}}"><img src="/fotos/{{.ThumbKey}}" alt="Foto da avaliação de {{$.Data.Author}}" loading="lazy"></a>
+      <button class="link-button danger-link" type="submit" name="acao" value="foto:{{.ID}}">Apagar esta foto</button>
+    </li>
+    {{- end}}
+  </ul>
+  {{- end}}
+  <ul class="small">
+    {{- if .Comment}}
+    <li><strong>Apagar o comentário</strong> mantém a nota e o resto da avaliação.</li>
+    {{- end}}
+    {{- if .Photos}}
+    <li><strong>Apagar esta foto</strong> tira só a foto; o motivo também é pedido.</li>
+    {{- end}}
+    <li><strong>Apagar a avaliação</strong> tira também a nota, as notas por prato, as fotos e as curtidas. {{.Author}} pode avaliar de novo.</li>
+  </ul>
+  {{- with .Error}}
+  <p class="form-error" role="alert">{{.}}</p>
+  {{- end}}
+  <label class="field">
+    <span class="label">Motivo (vai para o registro de moderação)</span>
+    <textarea name="motivo" rows="3" required maxlength="500">{{.Reason}}</textarea>
+  </label>
+  <div class="moderate-actions">
+    {{- if .Comment}}
+    <button class="btn btn-block" type="submit" name="acao" value="comentario">Apagar comentário</button>
+    {{- end}}
+    <button class="btn btn-block btn-danger" type="submit" name="acao" value="avaliacao">Apagar avaliação</button>
+  </div>
+  <a class="cancel" href="{{.Back}}">Cancelar</a>
+</form>
+{{- end}}
+</div>
+{{end}}

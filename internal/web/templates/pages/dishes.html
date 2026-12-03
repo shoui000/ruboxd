@@ -1,0 +1,47 @@
+{{define "main"}}
+{{- with .Data}}
+<h1>Pratos</h1>
+<p class="muted lede">{{.Total}} {{if eq .Total 1}}prato já servido{{else}}pratos já servidos{{end}} no RU de Goiabeiras.</p>
+<form class="dish-search" role="search" method="get" action="/pratos">
+  <label class="search-box">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <span class="sr-only">Buscar prato</span>
+    <input type="search" name="q" value="{{.Query}}" placeholder="Buscar prato" autocomplete="off">
+  </label>
+  {{- with .Component}}<input type="hidden" name="componente" value="{{.}}">{{end}}
+  {{- if .ByMeal}}<input type="hidden" name="ordem" value="refeicao">{{end}}
+</form>
+<nav class="dish-chips" aria-label="Componente">
+  {{- range .Filters}}
+  <a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>
+  {{- end}}
+</nav>
+<nav class="segmented" aria-label="Ordenar por">
+  {{- range .Sorts}}
+  <a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>
+  {{- end}}
+</nav>
+<p class="muted small sort-help">{{if .ByMeal}}Média da nota geral das refeições em que o prato apareceu.{{else}}Média das notas dadas a este prato na avaliação prato a prato.{{end}}</p>
+{{- if .Rows}}
+<ol class="dish-list">
+  {{- range .Rows}}
+  <li><a href="{{.URL}}">
+    <span class="dish-rank">{{.Rank}}</span>
+    <span class="dish-main">
+      <span class="label">{{.Component}}</span>
+      <span class="dish-name">{{.Name}}</span>
+      <span class="dish-meta">{{.Meta}}{{range .Tags}} · <span class="tag">{{.}}</span>{{end}}</span>
+    </span>
+    <span class="dish-score">
+      <span class="dish-avg{{if not .Ranked}} none{{end}}"{{if not .Ranked}} aria-label="sem média"{{end}}>{{.Score}}</span>
+      <span class="muted small">{{.Count}}</span>
+    </span>
+  </a></li>
+  {{- end}}
+</ol>
+<p class="muted small sort-help">Pratos com menos de {{.MinRatings}} avaliações aparecem no fim, sem posição no ranking.</p>
+{{- else}}
+<p class="muted empty">{{if .Query}}Nenhum prato encontrado para “{{.Query}}”.{{else}}Nenhum prato servido ainda.{{end}}</p>
+{{- end}}
+{{- end}}
+{{end}}

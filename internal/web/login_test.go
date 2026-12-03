@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"html"
 	"log/slog"
 	"net/http"
@@ -20,7 +21,11 @@ import (
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/menus"
+	"github.com/shoui000/ruboxd/internal/profile"
 	"github.com/shoui000/ruboxd/internal/reviews"
+	"github.com/shoui000/ruboxd/internal/stats"
+	"github.com/shoui000/ruboxd/internal/storage"
 	"github.com/shoui000/ruboxd/internal/today"
 )
 
@@ -53,6 +58,8 @@ type loginFixture struct {
 	users        *accounts.Store
 	reviews      *reviews.Store
 	clock        *clock.Fake
+	db           *sql.DB
+	photos       string // root of the photo storage
 }
 
 const (
@@ -78,7 +85,13 @@ func newLoginFixture(t *testing.T) loginFixture {
 	}
 	logs := &bytes.Buffer{}
 	f := loginFixture{byIP: &fakeLimiter{block: map[string]bool{}}, byUser: &fakeLimiter{block: map[string]bool{}}, logs: logs, users: users, clock: fc, bySignup: &fakeLimiter{block: map[string]bool{}}}
-	f.reviews = reviews.NewStore(conn, fc, meals.DefaultSchedule())
+	f.photos = t.TempDir()
+	files, err := storage.NewDisk(f.photos)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.reviews = reviews.NewStore(conn, fc, meals.DefaultSchedule(), files)
+	f.db = conn
 	f.srv, err = NewServer(slog.New(slog.NewTextHandler(logs, nil)), Options{
 		SourceURL:        testSourceURL,
 		Sessions:         auth.NewSessionManager(auth.NewSessionStore(conn, clock.Real{}), true),
@@ -89,6 +102,10 @@ func newLoginFixture(t *testing.T) loginFixture {
 		Clock:            fc,
 		Today:            today.NewReader(conn, meals.DefaultSchedule()),
 		Reviews:          f.reviews,
+		Profiles:         profile.NewReader(conn),
+		Stats:            stats.NewReader(conn),
+		Menus:            menus.NewStore(conn, fc),
+		Photos:           files,
 	})
 	if err != nil {
 		t.Fatal(err)
