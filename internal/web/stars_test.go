@@ -129,3 +129,21 @@ func TestStarsCSSCoversEveryValue(t *testing.T) {
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }
+
+// The quick rating keeps 24px stars, but each half is a 24px-wide target
+// (WCAG 2.2 2.5.8): the star is drawn across the seam of its two labels (#72).
+func TestStarsCSSQuickRatingTargets(t *testing.T) {
+	css, err := staticFS.ReadFile("static/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range []string{
+		".stars-sm .star-half {\n  width: var(--star);",
+		".stars-sm .star-half:nth-of-type(odd) {\n  -webkit-mask-position: calc(var(--star) / 2) center;",
+		".stars-sm .star-half:nth-of-type(even) {\n  margin-right: 0;",
+	} {
+		if !strings.Contains(string(css), rule) {
+			t.Errorf("app.css lacks\n%s", rule)
+		}
+	}
+}

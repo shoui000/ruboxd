@@ -473,7 +473,7 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   que preenche a linha e a média do prato em `--accent`. As tags dietéticas ficam numa linha abaixo, em itálico, com `--tag-veg`.
 - **Nota (entrada)**: 5 estrelas, cada uma com duas áreas de toque (metade esquerda = x,5 e metade direita = x,0).
   - Nota geral: estrelas de 44px com o número grande ao lado ou em cima.
-  - Avaliação rápida: estrelas de 22–24px numa linha por componente, com área de toque de 44px de altura. Para limpar, a linha tem a opção "Sem nota" no fim, que funciona sem JavaScript (decisão da #58).
+  - Avaliação rápida: estrelas de 22–24px numa linha por componente, com área de toque de 44px de altura e 24px de largura por meia estrela (WCAG 2.2 2.5.8). Para isso, cada estrela fica na junção de dois alvos de 24px, e o vão entre as estrelas fica maior que na nota geral (decisão da #72). Para limpar, a linha tem a opção "Sem nota" no fim, que funciona sem JavaScript (decisão da #58).
   - No HTML real, use um grupo de `radio` (10 valores) estilizado como estrelas, acessível por teclado e funcionando sem JavaScript.
 - **Escolha da versão do cardápio**: cards de rádio em lista (desktop: lado a lado), com a versão atual primeiro.
 - **"Comeu algo diferente das versões acima?"**:

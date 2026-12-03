@@ -206,6 +206,26 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   -webkit-mask-position: right center;
   mask-position: right center;
 }
+/* Avaliação rápida: a estrela de 24px fica na junção de dois labels de 24px,
+ * para cada meia estrela ter alvo de 24×44px (WCAG 2.2 2.5.8, #72). O vão entre
+ * as estrelas vem dessa folga; o "Sem nota" desce de linha se não couber. */
+.stars-sm .stars-row {
+  flex-wrap: wrap;
+  margin-left: calc(var(--star) / -2); /* a 1ª estrela alinha com o nome do prato */
+}
+.stars-sm .star-clear { margin-left: calc(var(--star) / 2); padding: 0 8px; }
+.stars-sm .star-half {
+  width: var(--star);
+}
+.stars-sm .star-half:nth-of-type(odd) {
+  -webkit-mask-position: calc(var(--star) / 2) center;
+  mask-position: calc(var(--star) / 2) center;
+}
+.stars-sm .star-half:nth-of-type(even) {
+  margin-right: 0;
+  -webkit-mask-position: calc(var(--star) / -2) center;
+  mask-position: calc(var(--star) / -2) center;
+}
 .stars input:checked + .star-half,
 .stars-row:has(input[value="1"]:checked) .star-half:nth-of-type(-n+1),
 .stars-row:has(input[value="2"]:checked) .star-half:nth-of-type(-n+2),
