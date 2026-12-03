@@ -45,13 +45,19 @@ func (s StarInput) Options() []StarOption {
 // ClearID is the id of the "Sem nota" radio.
 func (s StarInput) ClearID() string { return s.Name + "-0" }
 
-// formatStars converts rating_x2 to the stars shown in the UI: 7 -> "3,5".
+// formatStars converts rating_x2 to the stars shown in the UI, always with
+// one decimal as in the mockups: 7 -> "3,5", 8 -> "4,0".
 func formatStars(x2 int) string {
-	s := strconv.Itoa(x2 / 2)
 	if x2%2 == 1 {
-		s += ",5"
+		return strconv.Itoa(x2/2) + ",5"
 	}
-	return s
+	return strconv.Itoa(x2/2) + ",0"
+}
+
+// spokenStars is formatStars without the ",0" that a screen reader would
+// read aloud: 8 -> "4", 7 -> "3,5".
+func spokenStars(x2 int) string {
+	return strings.TrimSuffix(formatStars(x2), ",0")
 }
 
 // formatAvgStars converts an average rating_x2 to stars with one decimal,
@@ -64,7 +70,7 @@ func formatAvgStars(x2 float64) string {
 // starsLabel reads a rating aloud: plural only from 2 stars ("1,5 estrela").
 func starsLabel(x2 int) string {
 	if x2 < 4 {
-		return formatStars(x2) + " estrela"
+		return spokenStars(x2) + " estrela"
 	}
-	return formatStars(x2) + " estrelas"
+	return spokenStars(x2) + " estrelas"
 }

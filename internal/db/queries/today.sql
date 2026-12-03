@@ -15,7 +15,9 @@ SELECT
     (SELECT COUNT(*) FROM reviews r
      WHERE r.meal_id = m.id AND r.status = 'valid') AS review_count,
     (SELECT AVG(r.rating_x2) FROM reviews r
-     WHERE r.meal_id = m.id AND r.status = 'valid') AS avg_rating_x2
+     WHERE r.meal_id = m.id AND r.status = 'valid') AS avg_rating_x2,
+    (SELECT COUNT(*) FROM reviews r
+     WHERE r.meal_id = m.id) AS review_total
 FROM meals m
 LEFT JOIN menu_versions v ON v.meal_id = m.id AND v.is_current = 1
 WHERE m.date = ?
@@ -42,15 +44,39 @@ JOIN dishes d ON d.id = mi.dish_id
 WHERE mi.menu_version_id = ?
 ORDER BY mi.position;
 
--- Recent reviews of a meal for the Today page, newest first. Pending and
--- invalid reviews stay visible (docs/SPEC.md section 4) but are marked.
+-- Reviews of a meal, newest first: the most recent ones on the Today page,
+-- a page of them on the meal page. Pending and invalid reviews stay visible
+-- (docs/SPEC.md section 4) but are marked.
 -- name: ListMealReviews :many
-SELECT r.id, u.username, r.rating_x2, r.comment, r.status, r.updated_at
+SELECT r.id, u.username, r.user_id, r.rating_x2, r.comment, r.status, r.updated_at, r.extra_companions,
+       (SELECT COUNT(*) FROM review_likes l WHERE l.review_id = r.id) AS likes,
+       EXISTS (SELECT 1 FROM review_likes l WHERE l.review_id = r.id AND l.user_id = sqlc.arg(viewer_id)) AS liked
 FROM reviews r
 JOIN users u ON u.id = r.user_id
-WHERE r.meal_id = ?
+WHERE r.meal_id = sqlc.arg(meal_id)
 ORDER BY r.updated_at DESC, r.id DESC
-LIMIT ?;
+LIMIT sqlc.arg(max_rows) OFFSET sqlc.arg(skip_rows);
+
+-- The day of a meal, for the meal page.
+-- name: GetMealDay :one
+SELECT date, kind FROM meals WHERE id = ?;
 
 -- name: GetUserMealRating :one
 SELECT rating_x2 FROM reviews WHERE meal_id = ? AND user_id = ?;
+
+-- Photos of a meal's reviews, for the thumbnails of the review list.
+-- name: ListMealReviewPhotos :many
+SELECT p.review_id, p.id, p.storage_key, p.thumb_key
+FROM review_photos p
+JOIN reviews r ON r.id = p.review_id
+WHERE r.meal_id = ?
+ORDER BY p.id;
+
+-- Companions of a meal's reviews, for the "almocou com" line.
+-- name: ListMealReviewCompanions :many
+SELECT c.review_id, u.username
+FROM review_companions c
+JOIN reviews r ON r.id = c.review_id
+JOIN users u ON u.id = c.user_id
+WHERE r.meal_id = ?
+ORDER BY u.username;

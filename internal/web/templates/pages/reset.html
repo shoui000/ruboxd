@@ -1,0 +1,49 @@
+{{define "main"}}
+<a class="logo logo-big" href="/login">ruboxd</a>
+{{- with .Data}}
+{{- if .Problem}}
+<section class="card notice" role="alert">
+  <div class="notice-title"><h1>{{.Problem.Title}}</h1></div>
+  <p>{{.Problem.Text}}</p>
+  <p>Peça um link novo a quem administra o site.</p>
+</section>
+<a class="help-link" href="/login">Voltar para o login</a>
+{{- else if .Done}}
+<section class="card" role="status">
+  <h1>Senha trocada</h1>
+  <p>A senha de <span class="username">{{.Username}}</span> foi trocada. As sessões abertas com a senha antiga foram encerradas.</p>
+  <a class="btn btn-block" href="/login">Entrar</a>
+</section>
+{{- else}}
+<div class="intro">
+  <div class="kicker">conta <span class="username">{{.Username}}</span></div>
+  <h1>Nova senha</h1>
+  <p class="muted">O link vale uma vez só. Depois de trocar, as sessões abertas com a senha antiga terminam.</p>
+</div>
+<form class="card form" method="post" action="/redefinir">
+  {{- with .FormError}}
+  <div class="form-error" role="alert"><span>{{.}}</span></div>
+  {{- end}}
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <input type="hidden" name="token" value="{{.Token}}">
+  <input type="hidden" name="username" autocomplete="username" value="{{.Username}}">
+  <label class="field">
+    <span>Nova senha</span>
+    <input name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="password-help"{{if .PasswordError}} aria-invalid="true"{{end}}>
+    {{- with .PasswordError}}
+    <span class="field-error" role="alert">{{.}}</span>
+    {{- end}}
+    <span class="field-help" id="password-help">Pelo menos 10 caracteres.</span>
+  </label>
+  <label class="field">
+    <span>Repita a senha</span>
+    <input name="password_confirm" type="password" autocomplete="new-password" required{{if .ConfirmError}} aria-invalid="true"{{end}}>
+    {{- with .ConfirmError}}
+    <span class="field-error" role="alert">{{.}}</span>
+    {{- end}}
+  </label>
+  <button class="btn btn-block" type="submit">Trocar senha</button>
+</form>
+{{- end}}
+{{- end}}
+{{end}}

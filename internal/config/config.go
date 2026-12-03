@@ -26,6 +26,10 @@ type Config struct {
 	// TrustedProxies are the reverse proxies (IPs or CIDRs) whose
 	// X-Forwarded-For header is believed; empty means none.
 	TrustedProxies []netip.Prefix // RUBOXD_TRUSTED_PROXIES
+	// BackupEvery is how often serve copies the database to
+	// DataDir/backups; 0 turns the copies off.
+	BackupEvery time.Duration // RUBOXD_BACKUP_INTERVAL
+	BackupKeep  int           // RUBOXD_BACKUP_KEEP: copies kept, at least 1
 }
 
 // Defaults returns the configuration used when no variable is set.
@@ -39,6 +43,8 @@ func Defaults() Config {
 		InviteTTL:     14 * 24 * time.Hour,
 		ScrapeEnabled: true,
 		MealOpens:     meals.DefaultSchedule(),
+		BackupEvery:   24 * time.Hour,
+		BackupKeep:    7,
 	}
 }
 
@@ -80,6 +86,32 @@ func Load(getenv func(string) string) (Config, error) {
 			errs = append(errs, fmt.Errorf("RUBOXD_INVITE_TTL: must be positive, got %s", v))
 		default:
 			c.InviteTTL = d
+		}
+	}
+
+	if v := getenv("RUBOXD_BACKUP_INTERVAL"); v != "" {
+		d, err := time.ParseDuration(v)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("RUBOXD_BACKUP_INTERVAL: invalid duration %q", v))
+		case d < 0:
+			errs = append(errs, fmt.Errorf("RUBOXD_BACKUP_INTERVAL: must not be negative, got %s", v))
+		case d > 0 && d < time.Minute:
+			errs = append(errs, fmt.Errorf("RUBOXD_BACKUP_INTERVAL: at least 1m (or 0 to turn off), got %s", v))
+		default:
+			c.BackupEvery = d
+		}
+	}
+
+	if v := getenv("RUBOXD_BACKUP_KEEP"); v != "" {
+		n, err := strconv.Atoi(v)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("RUBOXD_BACKUP_KEEP: invalid number %q", v))
+		case n < 1:
+			errs = append(errs, fmt.Errorf("RUBOXD_BACKUP_KEEP: must be at least 1, got %d", n))
+		default:
+			c.BackupKeep = n
 		}
 	}
 

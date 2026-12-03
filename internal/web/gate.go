@@ -23,10 +23,11 @@ func userFrom(r *http.Request) *dbq.User {
 }
 
 // publicPath reports the routes that need no session (AGENTS.md: everything
-// outside /login, /cadastro and /static needs one; /static and /healthz never
-// reach the gate).
+// outside /login, /cadastro and /static needs one; /redefinir is the password
+// reset link, opened by someone who cannot sign in; /static and /healthz
+// never reach the gate).
 func publicPath(p string) bool {
-	return p == "/login" || p == "/cadastro" || strings.HasPrefix(p, "/cadastro/")
+	return p == "/login" || p == "/cadastro" || strings.HasPrefix(p, "/cadastro/") || p == "/redefinir"
 }
 
 // gate denies by default: every route needs a signed-in user unless

@@ -1,0 +1,68 @@
+{{define "main"}}
+<div class="profile">
+{{- with .Data}}
+<div class="profile-head">
+  <span class="avatar-big" aria-hidden="true">{{initials .Username}}</span>
+  <div>
+    <h1 class="username">{{.Username}}</h1>
+    <p class="muted small">desde {{.Since}}{{with .InvitedBy}} · convite de {{.}}{{end}}</p>
+  </div>
+</div>
+<dl class="numbers">
+  <div><dt>avaliações</dt><dd>{{.ReviewCount}}</dd></div>
+  <div><dt>sua média</dt><dd>{{if .ReviewCount}}{{avgStars .AvgX2}}{{else}}–{{end}}</dd></div>
+  <div><dt>acompanhado</dt><dd>{{or .Accompanied "–"}}</dd></div>
+</dl>
+{{- with .Tags}}
+<section class="card tags" id="marcacoes" aria-labelledby="marcacoes-titulo">
+  <h2 id="marcacoes-titulo">Te marcaram</h2>
+  <p class="muted small">Se você não estava junto, tire a marcação.</p>
+  <ul>
+    {{- range .}}
+    <li>
+      <span><strong>{{.Author}}</strong> {{.Verb}} com você<br><span class="muted small">{{.When}}</span></span>
+      <form method="post" action="/marcacoes/{{.ReviewID}}/desmarcar">
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+        <button class="btn-chip" type="submit" aria-label="Não estava no {{.When}} com {{.Author}}">Não estava</button>
+      </form>
+    </li>
+    {{- end}}
+  </ul>
+</section>
+{{- end}}
+{{- with .EatenWith}}
+<section class="card friends" aria-labelledby="amigos-titulo">
+  <h2 id="amigos-titulo">Com quem mais comeu</h2>
+  <ol>
+    {{- range .}}
+    <li><strong>{{.Username}}</strong><span class="bar" aria-hidden="true"><span class="bar-{{.Pct}}"></span></span><span class="muted small">{{.Meals}} {{if eq .Meals 1}}vez{{else}}vezes{{end}}</span></li>
+    {{- end}}
+  </ol>
+</section>
+{{- end}}
+<a class="card link-card" href="/convites">
+  <span><span class="link-card-title">Meus convites</span><span class="muted small">{{.InvitesText}}</span></span>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+</a>
+{{- if .Admin}}
+<a class="card link-card admin-link" href="/admin">
+  <span><span class="link-card-title">Administração</span><span class="muted small">usuários e banimentos</span></span>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+</a>
+{{- end}}
+<h2 class="reviews-title">Minhas avaliações</h2>
+{{- if .Reviews}}
+{{- template "my-reviews" .Reviews}}
+{{- with .Older}}
+<p class="more-link"><a href="{{.}}">Ver avaliações mais antigas</a></p>
+{{- end}}
+{{- else}}
+<p class="muted">Você ainda não avaliou nenhuma refeição. Comece pela <a href="/">tela Hoje</a>.</p>
+{{- end}}
+{{- end}}
+<form class="logout" method="post" action="/sair">
+  <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+  <button class="link-button" type="submit">Sair da conta</button>
+</form>
+</div>
+{{end}}

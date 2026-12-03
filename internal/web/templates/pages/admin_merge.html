@@ -1,0 +1,27 @@
+{{define "main"}}
+<div class="admin">
+<div class="admin-head">
+  <a class="back" href="/admin/pratos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Pratos</a>
+  <span class="pill">admin</span>
+</div>
+{{- with .Data}}
+<h1>Juntar pratos</h1>
+<div class="card merge-confirm">
+  <p><strong>{{.Gone.Name}}</strong> ({{.Gone.Uses}} {{if eq .Gone.Uses 1}}cardápio{{else}}cardápios{{end}}) passa a ser <strong>{{.Keep.Name}}</strong> ({{.Keep.Uses}} {{if eq .Keep.Uses 1}}cardápio{{else}}cardápios{{end}}).</p>
+  <ul>
+    <li>Os cardápios, as notas e os relatos de “{{.Gone.Name}}” passam para “{{.Keep.Name}}”.</li>
+    <li>Se alguém deu nota aos dois na mesma refeição, fica a nota de “{{.Keep.Name}}”.</li>
+    <li>“{{.Gone.Name}}” vira um outro nome de “{{.Keep.Name}}”: o site o reconhece nos próximos cardápios.</li>
+    <li>Não dá para desfazer.</li>
+  </ul>
+  <form method="post" action="/admin/pratos/juntar">
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+    <input type="hidden" name="fica" value="{{.Keep.ID}}">
+    <input type="hidden" name="sai" value="{{.Gone.ID}}">
+    <button class="btn btn-block" type="submit">Juntar</button>
+  </form>
+  <p><a href="/admin/pratos">Cancelar</a></p>
+</div>
+{{- end}}
+</div>
+{{end}}

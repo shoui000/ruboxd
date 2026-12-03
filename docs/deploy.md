@@ -25,6 +25,12 @@ docker compose exec ruboxd /ruboxd createadmin <usuario>   # pede a senha duas v
 
 O `serve` aplica as migrations ao subir e começa a importar o cardápio do site do RU.
 
+Se um admin esquecer a senha, gere o link de troca no servidor (pela tela, um admin não gera o link de outro):
+
+```sh
+docker compose exec ruboxd /ruboxd resetlink <usuario>   # imprime o link, que vale 24 h
+```
+
 ## Variáveis
 
 Ficam no `.env` (nunca vai para o git). A lista completa e os padrões estão no [SPEC §10](SPEC.md#10-configuração-env).
@@ -83,9 +89,36 @@ inteiro. Só liste proxies seus: quem estiver na lista pode dizer qualquer IP no
 O volume `ruboxd-data` (montado em `/data`) guarda:
 
 - `ruboxd.db`, `ruboxd.db-wal` e `ruboxd.db-shm`: o banco SQLite (em modo WAL, os três juntos são o banco);
-- `uploads/`: as fotos.
+- `uploads/`: as fotos;
+- `backups/`: as cópias automáticas do banco.
 
-Backup com o app parado, para os três arquivos do banco ficarem consistentes:
+### Cópias automáticas
+
+Com o app rodando, ele copia o banco para `/data/backups/ruboxd-<data e hora em UTC>.db` a cada
+`RUBOXD_BACKUP_INTERVAL` (padrão: `24h`) e mantém as `RUBOXD_BACKUP_KEEP` mais novas (padrão: 7). Cada cópia é um
+arquivo só, consistente, feito com `VACUUM INTO`, sem parar o app. Para restaurar, basta ele, sem `-wal` nem `-shm`.
+Ao reiniciar, o app espera a cópia mais nova completar o intervalo antes de fazer outra. Assim, um loop de reinício
+não troca as cópias boas por cópias de um banco quebrado. `RUBOXD_BACKUP_INTERVAL=0` desliga as cópias.
+
+As cópias ficam **no mesmo volume** que o banco: protegem de um erro no app ou de uma migration, não de perder o
+disco. Leve-as para fora do servidor, por exemplo com um cron no host:
+
+```sh
+docker compose cp ruboxd:/data/backups ./backups-ruboxd
+```
+
+Cópia na hora (antes de atualizar, por exemplo), também com o app rodando:
+
+```sh
+docker compose exec ruboxd /ruboxd backup /data/backups/manual-$(date +%F).db
+```
+
+As cópias com outro nome, como essa, não entram na rotação: apague-as quando não servirem mais.
+
+### Backup completo (com as fotos)
+
+As fotos não entram nas cópias do banco. Para levar tudo, com o app parado, para os três arquivos do banco ficarem
+consistentes:
 
 ```sh
 docker compose stop ruboxd
@@ -105,4 +138,4 @@ git pull
 docker compose up -d --build
 ```
 
-As migrations novas são aplicadas ao subir. Faça um backup antes.
+As migrations novas são aplicadas ao subir. Faça uma cópia antes (`/ruboxd backup`, acima).
