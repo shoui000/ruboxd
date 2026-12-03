@@ -8,15 +8,18 @@ O cardápio é importado automaticamente do site do RU, e as trocas de última h
 > **Projeto independente, sem vínculo com a UFES.** O cardápio é lido do site público do RU (https://ru.ufes.br).
 > As avaliações são opiniões dos usuários.
 
-**Status:** em desenvolvimento, ainda sem versão para uso. Já funciona:
+**Status:** tudo o que o [SPEC](docs/SPEC.md) descreve já está implementado, mas o site ainda não rodou em produção:
 
-- importação do cardápio do site do RU, com versões quando ele muda;
-- login, cadastro por convite e a tela de convites (gerar e acompanhar);
-- a tela Hoje, com o cardápio, as médias e as avaliações recentes;
-- avaliar uma refeição (nota geral em meia estrela, nota rápida por prato e comentário) e editar a avaliação.
+- importação do cardápio do site do RU, com versões quando ele muda e edição à mão pelo admin;
+- login, cadastro por convite, convites e redefinição de senha;
+- a tela Hoje e a página de cada refeição, com médias, avaliações, curtidas e os destaques da semana;
+- avaliar uma refeição: nota geral em meia estrela, nota por prato, comentário, fotos, "comi com" e o relato de que
+  foi servido algo diferente;
+- as telas de Pratos (ranking e página de cada prato), Estatísticas e Perfil;
+- a administração: pendentes, usuários (banir, convites, link de senha), pratos duplicados e moderação;
+- cópias automáticas do banco.
 
-Ainda faltam, entre outros: fotos, "comi com", as telas de pratos, estatísticas e perfil, e a área de
-administração. O que está em aberto fica nas [issues](https://github.com/shoui000/ruboxd/issues).
+O que está em aberto fica nas [issues](https://github.com/shoui000/ruboxd/issues).
 
 ## Stack
 
