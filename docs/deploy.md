@@ -4,7 +4,8 @@ Como pôr o ruboxd no ar num servidor com Docker. O app é um binário só, num 
 arquivos somente leitura; tudo que muda fica no volume `/data`.
 
 > Testado em 1º/12/2026 com Docker 29.9 e Compose 5.8, num repositório recém-clonado: subir, `createadmin`, login,
-> `.env`, Caddy (no servidor e em container), `RUBOXD_TRUSTED_PROXIES`, backup e restauração. Ainda não rodou num
+> `.env`, Caddy (no servidor e em container), `RUBOXD_TRUSTED_PROXIES` e o backup completo com restauração. As cópias
+> automáticas e o `ruboxd backup` vieram depois desse teste e só têm testes automatizados. Ainda não rodou num
 > servidor de produção com domínio e HTTPS de verdade. Se algo não funcionar como descrito, abra uma issue.
 
 ## O que precisa
@@ -184,8 +185,9 @@ docker run --rm -v ruboxd_ruboxd-data:/data -v "$PWD":/backup:ro alpine \
 docker compose start ruboxd
 ```
 
-O `tar` mantém o dono dos arquivos (o usuário `nonroot`, uid 65532), então o app volta a ler e gravar no volume. Guarde os backups fora do servidor e com acesso restrito: o banco tem os dados das
-contas (as senhas e os tokens só como hash).
+O `tar` mantém o dono dos arquivos (o usuário `nonroot`, uid 65532), então o app volta a ler e gravar no volume.
+Guarde os backups fora do servidor e com acesso restrito: o banco tem os dados das contas (as senhas e os tokens só
+como hash).
 
 ## Atualizar
 
