@@ -209,8 +209,13 @@ func TestLimiterCapsKeys(t *testing.T) {
 	fc := clock.NewFake(t0)
 	l := NewLimiter(5, 30*time.Second, fc) // a window shorter than fullRetry
 	l.maxKeys = 3
+	full := 0
+	l.OnFull = func() { full++ }
 	for _, k := range []string{"a", "b", "c"} {
 		l.Fail(k)
+	}
+	if full != 0 {
+		t.Errorf("OnFull called %d times before the map filled", full)
 	}
 
 	// Full: a new key counts as blocked and is not stored.
@@ -220,6 +225,10 @@ func TestLimiterCapsKeys(t *testing.T) {
 	l.Fail("d")
 	if n := l.keys(); n != 3 {
 		t.Errorf("tracked keys = %d, want 3", n)
+	}
+	// Warned once, not on every request while full.
+	if full != 1 {
+		t.Errorf("OnFull called %d times, want 1", full)
 	}
 	// Known keys keep working.
 	l.Fail("a")

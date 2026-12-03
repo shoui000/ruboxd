@@ -15,6 +15,10 @@ type Limiter struct {
 	Max    int           // failures allowed in Window; the Max-th one blocks
 	Window time.Duration // how long a failure counts
 	Clock  clock.Clock
+	// OnFull, if set, is called (with the lock held, so it must not use the
+	// Limiter) when the map is still full after a pruning: new keys count as
+	// blocked until it has room again. It runs at most once every fullRetry.
+	OnFull func()
 
 	mu    sync.Mutex
 	fails map[string][]time.Time // the last Max failure instants per key, oldest first
@@ -131,6 +135,9 @@ func (l *Limiter) room(now time.Time) bool {
 		l.nextPrune = max(2*len(l.fails), pruneEvery)
 		if len(l.fails) >= l.maxKeys {
 			l.retryPrune = now.Add(fullRetry)
+			if l.OnFull != nil {
+				l.OnFull()
+			}
 		}
 	}
 	return len(l.fails) < l.maxKeys

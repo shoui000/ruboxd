@@ -372,7 +372,7 @@ func TestWebOptionsLimitAttempts(t *testing.T) {
 	defer conn.Close()
 	cfg := config.Defaults()
 	cfg.DataDir = t.TempDir()
-	opts, err := webOptions(cfg, conn, auth.NewSessionStore(conn, clock.Real{}))
+	opts, err := webOptions(cfg, conn, auth.NewSessionStore(conn, clock.Real{}), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

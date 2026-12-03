@@ -53,3 +53,40 @@ func TestLoginCountsTheRealIPBehindTheProxy(t *testing.T) {
 		t.Errorf("IP failures = %v, want the client behind the proxy (198.51.100.23)", f.byIP.fails)
 	}
 }
+
+func TestLimitAddr(t *testing.T) {
+	tests := []struct {
+		name, ip, want string
+	}{
+		{"IPv4 counts whole", "198.51.100.23", "198.51.100.23"},
+		{"IPv4-mapped IPv6 counts as IPv4", "::ffff:198.51.100.23", "198.51.100.23"},
+		{"IPv6 counts by /64", "2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"},
+		{"another address of the same /64", "2001:db8:1:2::1", "2001:db8:1:2::/64"},
+		{"the next /64 is another key", "2001:db8:1:3::1", "2001:db8:1:3::/64"},
+		{"zone dropped", "fe80::1%eth0", "fe80::/64"},
+		{"not an address: as is", "not-an-ip", "not-an-ip"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := limitAddr(tt.ip); got != tt.want {
+				t.Errorf("limitAddr(%q) = %q, want %q", tt.ip, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoginCountsAnIPv6ClientByItsSlash64(t *testing.T) {
+	f := newLoginFixture(t)
+	for _, addr := range []string{"[2001:db8:1:2::1]:443", "[2001:db8:1:2:ffff::9]:443"} {
+		cookie, tok := f.openLogin(t)
+		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(url.Values{"csrf_token": {tok}, "username": {"ana.l"}, "password": {"errada-123456"}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.RemoteAddr = addr
+		req.AddCookie(cookie)
+		f.srv.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	want := []string{"ip:2001:db8:1:2::/64", "ip:2001:db8:1:2::/64"}
+	if len(f.byIP.fails) != 2 || f.byIP.fails[0] != want[0] || f.byIP.fails[1] != want[1] {
+		t.Errorf("IP failures = %v, want %v (one key for the whole /64)", f.byIP.fails, want)
+	}
+}
