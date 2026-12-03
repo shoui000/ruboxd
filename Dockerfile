@@ -17,5 +17,7 @@ COPY --from=build --chown=65532:65532 /out/data /data
 VOLUME ["/data"]
 EXPOSE 8080
 USER nonroot:nonroot
+# No shell or curl in distroless: the binary checks /healthz itself.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD ["/ruboxd", "healthcheck"]
 ENTRYPOINT ["/ruboxd"]
 CMD ["serve"]
