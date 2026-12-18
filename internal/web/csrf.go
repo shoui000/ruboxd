@@ -67,8 +67,13 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 		}
 		limit, upload, user := s.bodyLimit(r)
 		if user != 0 {
-			if !s.uploads.acquire(user) {
-				http.Error(w, msgUploadBusy, http.StatusTooManyRequests)
+			if ok, refusal := s.uploads.acquire(user); !ok {
+				status := http.StatusTooManyRequests
+				if refusal == msgServerBusy {
+					status = http.StatusServiceUnavailable
+				}
+				s.log.WarnContext(r.Context(), "upload refused", "user_id", user, "reason", refusal)
+				http.Error(w, refusal, status)
 				return
 			}
 			// Held until the handler is done with the parsed form.

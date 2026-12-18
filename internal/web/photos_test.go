@@ -197,7 +197,7 @@ func TestPhotoUploadsPerUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range uploadsPerUser {
-		if !f.srv.uploads.acquire(leoID) {
+		if ok, _ := f.srv.uploads.acquire(leoID); !ok {
 			t.Fatal("acquire refused below the limit")
 		}
 	}
