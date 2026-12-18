@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM golang:1.27 AS build
+FROM golang:1.27.5 AS build
 WORKDIR /src
 # No "go mod download": it would fetch the dev tools' modules (staticcheck)
 # too. The build fetches only what the binary imports, and the
