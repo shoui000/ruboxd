@@ -45,10 +45,21 @@ func (f loginFixture) csrfFor(t *testing.T, cookie *http.Cookie) string {
 // file sends the form without one.
 func (f loginFixture) postPhoto(t *testing.T, cookie *http.Cookie, meal string, file []byte, withCSRF bool) *httptest.ResponseRecorder {
 	t.Helper()
+	tok := ""
+	if withCSRF {
+		tok = f.csrfFor(t, cookie)
+	}
+	return f.sendPhoto(t, cookie, meal, file, tok, false)
+}
+
+// sendPhoto uploads file with the CSRF token tok in the form, or in the
+// X-CSRF-Token header as HTMX sends it; an empty tok sends none.
+func (f loginFixture) sendPhoto(t *testing.T, cookie *http.Cookie, meal string, file []byte, tok string, inHeader bool) *httptest.ResponseRecorder {
+	t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	if withCSRF {
-		if err := mw.WriteField("csrf_token", f.csrfFor(t, cookie)); err != nil {
+	if tok != "" && !inHeader {
+		if err := mw.WriteField("csrf_token", tok); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,6 +73,9 @@ func (f loginFixture) postPhoto(t *testing.T, cookie *http.Cookie, meal string, 
 	mw.Close()
 	req := httptest.NewRequest(http.MethodPost, "/avaliar/"+meal+"/fotos", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if tok != "" && inHeader {
+		req.Header.Set("X-CSRF-Token", tok)
+	}
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	f.srv.ServeHTTP(rec, req)
@@ -130,6 +144,38 @@ func TestPhotoUploadAndServe(t *testing.T) {
 		if code := f.get(t, leo, "/fotos/"+key).Code; code != http.StatusNotFound {
 			t.Errorf("GET /fotos/%s = %d, want 404", key, code)
 		}
+	}
+}
+
+// TestPhotoUploadBodyLimit checks the body limit of the upload, with the
+// CSRF token in the form and in the header.
+func TestPhotoUploadBodyLimit(t *testing.T) {
+	f, _, leo := moderationSetup(t)
+	tok := f.csrfFor(t, leo)
+	// A PNG header followed by filler: the size is what matters here.
+	sized := func(n int) []byte { return append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, n)...) }
+	for _, tc := range []struct {
+		name     string
+		file     []byte
+		inHeader bool
+		want     int
+		wantIn   string
+	}{
+		{"small photo, token in the header", pngBytes(t), true, http.StatusSeeOther, ""},
+		{"over 8 MB, token in the form", sized(10 << 20), false, http.StatusUnprocessableEntity, msgPhotoTooLarge},
+		{"over 8 MB, token in the header", sized(10 << 20), true, http.StatusUnprocessableEntity, msgPhotoTooLarge},
+		{"over the body limit, token in the form", sized(maxUploadBody), false, http.StatusRequestEntityTooLarge, msgPhotoTooLarge},
+		{"over the body limit, token in the header", sized(maxUploadBody), true, http.StatusRequestEntityTooLarge, msgPhotoTooLarge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := f.sendPhoto(t, leo, "1", tc.file, tok, tc.inHeader)
+			if rec.Code != tc.want || !strings.Contains(html.UnescapeString(rec.Body.String()), tc.wantIn) {
+				t.Errorf("status = %d, want %d with %q\n%s", rec.Code, tc.want, tc.wantIn, rec.Body)
+			}
+		})
+	}
+	if n := f.photoFiles(t); n != 2 {
+		t.Errorf("%d files, want 2 (the small photo and its thumbnail)", n)
 	}
 }
 

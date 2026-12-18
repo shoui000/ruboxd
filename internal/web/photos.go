@@ -59,7 +59,13 @@ func (s *Server) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := userFrom(r)
 	msg := ""
-	// The CSRF check already parsed the form, bounded at 32 MB.
+	// The CSRF check bounded the body and, when the token came in the form,
+	// already parsed it; with the token in the header, parse it here, in
+	// memory and with the same limit.
+	if parseBody(r, maxUploadBody) {
+		s.tooLarge(w, r)
+		return
+	}
 	f, _, err := r.FormFile("foto")
 	if err != nil {
 		msg = msgPhotoMissing

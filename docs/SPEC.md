@@ -296,7 +296,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 ## 6. Fotos e armazenamento
 
 - Upload via `multipart` limitado com `http.MaxBytesReader`: **8 MB por foto**, 3 fotos por review,
-  **30 fotos/dia por usuário**.
+  **30 fotos/dia por usuário**. O corpo do envio vai até 16 MB, lido todo em memória: uma foto de 8 a 16 MB recebe
+  a mensagem na própria página, e acima disso a resposta é 413.
 - Validação:
   - `image.DecodeConfig` antes de decodificar, rejeitando acima de 40 MP;
   - só JPEG, PNG e WebP;
@@ -336,6 +337,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
   - As sessões vencidas são apagadas quando o app sobe e depois de hora em hora.
 - CSRF: token por sessão (32 bytes aleatórios) em todo POST, no campo `csrf_token` dos formulários ou no cabeçalho
   `X-CSRF-Token` do HTMX (via `hx-headers`). Sem o token certo, a resposta é 403.
+- Corpo de todo POST limitado, venha o token no formulário ou no cabeçalho: 1 MB nos formulários e 16 MB no envio de
+  foto (§6). Acima do limite, a resposta é 413.
 - Rate limit no login e no cadastro (por IP e por username), em memória, com janela deslizante:
   - login: 5 falhas por username e 50 por IP a cada 15 min. O limite por IP é folgado porque muita gente sai pelo mesmo
     IP (Wi-Fi do campus, NAT da operadora); o por username é o que segura tentativa de senha. Um login certo zera o

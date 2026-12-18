@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/shoui000/ruboxd/internal/auth"
@@ -10,9 +11,46 @@ import (
 // sends the same token in the X-CSRF-Token header (SPEC §7).
 const csrfField = "csrf_token"
 
+// Body limits of the requests that change state. Forms are a few KB; the
+// photo upload leaves room over photos.MaxBytes, so a photo a bit too large
+// still gets the friendly message of the review page.
+const (
+	maxFormBody   = 1 << 20
+	maxUploadBody = 16 << 20
+)
+
+// routeAddPhoto is the only route that takes a file.
+const routeAddPhoto = "POST /avaliar/{id}/fotos"
+
+// bodyLimit returns how many bytes the body of r may have, by the route it
+// matches.
+func (s *Server) bodyLimit(r *http.Request) int64 {
+	if _, pattern := s.mux.Handler(r); pattern == routeAddPhoto {
+		return maxUploadBody
+	}
+	return maxFormBody
+}
+
+// parseBody parses the form of r, multipart or not, keeping it all in
+// memory: the body is already bounded by limit, and the container cannot
+// write temporary files. It reports whether the body went over the limit;
+// other parse errors are left for the handler, as before.
+func parseBody(r *http.Request, limit int64) (tooLarge bool) {
+	// ParseForm reads url-encoded bodies and skips multipart ones. Its error
+	// must be checked here: ParseMultipartForm answers ErrNotMultipart for a
+	// url-encoded body and drops the error of reading it.
+	err := r.ParseForm()
+	if err == nil {
+		err = r.ParseMultipartForm(limit)
+	}
+	var mbe *http.MaxBytesError
+	return errors.As(err, &mbe)
+}
+
 // csrf refuses every request that changes state (anything but GET, HEAD and
 // OPTIONS) unless it carries the session's CSRF token. It runs inside the
-// session middleware.
+// session middleware. It also bounds the body of those requests, whether the
+// token comes in the header or in the form.
 func (s *Server) csrf(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -20,10 +58,14 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		limit := s.bodyLimit(r)
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		got := r.Header.Get("X-CSRF-Token")
 		if got == "" {
-			// Bounded read: forms are small; uploads use their own limit later.
-			r.Body = http.MaxBytesReader(w, r.Body, 32<<20)
+			if parseBody(r, limit) {
+				s.tooLarge(w, r)
+				return
+			}
 			got = r.PostFormValue(csrfField)
 		}
 		if !auth.ValidCSRF(r.Context(), s.sessions, got) {
@@ -33,6 +75,16 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// tooLarge answers a body over the limit of its route.
+func (s *Server) tooLarge(w http.ResponseWriter, r *http.Request) {
+	s.log.WarnContext(r.Context(), "request body too large", "method", r.Method, "path", r.URL.Path)
+	msg := "O envio passou do tamanho máximo. Volte e tente de novo."
+	if _, pattern := s.mux.Handler(r); pattern == routeAddPhoto {
+		msg = msgPhotoTooLarge + " Volte e escolha outra."
+	}
+	http.Error(w, msg, http.StatusRequestEntityTooLarge)
 }
 
 // csrfToken returns the token to put in the page's forms.
