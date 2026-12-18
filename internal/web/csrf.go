@@ -22,21 +22,20 @@ const (
 // routeAddPhoto is the only route that takes a file.
 const routeAddPhoto = "POST /avaliar/{id}/fotos"
 
-// uploadSlots is how many upload bodies are read and held in memory at the
-// same time, at most maxUploadBody each. The others wait before reading
-// theirs, holding only the connection.
-const uploadSlots = 4
-
-// bodyLimit returns how many bytes the body of r may have. Only a session
-// with a user gets the upload limit: the body is read before the token and
-// the gate are checked, so anyone else stays at the form limit. A banned
-// user's stale session still gets it once, until the gate ends it; the
-// upload slots bound that too.
-func (s *Server) bodyLimit(r *http.Request) int64 {
-	if _, pattern := s.mux.Handler(r); pattern == routeAddPhoto && s.sessions.GetInt64(r.Context(), sessionUserKey) != 0 {
-		return maxUploadBody
+// bodyLimit returns how many bytes the body of r may have, and whether r
+// goes to the upload route. Only a session with a user gets the upload
+// limit: the body is read before the token and the gate are checked, so
+// anyone else stays at the form limit. A banned user's stale session still
+// gets it once, until the gate ends it, within uploadsPerUser.
+func (s *Server) bodyLimit(r *http.Request) (limit int64, upload bool, user int64) {
+	_, pattern := s.mux.Handler(r)
+	if pattern != routeAddPhoto {
+		return maxFormBody, false, 0
 	}
-	return maxFormBody
+	if user = s.sessions.GetInt64(r.Context(), sessionUserKey); user == 0 {
+		return maxFormBody, true, 0
+	}
+	return maxUploadBody, true, user
 }
 
 // parseBody parses the form of r, multipart or not, keeping it all in
@@ -66,39 +65,49 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		limit := s.bodyLimit(r)
-		if limit == maxUploadBody {
-			select {
-			case s.uploadSlots <- struct{}{}:
-			case <-r.Context().Done():
-				return // nobody is waiting for the answer
+		limit, upload, user := s.bodyLimit(r)
+		if user != 0 {
+			if !s.uploads.acquire(user) {
+				http.Error(w, msgUploadBusy, http.StatusTooManyRequests)
+				return
 			}
 			// Held until the handler is done with the parsed form.
-			defer func() { <-s.uploadSlots }()
+			defer s.uploads.release(user)
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		got := r.Header.Get("X-CSRF-Token")
 		if got == "" {
 			if parseBody(r, limit) {
-				s.tooLarge(w, r, limit)
+				s.tooLarge(w, r, limit, upload)
 				return
 			}
 			got = r.PostFormValue(csrfField)
 		}
 		if !auth.ValidCSRF(r.Context(), s.sessions, got) {
-			s.log.WarnContext(r.Context(), "csrf check failed", "method", r.Method, "path", r.URL.Path)
-			http.Error(w, "Formulário expirado. Volte, recarregue a página e tente de novo.", http.StatusForbidden)
+			s.csrfFailed(w, r)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-// tooLarge answers a body over limit.
-func (s *Server) tooLarge(w http.ResponseWriter, r *http.Request, limit int64) {
+// csrfFailed answers a request without the session's CSRF token.
+func (s *Server) csrfFailed(w http.ResponseWriter, r *http.Request) {
+	s.log.WarnContext(r.Context(), "csrf check failed", "method", r.Method, "path", r.URL.Path)
+	http.Error(w, "Formulário expirado. Volte, recarregue a página e tente de novo.", http.StatusForbidden)
+}
+
+// tooLarge answers a body over limit. A photo sent without a signed-in
+// session only went over the form limit: the session ended, and saying so
+// leads the user back to the login.
+func (s *Server) tooLarge(w http.ResponseWriter, r *http.Request, limit int64, upload bool) {
+	if upload && limit != maxUploadBody {
+		s.csrfFailed(w, r)
+		return
+	}
 	s.log.WarnContext(r.Context(), "request body too large", "method", r.Method, "path", r.URL.Path)
 	msg := "O envio passou do tamanho máximo. Volte e tente de novo."
-	if limit == maxUploadBody {
+	if upload {
 		msg = msgPhotoTooLarge + " Volte e escolha outra."
 	}
 	http.Error(w, msg, http.StatusRequestEntityTooLarge)

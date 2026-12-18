@@ -2,12 +2,10 @@ package web
 
 import (
 	"bytes"
-	"context"
 	"html"
 	"image"
 	"image/color"
 	"image/png"
-	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +15,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 )
 
 // pngBytes is a small valid PNG upload.
@@ -182,54 +179,45 @@ func TestPhotoUploadBodyLimit(t *testing.T) {
 	}
 
 	// Without a signed-in user the body is read before the token and the
-	// gate are checked, so the route only gets the form limit.
+	// gate are checked, so the route only gets the form limit; the answer
+	// says the form expired, which leads back to the login.
 	signedOut, _ := f.openLogin(t)
-	if rec := f.sendPhoto(t, signedOut, "1", sized(2*maxFormBody), "", false); rec.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("signed out, %d bytes = %d, want 413", 2*maxFormBody, rec.Code)
+	rec := f.sendPhoto(t, signedOut, "1", sized(2*maxFormBody), "", false)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Formulário expirado") {
+		t.Errorf("signed out, %d bytes = %d %q, want 403 with the expired form", 2*maxFormBody, rec.Code, rec.Body)
 	}
 }
 
-// TestPhotoUploadWaitsForASlot checks that an upload does not read its body
-// while uploadSlots others are held, and gives up when the client does.
-func TestPhotoUploadWaitsForASlot(t *testing.T) {
-	f, _, leo := moderationSetup(t)
-	tok := f.csrfFor(t, leo)
-	for range uploadSlots {
-		f.srv.uploadSlots <- struct{}{}
+// TestPhotoUploadsPerUser checks that a user over uploadsPerUser is refused
+// at once, without stopping the others.
+func TestPhotoUploadsPerUser(t *testing.T) {
+	f, ana, leo := moderationSetup(t)
+	var leoID int64
+	if err := f.db.QueryRow(`SELECT id FROM users WHERE username = 'leo_ec'`).Scan(&leoID); err != nil {
+		t.Fatal(err)
 	}
-	body := &countingReader{r: bytes.NewReader(pngBytes(t))}
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/avaliar/1/fotos", body)
-	req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
-	req.Header.Set("X-CSRF-Token", tok)
-	req.AddCookie(leo)
-	f.srv.ServeHTTP(httptest.NewRecorder(), req)
-	if body.n != 0 {
-		t.Errorf("read %d bytes while every slot was taken", body.n)
+	for range uploadsPerUser {
+		if !f.srv.uploads.acquire(leoID) {
+			t.Fatal("acquire refused below the limit")
+		}
+	}
+	rec := f.sendPhoto(t, leo, "1", pngBytes(t), f.csrfFor(t, leo), true)
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), msgUploadBusy) {
+		t.Errorf("leo_ec over the limit = %d %q, want 429", rec.Code, rec.Body)
+	}
+	if rec := f.sendPhoto(t, ana, "1", pngBytes(t), f.csrfFor(t, ana), true); rec.Code != http.StatusSeeOther {
+		t.Errorf("ana.l while leo_ec is at the limit = %d, want 303", rec.Code)
 	}
 
-	for range uploadSlots {
-		<-f.srv.uploadSlots
+	for range uploadsPerUser {
+		f.srv.uploads.release(leoID)
 	}
-	if rec := f.sendPhoto(t, leo, "1", pngBytes(t), tok, true); rec.Code != http.StatusSeeOther {
-		t.Errorf("upload with free slots = %d, want 303", rec.Code)
+	if rec := f.sendPhoto(t, leo, "1", pngBytes(t), f.csrfFor(t, leo), true); rec.Code != http.StatusSeeOther {
+		t.Errorf("leo_ec after his uploads ended = %d, want 303", rec.Code)
 	}
-	if n := len(f.srv.uploadSlots); n != 0 {
-		t.Errorf("%d slots still held after the upload", n)
+	if n := len(f.srv.uploads.active); n != 0 {
+		t.Errorf("%d users still counted after every upload ended", n)
 	}
-}
-
-// countingReader counts the bytes read from r.
-type countingReader struct {
-	r io.Reader
-	n int
-}
-
-func (c *countingReader) Read(p []byte) (int, error) {
-	n, err := c.r.Read(p)
-	c.n += n
-	return n, err
 }
 
 func TestPhotoUploadRefuses(t *testing.T) {

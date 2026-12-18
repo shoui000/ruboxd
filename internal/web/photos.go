@@ -63,7 +63,7 @@ func (s *Server) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 	// already parsed it; with the token in the header, parse it here, in
 	// memory and with the same limit.
 	if parseBody(r, maxUploadBody) {
-		s.tooLarge(w, r, maxUploadBody)
+		s.tooLarge(w, r, maxUploadBody, true)
 		return
 	}
 	f, _, err := r.FormFile("foto")

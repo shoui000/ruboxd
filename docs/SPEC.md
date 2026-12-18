@@ -297,8 +297,8 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 
 - Upload via `multipart` limitado com `http.MaxBytesReader`: **8 MB por foto**, 3 fotos por review,
   **30 fotos/dia por usuário**. O corpo do envio vai até 16 MB, lido todo em memória: uma foto de 8 a 16 MB recebe
-  a mensagem na própria página, e acima disso a resposta é 413. Só quem está logado tem esse limite, e no máximo 4 envios
-  são lidos ao mesmo tempo; os outros esperam a vez sem ler o corpo.
+  a mensagem na própria página, e acima disso a resposta é 413. Só quem está logado tem esse limite, com no máximo 2 envios
+  ao mesmo tempo por usuário; o terceiro recebe 429 na hora.
 - Validação:
   - `image.DecodeConfig` antes de decodificar, rejeitando acima de 40 MP;
   - só JPEG, PNG e WebP;
