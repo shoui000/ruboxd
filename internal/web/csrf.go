@@ -22,9 +22,16 @@ const (
 // routeAddPhoto is the only route that takes a file.
 const routeAddPhoto = "POST /avaliar/{id}/fotos"
 
-// bodyLimit returns how many bytes the body of r may have. Only a signed-in
-// user gets the upload limit: the body is read before the token and the
-// gate are checked, so anyone else stays at the form limit.
+// uploadSlots is how many upload bodies are read and held in memory at the
+// same time, at most maxUploadBody each. The others wait before reading
+// theirs, holding only the connection.
+const uploadSlots = 4
+
+// bodyLimit returns how many bytes the body of r may have. Only a session
+// with a user gets the upload limit: the body is read before the token and
+// the gate are checked, so anyone else stays at the form limit. A banned
+// user's stale session still gets it once, until the gate ends it; the
+// upload slots bound that too.
 func (s *Server) bodyLimit(r *http.Request) int64 {
 	if _, pattern := s.mux.Handler(r); pattern == routeAddPhoto && s.sessions.GetInt64(r.Context(), sessionUserKey) != 0 {
 		return maxUploadBody
@@ -60,6 +67,15 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			return
 		}
 		limit := s.bodyLimit(r)
+		if limit == maxUploadBody {
+			select {
+			case s.uploadSlots <- struct{}{}:
+			case <-r.Context().Done():
+				return // nobody is waiting for the answer
+			}
+			// Held until the handler is done with the parsed form.
+			defer func() { <-s.uploadSlots }()
+		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		got := r.Header.Get("X-CSRF-Token")
 		if got == "" {

@@ -25,6 +25,7 @@ import (
 type Server struct {
 	files          storage.Storage // review photos; nil turns them off
 	photoSlots     chan struct{}   // uploads being decoded (#71)
+	uploadSlots    chan struct{}   // upload bodies held in memory
 	app            http.Handler    // mux wrapped in sessions and CSRF
 	sessions       *scs.SessionManager
 	accounts       *accounts.Store
@@ -56,7 +57,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 	s := &Server{
 		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, stats: opts.Stats, menus: opts.Menus, trustedProxies: opts.TrustedProxies,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
-		files: opts.Photos, photoSlots: make(chan struct{}, photoSlots),
+		files: opts.Photos, photoSlots: make(chan struct{}, photoSlots), uploadSlots: make(chan struct{}, uploadSlots),
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
 	if s.clock == nil {

@@ -2,10 +2,12 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"html"
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +17,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 // pngBytes is a small valid PNG upload.
@@ -184,6 +187,49 @@ func TestPhotoUploadBodyLimit(t *testing.T) {
 	if rec := f.sendPhoto(t, signedOut, "1", sized(2*maxFormBody), "", false); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("signed out, %d bytes = %d, want 413", 2*maxFormBody, rec.Code)
 	}
+}
+
+// TestPhotoUploadWaitsForASlot checks that an upload does not read its body
+// while uploadSlots others are held, and gives up when the client does.
+func TestPhotoUploadWaitsForASlot(t *testing.T) {
+	f, _, leo := moderationSetup(t)
+	tok := f.csrfFor(t, leo)
+	for range uploadSlots {
+		f.srv.uploadSlots <- struct{}{}
+	}
+	body := &countingReader{r: bytes.NewReader(pngBytes(t))}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/avaliar/1/fotos", body)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
+	req.Header.Set("X-CSRF-Token", tok)
+	req.AddCookie(leo)
+	f.srv.ServeHTTP(httptest.NewRecorder(), req)
+	if body.n != 0 {
+		t.Errorf("read %d bytes while every slot was taken", body.n)
+	}
+
+	for range uploadSlots {
+		<-f.srv.uploadSlots
+	}
+	if rec := f.sendPhoto(t, leo, "1", pngBytes(t), tok, true); rec.Code != http.StatusSeeOther {
+		t.Errorf("upload with free slots = %d, want 303", rec.Code)
+	}
+	if n := len(f.srv.uploadSlots); n != 0 {
+		t.Errorf("%d slots still held after the upload", n)
+	}
+}
+
+// countingReader counts the bytes read from r.
+type countingReader struct {
+	r io.Reader
+	n int
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += n
+	return n, err
 }
 
 func TestPhotoUploadRefuses(t *testing.T) {
