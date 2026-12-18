@@ -1,6 +1,6 @@
 module github.com/shoui000/ruboxd/tools
 
-go 1.27.0
+go 1.27.5
 
 tool github.com/sqlc-dev/sqlc/cmd/sqlc
 
