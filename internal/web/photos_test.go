@@ -177,6 +177,13 @@ func TestPhotoUploadBodyLimit(t *testing.T) {
 	if n := f.photoFiles(t); n != 2 {
 		t.Errorf("%d files, want 2 (the small photo and its thumbnail)", n)
 	}
+
+	// Without a signed-in user the body is read before the token and the
+	// gate are checked, so the route only gets the form limit.
+	signedOut, _ := f.openLogin(t)
+	if rec := f.sendPhoto(t, signedOut, "1", sized(2*maxFormBody), "", false); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("signed out, %d bytes = %d, want 413", 2*maxFormBody, rec.Code)
+	}
 }
 
 func TestPhotoUploadRefuses(t *testing.T) {

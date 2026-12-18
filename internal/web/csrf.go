@@ -22,10 +22,11 @@ const (
 // routeAddPhoto is the only route that takes a file.
 const routeAddPhoto = "POST /avaliar/{id}/fotos"
 
-// bodyLimit returns how many bytes the body of r may have, by the route it
-// matches.
+// bodyLimit returns how many bytes the body of r may have. Only a signed-in
+// user gets the upload limit: the body is read before the token and the
+// gate are checked, so anyone else stays at the form limit.
 func (s *Server) bodyLimit(r *http.Request) int64 {
-	if _, pattern := s.mux.Handler(r); pattern == routeAddPhoto {
+	if _, pattern := s.mux.Handler(r); pattern == routeAddPhoto && s.sessions.GetInt64(r.Context(), sessionUserKey) != 0 {
 		return maxUploadBody
 	}
 	return maxFormBody
@@ -63,7 +64,7 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 		got := r.Header.Get("X-CSRF-Token")
 		if got == "" {
 			if parseBody(r, limit) {
-				s.tooLarge(w, r)
+				s.tooLarge(w, r, limit)
 				return
 			}
 			got = r.PostFormValue(csrfField)
@@ -77,11 +78,11 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 	})
 }
 
-// tooLarge answers a body over the limit of its route.
-func (s *Server) tooLarge(w http.ResponseWriter, r *http.Request) {
+// tooLarge answers a body over limit.
+func (s *Server) tooLarge(w http.ResponseWriter, r *http.Request, limit int64) {
 	s.log.WarnContext(r.Context(), "request body too large", "method", r.Method, "path", r.URL.Path)
 	msg := "O envio passou do tamanho máximo. Volte e tente de novo."
-	if _, pattern := s.mux.Handler(r); pattern == routeAddPhoto {
+	if limit == maxUploadBody {
 		msg = msgPhotoTooLarge + " Volte e escolha outra."
 	}
 	http.Error(w, msg, http.StatusRequestEntityTooLarge)
