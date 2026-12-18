@@ -205,6 +205,10 @@ func TestPhotoUploadsPerUser(t *testing.T) {
 	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), msgUploadBusy) {
 		t.Errorf("leo_ec over the limit = %d %q, want 429", rec.Code, rec.Body)
 	}
+	// A wrong token in the header is refused before any slot is counted.
+	if rec := f.sendPhoto(t, leo, "1", pngBytes(t), "errado", true); rec.Code != http.StatusForbidden {
+		t.Errorf("wrong header token at the limit = %d, want 403", rec.Code)
+	}
 	if rec := f.sendPhoto(t, ana, "1", pngBytes(t), f.csrfFor(t, ana), true); rec.Code != http.StatusSeeOther {
 		t.Errorf("ana.l while leo_ec is at the limit = %d, want 303", rec.Code)
 	}

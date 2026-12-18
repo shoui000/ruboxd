@@ -66,6 +66,13 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			return
 		}
 		limit, upload, user := s.bodyLimit(r)
+		header := r.Header.Get("X-CSRF-Token")
+		// A token in the header is checked before taking an upload slot;
+		// one in the form can only be checked after reading the body.
+		if header != "" && !auth.ValidCSRF(r.Context(), s.sessions, header) {
+			s.csrfFailed(w, r)
+			return
+		}
 		if user != 0 {
 			if ok, refusal := s.uploads.acquire(user); !ok {
 				status := http.StatusTooManyRequests
@@ -80,17 +87,15 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			defer s.uploads.release(user)
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
-		got := r.Header.Get("X-CSRF-Token")
-		if got == "" {
+		if header == "" {
 			if parseBody(r, limit) {
 				s.tooLarge(w, r, limit, upload)
 				return
 			}
-			got = r.PostFormValue(csrfField)
-		}
-		if !auth.ValidCSRF(r.Context(), s.sessions, got) {
-			s.csrfFailed(w, r)
-			return
+			if !auth.ValidCSRF(r.Context(), s.sessions, r.PostFormValue(csrfField)) {
+				s.csrfFailed(w, r)
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
