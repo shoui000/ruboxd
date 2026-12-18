@@ -45,10 +45,21 @@ func (f loginFixture) csrfFor(t *testing.T, cookie *http.Cookie) string {
 // file sends the form without one.
 func (f loginFixture) postPhoto(t *testing.T, cookie *http.Cookie, meal string, file []byte, withCSRF bool) *httptest.ResponseRecorder {
 	t.Helper()
+	tok := ""
+	if withCSRF {
+		tok = f.csrfFor(t, cookie)
+	}
+	return f.sendPhoto(t, cookie, meal, file, tok, false)
+}
+
+// sendPhoto uploads file with the CSRF token tok in the form, or in the
+// X-CSRF-Token header as HTMX sends it; an empty tok sends none.
+func (f loginFixture) sendPhoto(t *testing.T, cookie *http.Cookie, meal string, file []byte, tok string, inHeader bool) *httptest.ResponseRecorder {
+	t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	if withCSRF {
-		if err := mw.WriteField("csrf_token", f.csrfFor(t, cookie)); err != nil {
+	if tok != "" && !inHeader {
+		if err := mw.WriteField("csrf_token", tok); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,6 +73,9 @@ func (f loginFixture) postPhoto(t *testing.T, cookie *http.Cookie, meal string, 
 	mw.Close()
 	req := httptest.NewRequest(http.MethodPost, "/avaliar/"+meal+"/fotos", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if tok != "" && inHeader {
+		req.Header.Set("X-CSRF-Token", tok)
+	}
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	f.srv.ServeHTTP(rec, req)
@@ -130,6 +144,83 @@ func TestPhotoUploadAndServe(t *testing.T) {
 		if code := f.get(t, leo, "/fotos/"+key).Code; code != http.StatusNotFound {
 			t.Errorf("GET /fotos/%s = %d, want 404", key, code)
 		}
+	}
+}
+
+// TestPhotoUploadBodyLimit checks the body limit of the upload, with the
+// CSRF token in the form and in the header.
+func TestPhotoUploadBodyLimit(t *testing.T) {
+	f, _, leo := moderationSetup(t)
+	tok := f.csrfFor(t, leo)
+	// A PNG header followed by filler: the size is what matters here.
+	sized := func(n int) []byte { return append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, n)...) }
+	for _, tc := range []struct {
+		name     string
+		file     []byte
+		inHeader bool
+		want     int
+		wantIn   string
+	}{
+		{"small photo, token in the header", pngBytes(t), true, http.StatusSeeOther, ""},
+		{"over 8 MB, token in the form", sized(10 << 20), false, http.StatusUnprocessableEntity, msgPhotoTooLarge},
+		{"over 8 MB, token in the header", sized(10 << 20), true, http.StatusUnprocessableEntity, msgPhotoTooLarge},
+		{"over the body limit, token in the form", sized(maxUploadBody), false, http.StatusRequestEntityTooLarge, msgPhotoTooLarge},
+		{"over the body limit, token in the header", sized(maxUploadBody), true, http.StatusRequestEntityTooLarge, msgPhotoTooLarge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := f.sendPhoto(t, leo, "1", tc.file, tok, tc.inHeader)
+			if rec.Code != tc.want || !strings.Contains(html.UnescapeString(rec.Body.String()), tc.wantIn) {
+				t.Errorf("status = %d, want %d with %q\n%s", rec.Code, tc.want, tc.wantIn, rec.Body)
+			}
+		})
+	}
+	if n := f.photoFiles(t); n != 2 {
+		t.Errorf("%d files, want 2 (the small photo and its thumbnail)", n)
+	}
+
+	// Without a signed-in user the body is read before the token and the
+	// gate are checked, so the route only gets the form limit; the answer
+	// says the form expired, which leads back to the login.
+	signedOut, _ := f.openLogin(t)
+	rec := f.sendPhoto(t, signedOut, "1", sized(2*maxFormBody), "", false)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Formulário expirado") {
+		t.Errorf("signed out, %d bytes = %d %q, want 403 with the expired form", 2*maxFormBody, rec.Code, rec.Body)
+	}
+}
+
+// TestPhotoUploadsPerUser checks that a user over uploadsPerUser is refused
+// at once, without stopping the others.
+func TestPhotoUploadsPerUser(t *testing.T) {
+	f, ana, leo := moderationSetup(t)
+	var leoID int64
+	if err := f.db.QueryRow(`SELECT id FROM users WHERE username = 'leo_ec'`).Scan(&leoID); err != nil {
+		t.Fatal(err)
+	}
+	for range uploadsPerUser {
+		if ok, _ := f.srv.uploads.acquire(leoID); !ok {
+			t.Fatal("acquire refused below the limit")
+		}
+	}
+	rec := f.sendPhoto(t, leo, "1", pngBytes(t), f.csrfFor(t, leo), true)
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), msgUploadBusy) {
+		t.Errorf("leo_ec over the limit = %d %q, want 429", rec.Code, rec.Body)
+	}
+	// A wrong token in the header is refused before any slot is counted.
+	if rec := f.sendPhoto(t, leo, "1", pngBytes(t), "errado", true); rec.Code != http.StatusForbidden {
+		t.Errorf("wrong header token at the limit = %d, want 403", rec.Code)
+	}
+	if rec := f.sendPhoto(t, ana, "1", pngBytes(t), f.csrfFor(t, ana), true); rec.Code != http.StatusSeeOther {
+		t.Errorf("ana.l while leo_ec is at the limit = %d, want 303", rec.Code)
+	}
+
+	for range uploadsPerUser {
+		f.srv.uploads.release(leoID)
+	}
+	if rec := f.sendPhoto(t, leo, "1", pngBytes(t), f.csrfFor(t, leo), true); rec.Code != http.StatusSeeOther {
+		t.Errorf("leo_ec after his uploads ended = %d, want 303", rec.Code)
+	}
+	if n := len(f.srv.uploads.active); n != 0 {
+		t.Errorf("%d users still counted after every upload ended", n)
 	}
 }
 

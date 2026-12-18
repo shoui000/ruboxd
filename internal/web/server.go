@@ -25,6 +25,7 @@ import (
 type Server struct {
 	files          storage.Storage // review photos; nil turns them off
 	photoSlots     chan struct{}   // uploads being decoded (#71)
+	uploads        *uploadCounter  // photo uploads being read, per user
 	app            http.Handler    // mux wrapped in sessions and CSRF
 	sessions       *scs.SessionManager
 	accounts       *accounts.Store
@@ -56,7 +57,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 	s := &Server{
 		clock: opts.Clock, publicURL: opts.BaseURL, today: opts.Today, reviews: opts.Reviews, profiles: opts.Profiles, stats: opts.Stats, menus: opts.Menus, trustedProxies: opts.TrustedProxies,
 		log: log, mux: http.NewServeMux(), tpl: tpl, sessions: opts.Sessions,
-		files: opts.Photos, photoSlots: make(chan struct{}, photoSlots),
+		files: opts.Photos, photoSlots: make(chan struct{}, photoSlots), uploads: newUploadCounter(),
 		accounts: opts.Accounts, loginPerIP: opts.LoginPerIP, loginPerUser: opts.LoginPerUsername, signupPerIP: opts.SignupPerIP,
 	}
 	if s.clock == nil {
@@ -83,7 +84,7 @@ func NewServer(log *slog.Logger, opts Options) (*Server, error) {
 			s.mux.HandleFunc("POST /marcacoes/{id}/desmarcar", s.handleUntag)
 			s.mux.HandleFunc("POST /avaliacoes/{id}/curtir", s.handleLike)
 			if s.files != nil {
-				s.mux.HandleFunc("POST /avaliar/{id}/fotos", s.handleAddPhoto)
+				s.mux.HandleFunc(routeAddPhoto, s.handleAddPhoto)
 				s.mux.HandleFunc("GET /fotos/{key}", s.handlePhoto)
 				s.mux.HandleFunc("POST /fotos/{id}/apagar", s.handleDeletePhoto)
 			}

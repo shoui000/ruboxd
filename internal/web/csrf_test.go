@@ -101,6 +101,51 @@ func TestCSRF(t *testing.T) {
 	}
 }
 
+// TestCSRFBodyLimit checks that every POST has a bounded body, whether the
+// token comes in the form or in the header.
+func TestCSRFBodyLimit(t *testing.T) {
+	s := sessionServer(t)
+	// POST /ler reads the whole body, as a handler parsing a form does.
+	s.mux.HandleFunc("POST /ler", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := io.ReadAll(r.Body); err != nil {
+			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+			return
+		}
+		_, _ = io.WriteString(w, "ok")
+	})
+	cookie, token := getToken(t, s)
+
+	formOf := func(n int) string {
+		return url.Values{csrfField: {token}, "texto": {strings.Repeat("a", n)}}.Encode()
+	}
+	tests := []struct {
+		name   string
+		body   string
+		header string
+		want   int
+	}{
+		{"small form", formOf(100), "", http.StatusOK},
+		{"form over the limit", formOf(maxFormBody), "", http.StatusRequestEntityTooLarge},
+		{"small body, token in the header", strings.Repeat("a", 100), token, http.StatusOK},
+		{"body over the limit, token in the header", strings.Repeat("a", maxFormBody+1), token, http.StatusRequestEntityTooLarge},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/ler", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if tt.header != "" {
+				req.Header.Set("X-CSRF-Token", tt.header)
+			}
+			req.AddCookie(cookie)
+			rec := httptest.NewRecorder()
+			s.ServeHTTP(rec, req)
+			if rec.Code != tt.want {
+				t.Errorf("status = %d, want %d (body %q)", rec.Code, tt.want, rec.Body.String())
+			}
+		})
+	}
+}
+
 func TestSessionCookie(t *testing.T) {
 	s := sessionServer(t)
 	c, _ := getToken(t, s)
