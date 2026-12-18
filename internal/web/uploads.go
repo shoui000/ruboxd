@@ -2,10 +2,12 @@ package web
 
 import "sync"
 
-// Photo uploads read at the same time, each holding up to maxUploadBody in
-// memory: per user and in all. One more is refused at once, without a
-// queue, so nobody waits with the read deadline running, and one user's
-// slow uploads cannot take every slot.
+// Photo uploads read at the same time, per user and in all. Each one holds
+// up to about twice maxUploadBody before decoding (the multipart buffer
+// grows by doubling, and photos.Process copies the file), so 8 stay under
+// about 256 MB; decoding has its own bound (photoSlots). One more upload is
+// refused at once, without a queue, so nobody waits with the read deadline
+// running, and one user's slow uploads cannot take every slot.
 const (
 	uploadsPerUser = 2
 	uploadsInAll   = 8
