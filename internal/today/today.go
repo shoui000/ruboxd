@@ -15,6 +15,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/db/dbq"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/scraper"
+	"github.com/shoui000/ruboxd/internal/stats"
 )
 
 // componentLabels are the section titles of the menu, in Portuguese.
@@ -112,9 +113,13 @@ type Item struct {
 	DishID int64
 	Name   string
 	Tags   []string
-	Count  int64   // valid ratings of the dish, in any meal
-	AvgX2  float64 // 0 without ratings
+	Count  int64   // valid ratings of the dish in this component, in any meal
+	AvgX2  float64 // 0 below stats.MinRatings ratings
 }
+
+// HasAvg tells whether the dish has enough ratings in its component to show
+// an average: stats.MinRatings, as on Pratos and the dish page (SPEC §5).
+func (it Item) HasAvg() bool { return it.Count >= stats.MinRatings }
 
 // Reader loads days from the database.
 type Reader struct {
@@ -300,10 +305,11 @@ func (r *Reader) items(ctx context.Context, q *dbq.Queries, versionID int64) ([]
 		if err := json.Unmarshal([]byte(row.Tags), &tags); err != nil {
 			return nil, fmt.Errorf("tags of dish %d: %w", row.DishID, err)
 		}
-		items = append(items, Item{
-			Label: label, DishID: row.DishID, Name: row.DisplayName, Tags: tags,
-			Count: row.RatingCount, AvgX2: row.AvgRatingX2.Float64,
-		})
+		it := Item{Label: label, DishID: row.DishID, Name: row.DisplayName, Tags: tags, Count: row.RatingCount}
+		if it.HasAvg() {
+			it.AvgX2 = row.AvgRatingX2.Float64
+		}
+		items = append(items, it)
 	}
 	return items, nil
 }

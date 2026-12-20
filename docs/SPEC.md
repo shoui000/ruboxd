@@ -500,6 +500,8 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
 ### 11.2 Componentes
 - **Item do cardápio**: rótulo do componente em cima; embaixo, nome do prato (Fraunces 17px), um pontilhado
   que preenche a linha e a média do prato em `--accent`. As tags dietéticas ficam numa linha abaixo, em itálico, com `--tag-veg`.
+  A média é a mesma da tela Pratos e da página do prato (§5): a das notas prato a prato daquele prato **naquele
+  componente**, em qualquer refeição, e só a partir de N notas. Abaixo de N, no lugar da média aparece "–".
 - **Nota (entrada)**: 5 estrelas, cada uma com duas áreas de toque (metade esquerda = x,5 e metade direita = x,0).
   - Nota geral: estrelas de 44px com o número grande ao lado ou em cima.
   - Avaliação rápida: estrelas de 22–24px numa linha por componente, com área de toque de 44px de altura e 24px de largura por meia estrela (WCAG 2.2 2.5.8). Para isso, cada estrela fica na junção de dois alvos de 24px, e o vão entre as estrelas fica maior que na nota geral (decisão da #72). Para limpar, a linha tem a opção "Sem nota" no fim, que funciona sem JavaScript (decisão da #58).

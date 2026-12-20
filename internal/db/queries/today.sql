@@ -23,8 +23,10 @@ LEFT JOIN menu_versions v ON v.meal_id = m.id AND v.is_current = 1
 WHERE m.date = ?
 ORDER BY CASE m.kind WHEN 'desjejum' THEN 1 WHEN 'almoco' THEN 2 ELSE 3 END;
 
--- Items of a menu version with each dish's average over every valid review
--- that rated it, in any meal (the number next to the dish on Today).
+-- Items of a menu version with each dish's count and average of valid
+-- dish-by-dish ratings in the item's component, in any meal (the number next
+-- to the dish on Today). As on Pratos and the dish page (section 5), a dish
+-- served in another component is another dish; Go applies the minimum of N.
 -- name: ListMenuItemsWithRatings :many
 SELECT
     mi.component,
@@ -35,10 +37,10 @@ SELECT
     d.display_name,
     (SELECT COUNT(*) FROM review_item_ratings rir
      JOIN reviews r ON r.id = rir.review_id AND r.status = 'valid'
-     WHERE rir.dish_id = d.id) AS rating_count,
+     WHERE rir.dish_id = d.id AND rir.component = mi.component) AS rating_count,
     (SELECT AVG(rir.rating_x2) FROM review_item_ratings rir
      JOIN reviews r ON r.id = rir.review_id AND r.status = 'valid'
-     WHERE rir.dish_id = d.id) AS avg_rating_x2
+     WHERE rir.dish_id = d.id AND rir.component = mi.component) AS avg_rating_x2
 FROM menu_items mi
 JOIN dishes d ON d.id = mi.dish_id
 WHERE mi.menu_version_id = ?
