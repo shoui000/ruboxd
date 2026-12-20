@@ -7,7 +7,8 @@ name: govulncheck
 #
 # The weekly run catches vulnerabilities published while nobody pushes.
 # GitHub notifies about failed scheduled runs the person who last changed
-# the cron line below.
+# the cron line below. In a public repository GitHub turns scheduled runs
+# off after 60 days without activity; turn them back on in the Actions tab.
 
 on:
   pull_request:
