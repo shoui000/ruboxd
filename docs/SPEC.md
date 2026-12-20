@@ -359,7 +359,7 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Senhas com bcrypt de custo 12, entre 10 caracteres e **72 bytes** (acima disso o bcrypt cortaria a senha sem avisar,
   então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
   tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
-- Cabeçalhos: CSP restritiva (self + CDN do HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
+- Cabeçalhos: CSP restritiva (self + CDN do HTMX com SRI; estilos e fontes só do próprio site, §11.1), `Referrer-Policy`, `X-Frame-Options: DENY`.
   - HTMX 2.0.11 do jsDelivr, com SRI; a CSP libera só aquele arquivo. Sem script nem estilo inline: o HTMX roda com
     `includeIndicatorStyles` e `allowEval` desligados.
 - Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
@@ -449,7 +449,10 @@ o CSS da aplicação usa só esses tokens, nunca cores soltas.
 - Tipografia:
   - **Fraunces** (serifa) para títulos, nomes de pratos e números de nota;
   - **Work Sans** para o resto;
-  - as duas pelo Google Fonts.
+  - as duas servidas pelo próprio site (`internal/web/static/fonts/`, WOFF2 variável, subset latin, licença SIL OFL 1.1
+    ao lado dos arquivos), com `font-display: swap`. Nada de Google Fonts em produção: o navegador do visitante não faz
+    requisição a terceiros para carregar as fontes, e a CSP só libera `'self'` em `font-src` e `style-src`. Os mockups
+    em `docs/design/` ainda usam o Google Fonts, por serem só referência visual.
 - Rótulos de componente ("SALADA", "PRATO PRINCIPAL") em maiúsculas, 11px, `letter-spacing: 1.5px`, cor `--muted`.
 - Sem gradientes, sem emoji e sem sombras pesadas. Ícones em traço (stroke 2px).
 
