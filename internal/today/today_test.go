@@ -83,7 +83,7 @@ func TestLoad(t *testing.T) {
 	}
 
 	wantItems := []Item{
-		{Label: "Prato principal", DishID: 1, Name: "Frango grelhado", Tags: []string{"sem lactose"}, Count: 2, AvgX2: 7.5},
+		{Label: "Prato principal", DishID: 1, Name: "Frango grelhado", Tags: []string{"sem lactose"}, Count: 2}, // below N: no average
 		{Label: "Opção", DishID: 2, Name: "Grão-de-bico ao curry", Tags: []string{"vegano"}},
 		{Label: "Ceia de Natal", DishID: 3, Name: "Peru assado", Tags: []string{}},
 	}
@@ -152,6 +152,107 @@ func TestLoadFirstVersionIsNotChanged(t *testing.T) {
 	lunch := day.Meals[1]
 	if lunch.Changed || len(lunch.Items) != 1 || lunch.Items[0].Label != "Salada" {
 		t.Errorf("lunch with one version = changed %v, items %+v; want not changed", lunch.Changed, lunch.Items)
+	}
+}
+
+// TestLoadItemAverages checks the number next to each dish on Today: the
+// average of the dish in that component, as on Pratos and the dish page, and
+// only from stats.MinRatings valid ratings (SPEC §5, issue #154).
+func TestLoadItemAverages(t *testing.T) {
+	// The extra ratings come from another lunch (meal 8, 2026-11-29), whose
+	// valid reviews 80..82 and pending review 83 rate any component.
+	type rating struct {
+		review    int64
+		component string
+		dish      int64
+		x2        int
+	}
+	tests := []struct {
+		name    string
+		extra   []rating
+		dish    int64 // a dish of the 2026-11-30 lunch
+		count   int64
+		avgX2   float64
+		wantAvg bool
+	}{
+		{
+			name: "below N the dish has no average",
+			dish: 1, count: 2,
+		},
+		{
+			name:  "N ratings in the component give the average",
+			extra: []rating{{80, "prato_principal", 1, 3}},
+			dish:  1, count: 3, avgX2: 6, wantAvg: true,
+		},
+		{
+			name:  "ratings of the same dish in another component do not count",
+			extra: []rating{{80, "opcao", 1, 10}, {81, "opcao", 1, 10}, {82, "opcao", 1, 10}},
+			dish:  1, count: 2,
+		},
+		{
+			name:  "a dish rated only in another component has no ratings",
+			extra: []rating{{80, "suco", 2, 8}, {81, "suco", 2, 7}, {82, "suco", 2, 8}},
+			dish:  2,
+		},
+		{
+			name:  "pending reviews do not count",
+			extra: []rating{{83, "prato_principal", 1, 1}},
+			dish:  1, count: 2,
+		},
+		{
+			name: "the average mixes no other component",
+			extra: []rating{
+				{80, "prato_principal", 1, 3}, {81, "opcao", 1, 10}, {82, "opcao", 1, 10},
+			},
+			dish: 1, count: 3, avgX2: 6, wantAvg: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newReader(t)
+			h := make([]byte, 32)
+			h[0] = 8
+			at := time.Date(2026, 11, 29, 15, 0, 0, 0, time.UTC)
+			for _, st := range []struct {
+				q    string
+				args []any
+			}{
+				{`INSERT INTO meals (id, date, kind) VALUES (8, '2026-11-29', 'almoco')`, nil},
+				{`INSERT INTO menu_versions (id, meal_id, version_no, content_hash, source, created_at, last_seen_at, is_current) VALUES (8, 8, 1, ?, 'html', ?, ?, 1)`, []any{h, at, at}},
+				{`INSERT INTO reviews (id, user_id, meal_id, menu_version_id, rating_x2, status, created_at, updated_at) VALUES
+					(80, 1, 8, 8, 6, 'valid', ?, ?), (81, 2, 8, 8, 6, 'valid', ?, ?), (82, 3, 8, 8, 6, 'valid', ?, ?)`,
+					[]any{at, at, at, at, at, at}},
+				{`INSERT INTO users (id, username, password_hash, role, created_at) VALUES (4, 'caio.s', 'x', 'user', ?)`, []any{at}},
+				{`INSERT INTO reviews (id, user_id, meal_id, menu_version_id, rating_x2, status, created_at, updated_at) VALUES (83, 4, 8, 8, 6, 'pending', ?, ?)`, []any{at, at}},
+			} {
+				if _, err := r.db.Exec(st.q, st.args...); err != nil {
+					t.Fatalf("%s: %v", st.q, err)
+				}
+			}
+			for _, x := range tt.extra {
+				if _, err := r.db.Exec(`INSERT INTO review_item_ratings (review_id, component, dish_id, rating_x2) VALUES (?, ?, ?, ?)`,
+					x.review, x.component, x.dish, x.x2); err != nil {
+					t.Fatal(err)
+				}
+			}
+			day, err := r.Load(context.Background(), "2026-11-30", sp("2026-11-30", 12, 0), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got *Item
+			for i, it := range day.Meals[1].Items {
+				if it.DishID == tt.dish {
+					got = &day.Meals[1].Items[i]
+				}
+			}
+			if got == nil {
+				t.Fatalf("dish %d is not on the lunch menu", tt.dish)
+			}
+			if got.Count != tt.count || got.AvgX2 != tt.avgX2 || got.HasAvg() != tt.wantAvg {
+				t.Errorf("dish %d = %d ratings, avg %v (has avg %v); want %d, %v (%v)",
+					tt.dish, got.Count, got.AvgX2, got.HasAvg(), tt.count, tt.avgX2, tt.wantAvg)
+			}
+		})
 	}
 }
 
