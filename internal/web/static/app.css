@@ -4,6 +4,36 @@
  * Mobile first; o layout de desktop começa em 960px (SPEC §11.3).
  */
 
+/*
+ * Fontes servidas pelo próprio site, sem Google Fonts (SPEC §11.1). São as
+ * variáveis do Fontsource (@fontsource-variable/fraunces 5.3.2, eixos opsz e
+ * wght; @fontsource-variable/work-sans 5.3.1, eixo wght), só o subset latin,
+ * que cobre o português. Licença SIL OFL 1.1, em fonts/*-OFL.txt.
+ * O ?v= é o hash do arquivo (o mesmo de assets.url); um teste confere, e o
+ * layout faz preload com a mesma URL.
+ */
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/fraunces-latin-opsz-normal.woff2?v=46072044") format("woff2");
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/fraunces-latin-opsz-italic.woff2?v=2d75f2ca") format("woff2");
+}
+@font-face {
+  font-family: "Work Sans";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/work-sans-latin-wght-normal.woff2?v=1dd49afc") format("woff2");
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }
@@ -72,6 +102,8 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 
 .nav-top { display: none; }
 
+/* Telas de uma coluna mais estreita que o container (admin, perfil, prato,
+ * estatísticas) centralizam essa coluna com margin-inline: auto (SPEC §11.3). */
 .content {
   flex: 1;
   width: 100%;
@@ -500,7 +532,7 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .review .pill { margin-top: 4px; }
 
 /* Perfil (mockup B-perfil, SPEC §2). */
-.profile { max-width: 640px; }
+.profile { max-width: 640px; margin-inline: auto; }
 .profile-head { display: flex; align-items: center; gap: 14px; }
 .profile-head h1 { margin: 0; line-height: 1.1; }
 .profile-head p { margin: 2px 0 0; }
@@ -547,7 +579,7 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .review-foot a { text-underline-offset: 3px; }
 
 /* Admin (mockups B-admin-usuarios e B-admin-banir, SPEC §2). */
-.admin { max-width: 640px; }
+.admin { max-width: 640px; margin-inline: auto; }
 .admin-head { display: flex; align-items: center; justify-content: space-between; }
 .back { display: inline-flex; align-items: center; gap: 4px; min-height: var(--touch); color: var(--ink); text-decoration: none; }
 .back svg { width: 18px; height: 18px; }
@@ -812,11 +844,11 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .serving-avg.none { color: var(--muted); }
 .review .review-when { margin: 2px 0 0; font: 400 12px var(--font-body); }
 .dish-list li > a { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; color: var(--ink); text-decoration: none; }
-.dish-page { max-width: 720px; }
+.dish-page { max-width: 720px; margin-inline: auto; }
 
 /* Estatísticas (SPEC §5, mockup B-estatisticas). O gráfico é SVG feito no
  * servidor (ADR 0004): as cores vêm daqui, para seguir os tokens e o tema. */
-.stats-page { max-width: 720px; }
+.stats-page { max-width: 720px; margin-inline: auto; }
 .stats-label { margin: 20px 0 8px; font-family: var(--font-body); font-weight: 400; }
 .stat-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stat-card { padding: 14px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }

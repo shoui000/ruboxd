@@ -117,6 +117,8 @@ seguidas de um `<p>` por prato. Cardápio compartilhado "Goiabeiras e Maruípe".
 - Almoço/Jantar: `salada`, `prato_principal`, `opcao`, `acompanhamento`, `guarnicao`, `sobremesa`, `suco`
 
 Seção desconhecida → salva como `outro` com o título original e gera um aviso no log.
+O título da seção é comparado sem maiúsculas, acentos nem plural: "Saladas", "SALADA" e "Pratos Principais" são
+seções conhecidas. O editor de cardápio do admin aceita os mesmos títulos.
 
 Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`):
 - Títulos de seção com espaço não separável (NBSP), espaço ou `:` sobrando ("Opção ", "Salada:"),
@@ -359,7 +361,7 @@ Status de uma review: `valid` (padrão), `pending` (relatou diferença), `invali
 - Senhas com bcrypt de custo 12, entre 10 caracteres e **72 bytes** (acima disso o bcrypt cortaria a senha sem avisar,
   então ela é recusada). Um hash com custo menor é refeito no próximo login. Login com usuário inexistente gasta o mesmo
   tempo de um bcrypt real, para não revelar quais usuários existem. O username é normalizado para minúsculas antes de validar.
-- Cabeçalhos: CSP restritiva (self + CDN do HTMX com SRI), `Referrer-Policy`, `X-Frame-Options: DENY`.
+- Cabeçalhos: CSP restritiva (self + CDN do HTMX com SRI; estilos e fontes só do próprio site, §11.1), `Referrer-Policy`, `X-Frame-Options: DENY`.
   - HTMX 2.0.11 do jsDelivr, com SRI; a CSP libera só aquele arquivo. Sem script nem estilo inline: o HTMX roda com
     `includeIndicatorStyles` e `allowEval` desligados.
 - Container: usuário não-root, sistema de arquivos somente leitura, escrita só em `/data`.
@@ -411,20 +413,37 @@ scrape_runs(id, started_at, finished_at, source, url, status, error, versions_cr
 ## 9. Estrutura do projeto
 
 ```
-cmd/ruboxd/            main: serve, migrate, createadmin, scrape-once
-internal/config/       variáveis de ambiente
-internal/db/           migrations/*.sql, queries/*.sql, código gerado pelo sqlc
-internal/scraper/      rss, html, parse, normalize, cliente HTTP
-internal/menus/        versionamento do cardápio no banco
-internal/importer/     agendador: scraper → menus, registra scrape_runs
-internal/auth/         sessões, senhas, CSRF, rate limit
-internal/accounts/     contas no banco (criar admin, buscar usuário)
+cmd/ruboxd/            binário único; comandos (ruboxd help lista):
+                         serve (padrão), migrate, createadmin <usuario>, scrape-once,
+                         backup <arquivo>, resetlink <usuario>, healthcheck
+internal/config/       configuração a partir das variáveis de ambiente (§10)
+internal/clock/        interface Clock, para não chamar time.Now na lógica
+internal/db/           abre o SQLite e aplica as migrations embutidas;
+                         migrations/*.sql (goose), queries/*.sql, dbq/ (gerado pelo sqlc)
+internal/scraper/      lê o cardápio do site do RU: cliente HTTP, RSS, HTML, parse, normalize
+internal/menus/        versões do cardápio no banco (§3.4) e junção de pratos (§3.5)
+internal/importer/     agendador: scraper → menus, registra scrape_runs (ADR 0003)
+internal/meals/        quando cada refeição abre para reviews, em America/Sao_Paulo
+internal/auth/         regras de conta: usuário e senha, bcrypt, sessões, CSRF, limite de tentativas
+internal/accounts/     contas no banco: admin, convites, cadastro, login, troca de senha, banimento
+internal/reviews/      reviews: notas, o que foi servido, fotos, acompanhantes, curtidas,
+                         pendentes e moderação
+internal/today/        dados da página Hoje
+internal/profile/      dados da página Perfil
+internal/stats/        estatísticas (§5): visão geral, ranking e página de prato
+internal/photos/       valida o upload e gera o JPEG e a miniatura (§6)
 internal/storage/      interface Storage + implementação em disco
-internal/photos/       validação e processamento
-internal/web/          handlers, templates/, static/
-docs/
+internal/backup/       cópia do banco com VACUUM INTO, automática no serve ou pelo comando backup
+internal/web/          servidor HTTP: handlers, middlewares (sessão, CSRF, limite do corpo),
+                         gráficos SVG, templates/, static/
+docs/                  SPEC.md, deploy.md, adr/ (decisões), design/ (tokens.css e mockups)
+tools/                 módulo Go à parte só para o sqlc (make generate, make check)
+.github/workflows/     CI: roda make check em todo PR e em todo push na main
+Makefile               alvos principais: check, generate, build, run
+sqlc.yaml
 Dockerfile
 docker-compose.yml
+.env.example           nomes das variáveis de ambiente, com valores de exemplo
 ```
 
 ## 10. Configuração (env)
@@ -449,7 +468,10 @@ o CSS da aplicação usa só esses tokens, nunca cores soltas.
 - Tipografia:
   - **Fraunces** (serifa) para títulos, nomes de pratos e números de nota;
   - **Work Sans** para o resto;
-  - as duas pelo Google Fonts.
+  - as duas servidas pelo próprio site (`internal/web/static/fonts/`, WOFF2 variável, subset latin, licença SIL OFL 1.1
+    ao lado dos arquivos), com `font-display: swap`. Nada de Google Fonts em produção: o navegador do visitante não faz
+    requisição a terceiros para carregar as fontes, e a CSP só libera `'self'` em `font-src` e `style-src`. Os mockups
+    em `docs/design/` ainda usam o Google Fonts, por serem só referência visual.
 - Rótulos de componente ("SALADA", "PRATO PRINCIPAL") em maiúsculas, 11px, `letter-spacing: 1.5px`, cor `--muted`.
 - Sem gradientes, sem emoji e sem sombras pesadas. Ícones em traço (stroke 2px).
 
@@ -478,6 +500,8 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
 ### 11.2 Componentes
 - **Item do cardápio**: rótulo do componente em cima; embaixo, nome do prato (Fraunces 17px), um pontilhado
   que preenche a linha e a média do prato em `--accent`. As tags dietéticas ficam numa linha abaixo, em itálico, com `--tag-veg`.
+  A média é a mesma da tela Pratos e da página do prato (§5): a das notas prato a prato daquele prato **naquele
+  componente**, em qualquer refeição, e só a partir de N notas. Abaixo de N, no lugar da média aparece "–".
 - **Nota (entrada)**: 5 estrelas, cada uma com duas áreas de toque (metade esquerda = x,5 e metade direita = x,0).
   - Nota geral: estrelas de 44px com o número grande ao lado ou em cima.
   - Avaliação rápida: estrelas de 22–24px numa linha por componente, com área de toque de 44px de altura e 24px de largura por meia estrela (WCAG 2.2 2.5.8). Para isso, cada estrela fica na junção de dois alvos de 24px, e o vão entre as estrelas fica maior que na nota geral (decisão da #72). Para limpar, a linha tem a opção "Sem nota" no fim, que funciona sem JavaScript (decisão da #58).
@@ -536,4 +560,5 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
       na semana do dia mostrado (segunda até o dia), com pelo menos N notas, com barra e link para a página do prato.
       Só aparece no desktop.
   - **Avaliar**: duas colunas. À esquerda, versão, nota geral e prato a prato. À direita, companhia, comentário, fotos e o botão de enviar.
+  - **Telas de uma coluna estreita** (admin, perfil, página do prato, estatísticas): a coluna fica centralizada na largura do cabeçalho e do rodapé, sem layout lado a lado.
 - Entre os dois tamanhos, o layout quebra para uma coluna com `flex-wrap`/`auto-fit`, sem scroll horizontal.

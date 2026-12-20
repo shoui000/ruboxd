@@ -67,6 +67,40 @@ func TestParseDayPage(t *testing.T) {
 				}},
 			},
 		},
+		{
+			// Lunch uses the plural "Saladas", dinner the singular "Salada" (#153).
+			file: "cardapio-2026-12-16.html",
+			want: []Menu{
+				{Date: "2026-12-16", Kind: Desjejum, Items: []Item{
+					item("pao", "Pão Doce (contém glúten)"),
+					item("complemento", "Margarina com Sal"),
+					item("bebida", "Café"),
+					item("bebida", "Café com Leite Integral (contém lactose)"),
+					item("suco", "Goiaba"),
+					item("fruta", "Abacaxi"),
+				}},
+				{Date: "2026-12-16", Kind: Almoco, Items: []Item{
+					item("salada", "Chicória"),
+					item("salada", "Chuchu Cozido"),
+					item("prato_principal", "Almôndega ao Molho (contém glúten / não contém lactose)"),
+					item("opcao", "Almôndega de Soja (contém glúten / não contém lactose)***"),
+					item("acompanhamento", arroz),
+					item("guarnicao", "Virado de Couve (não contém glúten / não contém lactose)***"),
+					item("sobremesa", "Laranja"),
+					item("suco", "Abacaxi"),
+				}},
+				{Date: "2026-12-16", Kind: Jantar, Items: []Item{
+					item("salada", "Feijão Branco"),
+					item("salada", "Pepino"),
+					item("prato_principal", "Fricassê de Frango (contém glúten / contém lactose)"),
+					item("opcao", "Hambúrguer de Soja (contém glúten / não contém lactose)***"),
+					item("acompanhamento", arroz),
+					item("guarnicao", "Patata Palha (não contém glúten / não contém lactose)***"),
+					item("sobremesa", "Maça ou Pé de Moleque"),
+					item("suco", "Caju"),
+				}},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
@@ -229,6 +263,42 @@ func TestParseBody(t *testing.T) {
 			}
 			if diff := cmp.Diff(tt.wantUnknown, unknown); diff != "" {
 				t.Errorf("unknown (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestComponentOf(t *testing.T) {
+	tests := []struct {
+		title  string
+		want   string
+		wantOK bool
+	}{
+		{"Salada", "salada", true},
+		{"Saladas", "salada", true}, // #153
+		{"SALADAS", "salada", true},
+		{"Prato principal", "prato_principal", true},
+		{"Pratos Principais", "prato_principal", true},
+		{"OPÇÃO", "opcao", true},
+		{"Opções", "opcao", true},
+		{"Guarnições", "guarnicao", true},
+		{"Pães", "pao", true},
+		{"Sobremesas", "sobremesa", true},
+		{"Bebidas", "bebida", true},
+		{"Sucos", "suco", true},
+		{"Frutas", "fruta", true},
+		{"Complementos", "complemento", true},
+		{"Acompanhamentos", "acompanhamento", true},
+		{"Lanches", "", false},
+		{"Opções veganas", "", false},
+		{"s", "", false},
+		{"", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.title, func(t *testing.T) {
+			got, ok := ComponentOf(tt.title)
+			if got != tt.want || ok != tt.wantOK {
+				t.Errorf("ComponentOf(%q) = %q, %v; want %q, %v", tt.title, got, ok, tt.want, tt.wantOK)
 			}
 		})
 	}
