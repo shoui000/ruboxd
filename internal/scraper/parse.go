@@ -53,11 +53,34 @@ var components = map[string]string{
 	"sobremesa":       "sobremesa",
 }
 
-// ComponentOf maps a section title ("Prato principal", "OPÇÃO") to its
-// component; ok is false for an unknown title.
+// ComponentOf maps a section title ("Prato principal", "OPÇÃO", "Saladas")
+// to its component; ok is false for an unknown title. Case, accents and the
+// plural do not matter: the site writes both "Salada" and "Saladas".
 func ComponentOf(title string) (component string, ok bool) {
-	component, ok = components[NormKey(title)]
+	key := NormKey(title)
+	if component, ok = components[key]; ok {
+		return component, true
+	}
+	component, ok = components[singularKey(key)]
 	return component, ok
+}
+
+// singularKey turns each word of a folded key into its Portuguese singular
+// ("pratos principais" -> "prato principal", "guarnicoes" -> "guarnicao").
+// The rules are crude, so the result is only looked up in components.
+func singularKey(key string) string {
+	words := strings.Fields(key)
+	for i, w := range words {
+		switch {
+		case strings.HasSuffix(w, "oes"), strings.HasSuffix(w, "aes"):
+			words[i] = w[:len(w)-3] + "ao"
+		case strings.HasSuffix(w, "ais"):
+			words[i] = w[:len(w)-3] + "al"
+		case len(w) > 1 && strings.HasSuffix(w, "s"):
+			words[i] = w[:len(w)-1]
+		}
+	}
+	return strings.Join(words, " ")
 }
 
 // IsComponent tells whether c is a known component of the schema ("outro",
@@ -120,8 +143,7 @@ func bodyLines(sel *goquery.Selection) []bodyLine {
 // sectionComponent maps a section title ("Salada:", "Prato Principal") to
 // its component.
 func sectionComponent(title string) (string, bool) {
-	c, ok := components[NormKey(strings.TrimRight(title, ": "))]
-	return c, ok
+	return ComponentOf(strings.TrimRight(title, ": "))
 }
 
 // ParseBody reads the body of one meal: <p><strong>Section</strong></p>
