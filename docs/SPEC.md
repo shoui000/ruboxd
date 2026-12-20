@@ -411,20 +411,37 @@ scrape_runs(id, started_at, finished_at, source, url, status, error, versions_cr
 ## 9. Estrutura do projeto
 
 ```
-cmd/ruboxd/            main: serve, migrate, createadmin, scrape-once
-internal/config/       variáveis de ambiente
-internal/db/           migrations/*.sql, queries/*.sql, código gerado pelo sqlc
-internal/scraper/      rss, html, parse, normalize, cliente HTTP
-internal/menus/        versionamento do cardápio no banco
-internal/importer/     agendador: scraper → menus, registra scrape_runs
-internal/auth/         sessões, senhas, CSRF, rate limit
-internal/accounts/     contas no banco (criar admin, buscar usuário)
+cmd/ruboxd/            binário único; comandos (ruboxd help lista):
+                         serve (padrão), migrate, createadmin <usuario>, scrape-once,
+                         backup <arquivo>, resetlink <usuario>, healthcheck
+internal/config/       configuração a partir das variáveis de ambiente (§10)
+internal/clock/        interface Clock, para não chamar time.Now na lógica
+internal/db/           abre o SQLite e aplica as migrations embutidas;
+                         migrations/*.sql (goose), queries/*.sql, dbq/ (gerado pelo sqlc)
+internal/scraper/      lê o cardápio do site do RU: cliente HTTP, RSS, HTML, parse, normalize
+internal/menus/        versões do cardápio no banco (§3.4) e junção de pratos (§3.5)
+internal/importer/     agendador: scraper → menus, registra scrape_runs (ADR 0003)
+internal/meals/        quando cada refeição abre para reviews, em America/Sao_Paulo
+internal/auth/         regras de conta: usuário e senha, bcrypt, sessões, CSRF, limite de tentativas
+internal/accounts/     contas no banco: admin, convites, cadastro, login, troca de senha, banimento
+internal/reviews/      reviews: notas, o que foi servido, fotos, acompanhantes, curtidas,
+                         pendentes e moderação
+internal/today/        dados da página Hoje
+internal/profile/      dados da página Perfil
+internal/stats/        estatísticas (§5): visão geral, ranking e página de prato
+internal/photos/       valida o upload e gera o JPEG e a miniatura (§6)
 internal/storage/      interface Storage + implementação em disco
-internal/photos/       validação e processamento
-internal/web/          handlers, templates/, static/
-docs/
+internal/backup/       cópia do banco com VACUUM INTO, automática no serve ou pelo comando backup
+internal/web/          servidor HTTP: handlers, middlewares (sessão, CSRF, limite do corpo),
+                         gráficos SVG, templates/, static/
+docs/                  SPEC.md, deploy.md, adr/ (decisões), design/ (tokens.css e mockups)
+tools/                 módulo Go à parte só para o sqlc (make generate, make check)
+.github/workflows/     CI: roda make check em todo PR e em todo push na main
+Makefile               alvos principais: check, generate, build, run
+sqlc.yaml
 Dockerfile
 docker-compose.yml
+.env.example           nomes das variáveis de ambiente, com valores de exemplo
 ```
 
 ## 10. Configuração (env)
