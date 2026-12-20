@@ -463,7 +463,10 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 /* Avaliar (mockup B-avaliar). */
 .form-head { display: flex; align-items: center; gap: 12px; }
 .form-head h1 { margin: 0; }
-.versions { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.review-layout { margin-top: 16px; }
+.review-form, .review-main, .review-side { display: flex; flex-direction: column; gap: 12px; }
+.review-form { margin: 0; }
+.versions { display: flex; flex-direction: column; gap: 8px; }
 .versions .section-label { margin: 0 0 4px; }
 .version { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: var(--ink); text-decoration: none; }
 .version > span:last-child { display: flex; flex-direction: column; font-size: var(--fs-small); }
@@ -471,7 +474,6 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .version-dot { flex: none; width: 18px; height: 18px; border-radius: var(--radius-pill); border: 2px solid var(--star-empty); }
 .version.is-selected { border: 2px solid var(--accent); }
 .version.is-selected .version-dot { border: 6px solid var(--accent); }
-.review-form { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
 .dishes h2 { margin: 0 0 8px; font-size: var(--fs-h2); }
 .dish-rating { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px dotted var(--dot); }
 .dish-rating:first-of-type { border-top: 0; }
@@ -484,6 +486,40 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   color: var(--ink);
   font: 400 var(--fs-body)/1.5 var(--font-body);
   resize: vertical;
+}
+
+/*
+ * Avaliar no desktop: duas colunas (SPEC §11.3, mockups B-desktop-avaliar*).
+ * À esquerda, versão, nota geral e prato a prato; à direita, companhia,
+ * comentário, enviar e fotos. As fotos ficam fora do formulário (têm os
+ * próprios forms), então o form vira subgrid das duas linhas da grade: a
+ * coluna da esquerda ocupa as duas e as fotos entram logo abaixo da direita.
+ * A ordem do HTML continua a do celular.
+ */
+@media (min-width: 960px) {
+  .review-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-rows: auto 1fr;
+    gap: 20px 24px;
+    margin-top: 24px;
+  }
+  .review-form {
+    grid-column: 1 / -1;
+    grid-row: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    gap: normal; /* o subgrid usa os espaços de .review-layout */
+  }
+  .review-main { grid-column: 1; grid-row: 1 / -1; min-width: 0; gap: 20px; }
+  .review-side { grid-column: 2; grid-row: 1; min-width: 0; gap: 20px; }
+  .review-layout > .photos { grid-column: 2; grid-row: 2; align-self: start; margin-top: 0; }
+  .versions { flex-flow: row wrap; }
+  .versions .section-label { flex-basis: 100%; }
+  .version { flex: 1 1 220px; }
+  .dish-rating { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .dish-rating > div:first-child { flex: 1 1 12rem; min-width: 0; }
 }
 
 /* "Na fila disseram…" (mockup B-hoje). */
@@ -835,7 +871,7 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .more-link a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--muted); }
 
 /* "Comeu algo diferente" (SPEC §11: link discreto e lista compacta com borda à esquerda) */
-.report-toggle { margin: 10px 0 0; }
+.report-toggle { margin: 0; }
 .report-toggle a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--muted); font-size: 14px; text-underline-offset: 3px; }
 .report { margin: 0; padding: 4px 0 4px 14px; border: 0; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .report legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; }

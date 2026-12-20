@@ -268,3 +268,46 @@ func TestFormRating(t *testing.T) {
 		}
 	}
 }
+
+// The desktop layout (SPEC §11.3) splits the page in two columns with CSS
+// only: the HTML keeps the mobile reading order, the review form holds both
+// columns, and the photos section, with its own forms, stays outside it.
+func TestReviewPageLayout(t *testing.T) {
+	f, _, leo := moderationSetup(t)
+	if rec := f.postPhoto(t, leo, "1", pngBytes(t), true); rec.Code != http.StatusSeeOther {
+		t.Fatalf("upload = %d", rec.Code)
+	}
+	body := f.get(t, leo, "/avaliar/1").Body.String()
+
+	order := []string{
+		`<div class="review-layout">`,
+		`<form class="review-form" method="post" action="/avaliar/1">`,
+		`<div class="review-main">`,
+		`<nav class="versions"`,
+		`<p class="report-toggle">`,
+		`<section class="card overall">`,
+		`<section class="card dishes">`,
+		`<div class="review-side">`,
+		`<fieldset class="card companions">`,
+		`name="comentario"`,
+		`Atualizar avaliação</button>`,
+		`</form>`,
+		`<section class="card photos" id="fotos"`,
+		`action="/fotos/`,
+		`action="/avaliar/1/fotos"`,
+	}
+	last := -1
+	for _, want := range order {
+		i := strings.Index(body[last+1:], want)
+		if i < 0 {
+			t.Fatalf("after byte %d, the page lacks %q", last, want)
+		}
+		last += 1 + i
+	}
+	// No form nests in the review form: its first </form> closes it.
+	start := strings.Index(body, `<form class="review-form"`)
+	end := start + strings.Index(body[start:], `</form>`)
+	if strings.Contains(body[start+1:end], "<form") {
+		t.Error("a form is nested in the review form")
+	}
+}
