@@ -418,6 +418,13 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .meal-tabs a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom: 3px solid var(--accent); }
 .meal { display: none; margin-top: 16px; }
 .meal.is-selected { display: block; }
+/* Desktop-only parts of the Today page: the day buttons, the opening time
+ * on each card and the single "Na fila disseram…" heading over the
+ * reviews of the three meals. */
+.day-pick { display: flex; align-items: center; gap: 12px; }
+.week-days, .menu-time, .day-reviews-title, .day-reviews-empty, .meal-reviews-meal { display: none; }
+.meal-reviews { display: none; }
+.meal-reviews.is-selected { display: block; }
 .menu { display: flex; flex-direction: column; gap: 4px; }
 .menu-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .menu-head h2 { margin: 0; font-weight: 700; font-size: 24px; }
@@ -892,10 +899,75 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .btn-plain { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .btn-plain:hover { background: var(--paper); }
 
-/* Destaques da semana na tela Hoje: só no desktop (SPEC §11.3, mockup B-desktop-hoje) */
+/* Hoje no desktop (SPEC §11.3, mockup B-desktop-hoje): botões dos dias no
+ * topo, os três cardápios lado a lado com a média e o "Avaliar" no rodapé
+ * do card e, embaixo, as avaliações com os Destaques da semana ao lado
+ * (que só aparecem no desktop). */
 .week-top { display: none; }
 @media (min-width: 960px) {
-  .week-top { display: flex; flex-direction: column; gap: 4px; max-width: 380px; margin-top: 24px; padding: 20px; }
+  .day-head { flex-wrap: wrap; gap: 16px; }
+  .day-pick { flex-wrap: wrap; justify-content: flex-end; }
+  .week-days { display: flex; flex-wrap: wrap; gap: 6px; }
+  .week-days a {
+    min-width: 56px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--ink);
+    text-align: center;
+    text-decoration: none;
+  }
+  .week-days a[aria-current="date"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .week-day-name { display: block; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .week-day-num { display: block; font: 400 22px/1.2 var(--font-display); }
+
+  /* Overrides the 3-column grid of the shared desktop block: auto-fit keeps
+   * one column per card down to 960px and wraps between sizes (§11.3). */
+  .meals { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 24px; }
+  .meals .meal {
+    margin-top: 0;
+    padding: 22px 22px 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .meals .menu { padding: 0; border: 0; border-radius: 0; background: none; }
+  .meals .menu-head { flex-wrap: wrap; }
+  .meals .menu-head h2 { font-size: 26px; }
+  .meals .menu-time { display: inline; font-size: var(--fs-small); color: var(--muted); }
+  .meals .changed { order: 3; flex-basis: 100%; }
+  .meals .menu .rule { margin: 10px 0 4px; }
+  .meals .score {
+    margin-top: 12px;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+  }
+  .meals .score-number { font-size: 36px; color: var(--accent); }
+  .meals .score-action { padding: 0 18px; background: var(--accent); color: var(--on-accent); }
+  .meals .score-action.is-closed { background: none; border-color: var(--line); color: var(--muted); font-size: 14px; }
+
+  .day-below { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px; margin-top: 32px; }
+  .day-reviews { flex: 999 1 560px; min-width: 0; }
+  .day-reviews-title { display: block; margin: 0 0 12px; font-size: 26px; }
+  .day-reviews-empty { display: block; margin: 0; }
+  .meal-reviews, .meal-reviews.is-selected { display: block; }
+  .meal-reviews + .meal-reviews { margin-top: 20px; }
+  .meal-reviews-title { display: none; }
+  .meal-reviews-meal {
+    display: block;
+    margin: 0;
+    font: 400 var(--fs-label) var(--font-body);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .day-reviews .review { padding: 14px 0; }
+
+  .week-top { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 20px; }
   .week-top h2 { margin: 0; font-size: var(--fs-h2); }
   .week-top > p { margin: 0 0 8px; }
   .week-top-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; color: var(--ink); text-decoration: none; }
