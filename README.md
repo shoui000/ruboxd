@@ -58,6 +58,7 @@ Sem Docker, com Go 1.27:
 ```sh
 make run     # compila e sobe em :8080, dados em ./data
 make check   # gofmt, go mod tidy, go vet, staticcheck, sqlc diff, testes com -race
+make vuln    # govulncheck: vulnerabilidades conhecidas que o código alcança (precisa de rede)
 ```
 
 Se o seu Go for mais antigo (ex.: o do Fedora), rode `go env -w GOTOOLCHAIN=auto` uma vez:
@@ -77,3 +78,7 @@ Para pôr no ar (HTTPS, backup, atualização), veja [`docs/deploy.md`](docs/dep
 
 [GNU AGPL-3.0](LICENSE). Quem rodar uma versão modificada deste site para outras pessoas precisa
 disponibilizar o código-fonte dessa versão aos usuários.
+
+As fontes [Fraunces](https://github.com/undercasetype/Fraunces) e [Work Sans](https://github.com/weiweihuanghuang/Work-Sans),
+servidas pelo próprio site, são distribuídas sob a SIL Open Font License 1.1
+(veja [`internal/web/static/fonts/`](internal/web/static/fonts/)).

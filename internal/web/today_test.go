@@ -39,7 +39,7 @@ func TestTodayPage(t *testing.T) {
 		"terça-feira", "1 dez.", "1 de dezembro",
 		`refeicao=almoco" aria-current="page">Almoço</a>`,
 		"alterado 11:20",
-		"Frango grelhado", `aria-label="média 4,0">4,0</span>`, `<span class="tag">sem lactose</span>`,
+		"Frango grelhado", `<span class="tag">sem lactose</span>`,
 		"média de 1 avaliação", "você deu 3,5", `<a class="score-action" href="/avaliar/1">Editar</a>`,
 		"Na fila disseram…", "<strong>ana.l</strong>", "★ 3,5",
 		"Não haverá jantar hoje.", "abre às 17:00",
@@ -74,6 +74,21 @@ func TestTodayPage(t *testing.T) {
 	}
 	if !strings.Contains(body, "O cardápio ainda não foi publicado.") {
 		t.Error("the empty breakfast has no message")
+	}
+
+	// Frango has 1 dish rating, below N (3): no average, as on Pratos.
+	frango := regexp.MustCompile(`Frango grelhado</span>\s*<span class="leader" aria-hidden="true"></span><span class="avg[^"]*" aria-label="([^"]+)">`)
+	if m := frango.FindStringSubmatch(body); m == nil || m[1] != "sem média" {
+		t.Errorf("frango below N = %v, want no average", m)
+	}
+	// With 3 ratings in prato_principal it shows the average (8+10+6)/3.
+	at := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
+	f.exec(`INSERT INTO users (id, username, password_hash, role, created_at) VALUES (50, 'bia_m', 'x', 'user', ?), (51, 'caio.r', 'x', 'user', ?)`, at, at)
+	f.exec(`INSERT INTO reviews (id, user_id, meal_id, menu_version_id, rating_x2, created_at, updated_at) VALUES (50, 50, 1, 2, 10, ?, ?), (51, 51, 1, 2, 4, ?, ?)`, at, at, at, at)
+	f.exec(`INSERT INTO review_item_ratings (review_id, component, dish_id, rating_x2) VALUES (50, 'prato_principal', 1, 10), (51, 'prato_principal', 1, 6)`)
+	body = html.UnescapeString(f.get(t, cookie, "/").Body.String())
+	if m := frango.FindStringSubmatch(body); m == nil || m[1] != "média 4,0" {
+		t.Errorf("frango with N ratings = %v, want média 4,0", m)
 	}
 }
 

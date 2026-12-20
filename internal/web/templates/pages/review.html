@@ -7,6 +7,13 @@
     <h1>Como foi?</h1>
   </div>
 </div>
+{{- /* Two columns on desktop (SPEC §11.3): ratings on the left; companions,
+comment, submit and photos on the right. The DOM order is the mobile order.
+The photos section stays out of the review form (its own forms cannot nest),
+so it is a sibling that the grid places under the right column. */}}
+<div class="review-layout">
+<form class="review-form" method="post" action="/avaliar/{{.MealID}}">
+<div class="review-main">
 {{- with .Versions}}
 <nav class="versions" aria-label="Qual cardápio você comeu?">
   <h2 class="section-label">Qual cardápio você comeu?</h2>
@@ -23,7 +30,6 @@
 {{- else}}
 <p class="report-toggle"><a href="{{.DifferentHref}}">Comeu algo diferente {{if .Versions}}das versões acima{{else}}do cardápio{{end}}?</a></p>
 {{- end}}
-<form class="review-form" method="post" action="/avaliar/{{.MealID}}">
   {{- with .Error}}
   <div class="form-error" role="alert"><span>{{.}}</span></div>
   {{- end}}
@@ -54,6 +60,8 @@
     {{- end}}
   </section>
   {{- end}}
+</div>
+<div class="review-side">
   <fieldset class="card companions">
     <legend class="label">{{.CompanionsLabel}} (opcional)</legend>
     <div class="chips">
@@ -76,6 +84,7 @@
     <textarea name="comentario" rows="4" maxlength="2000">{{.Comment}}</textarea>
   </label>
   <button class="btn btn-block" type="submit">{{if .Different}}Enviar para revisão{{else if .Editing}}Atualizar avaliação{{else}}Enviar avaliação{{end}}</button>
+</div>
 </form>
 {{- if .PhotosOn}}
 <section class="card photos" id="fotos" aria-labelledby="fotos-titulo">
@@ -111,5 +120,6 @@
   {{- end}}
 </section>
 {{- end}}
+</div>
 {{- end}}
 {{end}}

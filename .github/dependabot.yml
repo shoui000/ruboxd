@@ -1,0 +1,30 @@
+# Opens pull requests when a dependency, a GitHub Action or a base image of
+# the Dockerfile has a new version. Security updates come regardless of the
+# schedule once "Dependabot security updates" is on in the repository
+# settings. A new Go patch shows up here as a bump of golang:X.Y.Z in the
+# Dockerfile; the "go" line of go.mod and tools/go.mod is updated by hand in
+# the same PR (see docs/deploy.md).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories:
+      - /
+      - /tools
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(docker)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci(deps)

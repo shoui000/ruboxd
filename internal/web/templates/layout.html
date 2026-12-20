@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>{{if .Title}}{{.Title}} · {{end}}ruboxd</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400;1,9..144,700&family=Work+Sans:wght@400;500;600&display=swap">
+{{- /* Same URLs as the @font-face in app.css, so the preload is reused. */}}
+<link rel="preload" href="{{static "fonts/work-sans-latin-wght-normal.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{static "fonts/fraunces-latin-opsz-normal.woff2"}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{static "tokens.css"}}">
 <link rel="stylesheet" href="{{static "app.css"}}">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true}'>

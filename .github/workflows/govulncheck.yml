@@ -1,0 +1,44 @@
+name: govulncheck
+
+# Fails when the code calls a known vulnerability in the Go standard library
+# or in a dependency. It runs with the Go version from go.mod (the same one
+# the Dockerfile builds with), not the newest patch: when a new Go patch
+# fixes a vulnerability that the code reaches, this job is what goes red.
+#
+# The weekly run catches vulnerabilities published while nobody pushes.
+# GitHub notifies about failed scheduled runs the person who last changed
+# the cron line below. In a public repository GitHub turns scheduled runs
+# off after 60 days without activity; turn them back on in the Actions tab.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * 1" # Mondays, 09:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: govulncheck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      - name: make vuln
+        run: make vuln
