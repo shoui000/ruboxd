@@ -555,4 +555,5 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
       na semana do dia mostrado (segunda até o dia), com pelo menos N notas, com barra e link para a página do prato.
       Só aparece no desktop.
   - **Avaliar**: duas colunas. À esquerda, versão, nota geral e prato a prato. À direita, companhia, comentário, fotos e o botão de enviar.
+  - **Telas de uma coluna estreita** (admin, perfil, página do prato, estatísticas): a coluna fica centralizada na largura do cabeçalho e do rodapé, sem layout lado a lado.
 - Entre os dois tamanhos, o layout quebra para uma coluna com `flex-wrap`/`auto-fit`, sem scroll horizontal.

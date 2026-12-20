@@ -98,3 +98,24 @@ func TestAssetsURL(t *testing.T) {
 		t.Error("url accepted an unknown file")
 	}
 }
+
+// Pages whose single column is narrower than the container center it, so it
+// lines up with the header and footer on desktop (SPEC §11.3, #157).
+func TestNarrowColumnsAreCentered(t *testing.T) {
+	css, err := staticFS.ReadFile("static/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, selector := range []string{".admin", ".profile", ".dish-page", ".stats-page"} {
+		t.Run(selector, func(t *testing.T) {
+			m := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(selector) + ` \{([^}]*)\}`).FindSubmatch(css)
+			if m == nil {
+				t.Fatalf("app.css has no %s rule", selector)
+			}
+			body := string(m[1])
+			if !strings.Contains(body, "max-width:") || !strings.Contains(body, "margin-inline: auto;") {
+				t.Errorf("%s { %s } is not a centered narrow column", selector, strings.TrimSpace(body))
+			}
+		})
+	}
+}
