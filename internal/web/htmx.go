@@ -14,12 +14,13 @@ const (
 )
 
 // contentSecurityPolicy allows scripts only from this site and the exact
-// HTMX file, styles from this site and Google Fonts (SPEC §7). No inline
-// script or style: htmx is configured not to inject its indicator styles
-// nor to eval.
+// HTMX file, styles and fonts only from this site (SPEC §7, §11.1: the fonts
+// are served from static/fonts, so no visitor request goes to Google). No
+// inline script or style: htmx is configured not to inject its indicator
+// styles nor to eval.
 const contentSecurityPolicy = "default-src 'self'; " +
 	"script-src 'self' " + htmxSrc + "; " +
 	"img-src 'self' data:; " +
-	"style-src 'self' https://fonts.googleapis.com; " +
-	"font-src https://fonts.gstatic.com; " +
+	"style-src 'self'; " +
+	"font-src 'self'; " +
 	"frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
