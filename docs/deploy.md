@@ -5,8 +5,9 @@ arquivos somente leitura; tudo que muda fica no volume `/data`.
 
 > Testado em 1º/12/2026 com Docker 29.9 e Compose 5.8, num repositório recém-clonado: subir, `createadmin`, login,
 > `.env`, Caddy (no servidor e em container), `RUBOXD_TRUSTED_PROXIES` e o backup completo com restauração. As cópias
-> automáticas e o `ruboxd backup` vieram depois desse teste e só têm testes automatizados. Ainda não rodou num
-> servidor de produção com domínio e HTTPS de verdade. Se algo não funcionar como descrito, abra uma issue.
+> automáticas, o `ruboxd backup` e a restauração de uma cópia foram testados em 20/12/2026, com Docker 29.10 e
+> Compose 5.8. Ainda não rodou num servidor de produção com domínio e HTTPS de verdade. Se algo não funcionar como
+> descrito, abra uma issue.
 
 ## O que precisa
 
@@ -156,6 +157,82 @@ docker compose exec ruboxd /ruboxd backup /data/backups/manual-$(date +%F).db
 ```
 
 As cópias com outro nome, como essa, não entram na rotação: apague-as quando não servirem mais.
+
+#### Restaurar uma cópia
+
+Isto troca o banco pelo da cópia: o que foi feito depois dela (contas, avaliações, convites) se perde. Com o app
+**parado**, o banco atual (com o `-wal` e o `-shm`, se houver) vai para uma pasta `antes-da-restauracao-<data>` no
+volume, a cópia vira o `ruboxd.db` e o dono passa a ser o usuário do app (uid 65532). Troque `ruboxd_ruboxd-data` pelo
+nome do volume (veja `docker volume ls`) e o nome do arquivo pelo da cópia:
+
+```sh
+docker compose stop ruboxd
+docker run --rm -v ruboxd_ruboxd-data:/data alpine sh -c '
+  set -e
+  copia=/data/backups/ruboxd-AAAAMMDDTHHMMSSZ.db
+  test "$(head -c 15 "$copia")" = "SQLite format 3" || { echo "não é um banco SQLite: $copia" >&2; exit 1; }
+  cd /data
+  antes=antes-da-restauracao-$(date -u +%Y%m%dT%H%M%SZ)
+  mkdir "$antes"
+  if ls ruboxd.db* >/dev/null 2>&1; then mv ruboxd.db* "$antes"/; fi
+  cp "$copia" ruboxd.db
+  chown 65532:65532 ruboxd.db "$antes"
+  chmod 600 ruboxd.db
+  ls -ln /data'
+docker compose start ruboxd
+```
+
+Para uma cópia trazida de fora do servidor (por exemplo, a que o `docker compose cp` levou), monte a pasta dela e
+aponte `copia` para lá: acrescente `-v "$PWD":/backup:ro` (`:ro,z` com SELinux) ao `docker run` e use
+`copia=/backup/ruboxd-AAAAMMDDTHHMMSSZ.db`. Num servidor novo, suba o app uma vez antes (`docker compose up -d`),
+para o volume ser criado com o dono certo; o banco vazio que ele cria vai para a pasta `antes-da-restauracao-<data>`.
+
+Se o arquivo não existir ou não começar como um banco SQLite, o `docker run` para antes de mexer em qualquer coisa
+(diz `não é um banco SQLite` e não lista o `/data`), e o `start` sobe o app com o banco de antes.
+
+Cuidados:
+
+- **Não pule o `stop`.** Com o app rodando, ele continua gravando no banco antigo, que já está aberto.
+- **O `-wal` e o `-shm` antigos não podem ficar** ao lado da cópia: o SQLite aplicaria a ela o WAL de outro banco.
+  Por isso o `mv ruboxd.db*` leva os três juntos.
+- **O dono tem de ser o uid 65532.** O `cp` dentro do `alpine` cria o arquivo como `root`, e o app, sem root, não
+  conseguiria gravar nele.
+
+Confira se voltou:
+
+```sh
+docker compose ps                      # o STATUS chega a "(healthy)" em até um minuto
+docker compose logs --tail 20 ruboxd   # sem "ruboxd failed"
+```
+
+Se a cópia estiver estragada, o app não consegue abrir o banco e fica reiniciando: o `ps` mostra `Restarting` e o log
+diz o motivo (por exemplo, `file is not a database`). O `/healthz` não lê o banco, então confira também entrando no
+site. Se a cópia for de uma versão mais antiga, o app aplica as migrations novas ao subir.
+
+Deu certo? Apague a pasta quando não precisar mais dela (troque o nome pelo que o `ls -ln` mostrou):
+
+```sh
+docker run --rm -v ruboxd_ruboxd-data:/data alpine rm -r /data/antes-da-restauracao-AAAAMMDDTHHMMSSZ
+```
+
+Deu errado? Ponha o banco de antes de volta:
+
+```sh
+docker compose stop ruboxd
+docker run --rm -v ruboxd_ruboxd-data:/data alpine sh -c '
+  set -e
+  cd /data
+  antes=antes-da-restauracao-AAAAMMDDTHHMMSSZ
+  ls "$antes"/ruboxd.db
+  rm -f ruboxd.db ruboxd.db-wal ruboxd.db-shm
+  mv "$antes"/ruboxd.db* .
+  rmdir "$antes"'
+docker compose start ruboxd
+```
+
+As fotos não entram nas cópias: as enviadas depois da cópia ficam no `uploads/` sem avaliação que as use, e as apagadas
+depois dela aparecem quebradas nas avaliações restauradas. A cópia usada continua em `backups/` e sai da rotação como
+as outras; se ela importa, leve-a para fora antes.
 
 ### Backup completo (com as fotos)
 
