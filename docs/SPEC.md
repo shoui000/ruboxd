@@ -421,7 +421,7 @@ internal/db/           abre o SQLite e aplica as migrations embutidas;
 internal/scraper/      lê o cardápio do site do RU: cliente HTTP, RSS, HTML, parse, normalize
 internal/menus/        versões do cardápio no banco (§3.4) e junção de pratos (§3.5)
 internal/importer/     agendador: scraper → menus, registra scrape_runs (ADR 0003)
-internal/meals/        horários de abertura das refeições, em America/Sao_Paulo
+internal/meals/        quando cada refeição abre para reviews, em America/Sao_Paulo
 internal/auth/         regras de conta: usuário e senha, bcrypt, sessões, CSRF, limite de tentativas
 internal/accounts/     contas no banco: admin, convites, cadastro, login, troca de senha, banimento
 internal/reviews/      reviews: notas, o que foi servido, fotos, acompanhantes, curtidas,
@@ -437,7 +437,7 @@ internal/web/          servidor HTTP: handlers, middlewares (sessão, CSRF, limi
 docs/                  SPEC.md, deploy.md, adr/ (decisões), design/ (tokens.css e mockups)
 tools/                 módulo Go à parte só para o sqlc (make generate, make check)
 .github/workflows/     CI: roda make check em todo PR e em todo push na main
-Makefile               check, generate, build, run
+Makefile               alvos principais: check, generate, build, run
 sqlc.yaml
 Dockerfile
 docker-compose.yml
