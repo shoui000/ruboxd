@@ -117,6 +117,8 @@ seguidas de um `<p>` por prato. Cardápio compartilhado "Goiabeiras e Maruípe".
 - Almoço/Jantar: `salada`, `prato_principal`, `opcao`, `acompanhamento`, `guarnicao`, `sobremesa`, `suco`
 
 Seção desconhecida → salva como `outro` com o título original e gera um aviso no log.
+O título da seção é comparado sem maiúsculas, acentos nem plural: "Saladas", "SALADA" e "Pratos Principais" são
+seções conhecidas. O editor de cardápio do admin aceita os mesmos títulos.
 
 Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`):
 - Títulos de seção com espaço não separável (NBSP), espaço ou `:` sobrando ("Opção ", "Salada:"),

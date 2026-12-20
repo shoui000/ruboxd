@@ -71,6 +71,19 @@ func TestMenuTextRoundTrip(t *testing.T) {
 	}
 }
 
+// An item saved as "outro" before the scraper knew the plural (#153) opens in
+// the editor under its own title, and saving it fixes the component.
+func TestMenuTextPluralSection(t *testing.T) {
+	text := menuText(today.Meal{Items: []today.Item{{Label: "Saladas", Name: "Chicória"}}})
+	if text != "Saladas: Chicória\n" {
+		t.Errorf("menuText = %q", text)
+	}
+	items, err := menuItems(text)
+	if err != nil || len(items) != 1 || items[0].Component != "salada" || items[0].SectionTitle != "" {
+		t.Errorf("menuItems = %+v, %v", items, err)
+	}
+}
+
 func (f loginFixture) postMenu(t *testing.T, cookie *http.Cookie, form url.Values) *httptest.ResponseRecorder {
 	t.Helper()
 	m := regexp.MustCompile(`name="csrf_token" value="([^"]+)"`).FindStringSubmatch(f.get(t, cookie, "/perfil").Body.String())
