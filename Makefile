@@ -1,10 +1,11 @@
-.PHONY: check fmt tidy vet staticcheck sqlc-diff generate test build run
+.PHONY: check fmt tidy vet staticcheck sqlc-diff generate test vuln build run
 
-# sqlc lives in its own module (tools/go.mod) so its large dependency tree
-# does not touch the versions the ruboxd binary is built with.
+# sqlc and govulncheck live in their own module (tools/go.mod) so their
+# dependency trees do not touch the versions the ruboxd binary is built with.
 SQLC := go tool -modfile=tools/go.mod sqlc
+GOVULNCHECK := go tool -modfile=tools/go.mod govulncheck
 
-# Everything CI runs. See AGENTS.md.
+# Everything the "make check" CI job runs. See AGENTS.md.
 check: fmt tidy vet staticcheck sqlc-diff test
 
 fmt:
@@ -31,6 +32,13 @@ generate:
 
 test:
 	go test -race ./...
+
+# Fails if the code calls a known vulnerability in the standard library of
+# the installed Go or in a dependency. Needs network (it downloads the Go
+# vulnerability database), so it is not part of "check"; CI runs it in its
+# own workflow (.github/workflows/govulncheck.yml).
+vuln:
+	$(GOVULNCHECK) ./...
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o bin/ruboxd ./cmd/ruboxd

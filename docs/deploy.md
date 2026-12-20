@@ -197,3 +197,18 @@ docker compose up -d --build
 ```
 
 As migrations novas são aplicadas ao subir. Faça uma cópia antes (`/ruboxd backup`, acima).
+
+### Correções de segurança do Go e das dependências
+
+O repositório avisa quando sai uma correção:
+
+- O workflow `govulncheck` roda o [govulncheck](https://go.dev/doc/tutorial/govulncheck) a cada PR, a cada push na
+  `main` e toda segunda-feira. Ele usa o Go da linha `go` do `go.mod` (o mesmo do `Dockerfile`) e falha quando o código
+  chama uma vulnerabilidade conhecida da biblioteca padrão ou de uma dependência. Localmente: `make vuln` (precisa de
+  rede, para baixar a base de vulnerabilidades).
+- O Dependabot (`.github/dependabot.yml`) abre PRs semanais com as versões novas das dependências Go (raiz e `tools/`),
+  das GitHub Actions e das imagens do `Dockerfile`.
+
+Quando sair uma versão nova do Go (o Dependabot abre o PR trocando `golang:1.27.5` por `golang:1.27.6`, por exemplo),
+suba no mesmo PR a linha `go` do `go.mod` e do `tools/go.mod` para a mesma versão. Assim o CI testa e o govulncheck confere a
+versão com que a imagem é compilada. Depois do merge, atualize o servidor como acima.
