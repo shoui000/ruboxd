@@ -209,8 +209,13 @@ Se a cópia estiver estragada, o app não consegue abrir o banco e fica reinicia
 diz o motivo (por exemplo, `file is not a database`). O `/healthz` não lê o banco, então confira também entrando no
 site. Se a cópia for de uma versão mais antiga, o app aplica as migrations novas ao subir.
 
-Deu certo? Apague a pasta `antes-da-restauracao-<data>` quando não precisar mais dela. Deu errado? Ponha o banco de
-antes de volta (troque o nome da pasta pelo que o `ls -ln` mostrou):
+Deu certo? Apague a pasta quando não precisar mais dela (troque o nome pelo que o `ls -ln` mostrou):
+
+```sh
+docker run --rm -v ruboxd_ruboxd-data:/data alpine rm -r /data/antes-da-restauracao-AAAAMMDDTHHMMSSZ
+```
+
+Deu errado? Ponha o banco de antes de volta:
 
 ```sh
 docker compose stop ruboxd
