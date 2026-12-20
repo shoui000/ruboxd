@@ -55,12 +55,20 @@ func TestStatic(t *testing.T) {
 		path       string
 		wantStatus int
 		wantCache  string
+		wantType   string
 	}{
-		{"/static/tokens.css", http.StatusOK, "public, max-age=300"},
-		{"/static/tokens.css?v=abc", http.StatusOK, "public, max-age=31536000, immutable"},
-		{"/static/", http.StatusNotFound, ""},
-		{"/static/nao-existe.css", http.StatusNotFound, ""},
-		{"/static/../render.go", http.StatusNotFound, ""},
+		{"/static/tokens.css", http.StatusOK, "public, max-age=300", "text/css; charset=utf-8"},
+		{"/static/tokens.css?v=abc", http.StatusOK, "public, max-age=31536000, immutable", "text/css; charset=utf-8"},
+		{"/static/fonts/fraunces-latin-opsz-normal.woff2?v=abc", http.StatusOK, "public, max-age=31536000, immutable", "font/woff2"},
+		{"/static/fonts/fraunces-latin-opsz-italic.woff2", http.StatusOK, "public, max-age=300", "font/woff2"},
+		{"/static/fonts/work-sans-latin-wght-normal.woff2", http.StatusOK, "", "font/woff2"},
+		{"/static/fonts/Fraunces-OFL.txt", http.StatusOK, "", "text/plain; charset=utf-8"},
+		{"/static/fonts/WorkSans-OFL.txt", http.StatusOK, "", "text/plain; charset=utf-8"},
+		{"/static/fonts/nao-existe.woff2", http.StatusNotFound, "", "text/plain; charset=utf-8"},
+		{"/static/fonts/", http.StatusNotFound, "", ""},
+		{"/static/", http.StatusNotFound, "", ""},
+		{"/static/nao-existe.css", http.StatusNotFound, "", ""},
+		{"/static/../render.go", http.StatusNotFound, "", ""},
 	}
 	srv := staticHandler()
 	for _, tt := range tests {
@@ -73,7 +81,75 @@ func TestStatic(t *testing.T) {
 			if tt.wantCache != "" && rec.Header().Get("Cache-Control") != tt.wantCache {
 				t.Errorf("Cache-Control = %q, want %q", rec.Header().Get("Cache-Control"), tt.wantCache)
 			}
+			if tt.wantType != "" && rec.Header().Get("Content-Type") != tt.wantType {
+				t.Errorf("Content-Type = %q, want %q", rec.Header().Get("Content-Type"), tt.wantType)
+			}
 		})
+	}
+}
+
+// Every url() in the CSS points to an embedded file and carries its current
+// hash as ?v=, the same URL assets.url gives the layout's preload: a font
+// replaced without updating app.css would stay cached for a year under the
+// old URL. Every font in static/fonts is used, and its license ships with it.
+func TestCSSURLsAreVersioned(t *testing.T) {
+	a, err := newAssets()
+	if err != nil {
+		t.Fatal(err)
+	}
+	urlRe := regexp.MustCompile(`url\(\s*["']?([^"')]+)["']?\s*\)`)
+	used := map[string]bool{}
+	err = fs.WalkDir(staticFS, "static", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".css") {
+			return err
+		}
+		b, err := staticFS.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		for _, m := range urlRe.FindAllStringSubmatch(string(b), -1) {
+			ref := m[1]
+			if strings.HasPrefix(ref, "data:") {
+				continue
+			}
+			name, _, _ := strings.Cut(ref, "?")
+			want, err := a.url(name)
+			if err != nil {
+				t.Errorf("%s: url(%s) points to a file that is not in static/", p, ref)
+				continue
+			}
+			if "/static/"+ref != want {
+				t.Errorf("%s: url(%s), want url(%s)", p, ref, strings.TrimPrefix(want, "/static/"))
+			}
+			used[name] = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fonts, err := fs.Glob(staticFS, "static/fonts/*.woff2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fonts) == 0 {
+		t.Fatal("no fonts in static/fonts")
+	}
+	for _, f := range fonts {
+		if name := strings.TrimPrefix(f, "static/"); !used[name] {
+			t.Errorf("%s is embedded but no @font-face uses it", name)
+		}
+	}
+	for _, lic := range []string{"static/fonts/Fraunces-OFL.txt", "static/fonts/WorkSans-OFL.txt"} {
+		b, err := staticFS.ReadFile(lic)
+		if err != nil {
+			t.Errorf("font license missing: %v", err)
+			continue
+		}
+		if !bytes.Contains(b, []byte("SIL Open Font License, Version 1.1")) {
+			t.Errorf("%s is not the SIL OFL 1.1", lic)
+		}
 	}
 }
 

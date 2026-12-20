@@ -44,6 +44,55 @@ func TestLayoutLoadsHTMXWithSRI(t *testing.T) {
 	}
 }
 
+// The fonts come from this site, never from Google Fonts (SPEC §11.1): the
+// layout does not reference Google, the CSP would block it anyway, and the
+// fonts the layout preloads are served by /static as font/woff2.
+func TestLayoutServesOwnFonts(t *testing.T) {
+	srv := newTestServer(t)
+	rec := httptest.NewRecorder()
+	// The 404 page is rendered with the base layout like every other page.
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nao-existe", nil))
+	body := rec.Body.String()
+	csp := rec.Header().Get("Content-Security-Policy")
+	for _, google := range []string{"fonts.googleapis.com", "fonts.gstatic.com", "googleapis", "gstatic"} {
+		if strings.Contains(body, google) {
+			t.Errorf("layout references %s", google)
+		}
+		if strings.Contains(csp, google) {
+			t.Errorf("CSP %q allows %s", csp, google)
+		}
+	}
+	for _, want := range []string{"style-src 'self';", "font-src 'self';"} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("CSP %q lacks %q", csp, want)
+		}
+	}
+
+	preload := regexp.MustCompile(`<link rel="preload" href="(/static/fonts/[^"]+\.woff2\?v=[0-9a-f]{8})" as="font" type="font/woff2" crossorigin>`)
+	links := preload.FindAllStringSubmatch(body, -1)
+	if len(links) != 2 {
+		t.Fatalf("layout preloads %d fonts, want 2", len(links))
+	}
+	for _, l := range links {
+		t.Run(l[1], func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, html.UnescapeString(l[1]), nil))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200", rec.Code)
+			}
+			if got := rec.Header().Get("Content-Type"); got != "font/woff2" {
+				t.Errorf("Content-Type = %q, want font/woff2", got)
+			}
+			if !strings.HasPrefix(rec.Body.String(), "wOF2") {
+				t.Error("body is not a WOFF2 file")
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+				t.Errorf("Cache-Control = %q, want a year", got)
+			}
+		})
+	}
+}
+
 func TestLayoutSendsCSRFToHTMX(t *testing.T) {
 	srv := newTestServer(t)
 	if err := srv.tpl.addPage("vazia", `{{define "main"}}{{end}}`); err != nil {

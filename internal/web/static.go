@@ -10,8 +10,9 @@ import (
 	"strings"
 )
 
-// static/ holds the hand-written CSS. tokens.css is a copy of
-// docs/design/tokens.css (a test keeps them equal).
+// static/ holds the hand-written CSS and the web fonts (static/fonts, with
+// their OFL license). tokens.css is a copy of docs/design/tokens.css (a test
+// keeps them equal).
 //
 //go:embed static
 var staticFS embed.FS
@@ -65,6 +66,11 @@ func staticHandler() http.Handler {
 		if strings.HasSuffix(r.URL.Path, "/") {
 			http.NotFound(w, r) // no directory listings
 			return
+		}
+		// The mime package has no built-in type for .woff2 and the distroless
+		// image has no /etc/mime.types, so it would fall back to sniffing.
+		if strings.HasSuffix(r.URL.Path, ".woff2") {
+			w.Header().Set("Content-Type", "font/woff2")
 		}
 		if r.URL.Query().Get("v") != "" {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

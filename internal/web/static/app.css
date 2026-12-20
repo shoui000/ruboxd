@@ -4,6 +4,36 @@
  * Mobile first; o layout de desktop começa em 960px (SPEC §11.3).
  */
 
+/*
+ * Fontes servidas pelo próprio site, sem Google Fonts (SPEC §11.1). São as
+ * variáveis do Fontsource (@fontsource-variable/fraunces 5.3.2, eixos opsz e
+ * wght; @fontsource-variable/work-sans 5.3.1, eixo wght), só o subset latin,
+ * que cobre o português. Licença SIL OFL 1.1, em fonts/*-OFL.txt.
+ * O ?v= é o hash do arquivo (o mesmo de assets.url); um teste confere, e o
+ * layout faz preload com a mesma URL.
+ */
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/fraunces-latin-opsz-normal.woff2?v=46072044") format("woff2");
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/fraunces-latin-opsz-italic.woff2?v=2d75f2ca") format("woff2");
+}
+@font-face {
+  font-family: "Work Sans";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/work-sans-latin-wght-normal.woff2?v=1dd49afc") format("woff2");
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }
