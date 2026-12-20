@@ -5,6 +5,7 @@ and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
 <section class="card menu" aria-labelledby="menu-{{.Kind}}">
   <div class="menu-head">
     <h2 id="menu-{{.Kind}}">{{.Label}}</h2>
+    <span class="menu-time">a partir das {{hhmm .Opens}}</span>
     {{- if .Changed}}<span class="changed">alterado {{hhmm .ChangedAt}}</span>{{end}}
   </div>
   <hr class="rule">

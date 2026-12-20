@@ -96,8 +96,8 @@ func TestGate(t *testing.T) {
 	if !strings.Contains(home, `aria-label="Perfil de leo_ec"`) {
 		t.Error("home page does not show the signed-in user")
 	}
-	if !strings.Contains(home, `action="/sair"`) || !strings.Contains(home, `name="csrf_token"`) {
-		t.Error("home page lacks the logout form with its CSRF token")
+	if profile := f.get(t, user, "/perfil").Body.String(); !strings.Contains(profile, `action="/sair"`) || !strings.Contains(profile, `name="csrf_token"`) {
+		t.Error("profile page lacks the logout form with its CSRF token")
 	}
 	if !strings.Contains(f.get(t, user, "/admin").Body.String(), "Acesso negado") {
 		t.Error("forbidden page not rendered")
@@ -127,7 +127,7 @@ func TestGateEndsBannedSession(t *testing.T) {
 func TestLogout(t *testing.T) {
 	f := newLoginFixture(t)
 	cookie := f.signIn(t, "ana.l", anaPassword)
-	page := f.get(t, cookie, "/").Body.String()
+	page := f.get(t, cookie, "/perfil").Body.String()
 	tok := page[strings.Index(page, `name="csrf_token" value="`)+len(`name="csrf_token" value="`):]
 	tok = tok[:strings.Index(tok, `"`)]
 

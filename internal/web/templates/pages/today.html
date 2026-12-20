@@ -5,10 +5,17 @@
     <div class="kicker">{{.Weekday}}{{if not .IsToday}} <a class="today-link" href="/">voltar para hoje</a>{{end}}</div>
     <h1><span class="date-short">{{.ShortDate}}</span><span class="date-long">{{.LongDate}}</span></h1>
   </div>
-  <nav class="day-nav" aria-label="Dias">
-    <a class="round" href="/?dia={{.Prev}}" aria-label="Dia anterior"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
-    <a class="round" href="/?dia={{.Next}}" aria-label="Próximo dia"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></a>
-  </nav>
+  <div class="day-pick">
+    <nav class="week-days" aria-label="Dias da semana">
+      {{- range .Week}}
+      <a href="/?dia={{.Date}}"{{if .Current}} aria-current="date"{{end}}><span class="week-day-name">{{.Abbr}}</span><span class="week-day-num">{{.Num}}</span></a>
+      {{- end}}
+    </nav>
+    <nav class="day-nav" aria-label="Dias">
+      <a class="round" href="/?dia={{.Prev}}" aria-label="Dia anterior"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+      <a class="round" href="/?dia={{.Next}}" aria-label="Próximo dia"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></a>
+    </nav>
+  </div>
 </div>
 {{- $d := .}}
 <nav class="meal-tabs" aria-label="Refeições">
@@ -16,37 +23,50 @@
   <a href="/?dia={{$d.Day.Date}}&amp;refeicao={{.Kind}}"{{if eq .Kind $d.Selected}} aria-current="page"{{end}}>{{.Label}}</a>
   {{- end}}
 </nav>
+{{- /* On phones only the selected meal shows (tabs); from 960px the three
+cards sit side by side, each with its score as the footer. */}}
 <div class="meals">
   {{- range .Day.Meals}}
-  {{- $kind := .Kind}}
   <div class="meal{{if eq .Kind $d.Selected}} is-selected{{end}}">
     {{- template "meal-menu" .}}
     {{- template "meal-score" .}}
-    {{- with .Reviews}}
-    <h2 class="reviews-title">Na fila disseram…</h2>
-    {{- template "review-list" reviewList . $kind $.Data.Admin $.CSRF 0}}
-    {{- end}}
-    {{- if gt .ReviewTotal (len .Reviews)}}
-    <p class="reviews-more"><a href="/refeicoes/{{.ID}}">Ver todas as {{.ReviewTotal}} avaliações</a></p>
-    {{- end}}
   </div>
   {{- end}}
 </div>
-{{- if .TopOn}}
-<aside class="card week-top" aria-labelledby="destaques">
-  <h2 id="destaques">Destaques da semana</h2>
-  <p class="muted small">média por prato, mínimo de {{.MinRatings}} notas</p>
-  {{- range .WeekTop}}
-  <a class="week-top-row" href="{{.URL}}"><span class="week-top-line"><span>{{.Name}}</span><strong>{{.Score}}</strong></span><span class="bar" aria-hidden="true"><span class="bar-{{.Pct}}"></span></span></a>
-  {{- else}}
-  <p class="muted small">Nenhum prato teve {{.MinRatings}} notas esta semana ainda.</p>
+{{- /* Below the meals: the reviews and, on desktop, "Destaques da semana"
+beside them (mockup B-desktop-hoje). */}}
+<div class="day-below">
+  <section class="day-reviews" aria-labelledby="na-fila">
+    <h2 class="reviews-title day-reviews-title" id="na-fila">Na fila disseram…</h2>
+    {{- if not .HasReviews}}
+    <p class="muted day-reviews-empty">Ninguém avaliou as refeições deste dia ainda.</p>
+    {{- end}}
+    {{- range .Day.Meals}}
+    {{- $kind := .Kind}}
+    {{- if .Reviews}}
+    <div class="meal-reviews{{if eq .Kind $d.Selected}} is-selected{{end}}">
+      <h2 class="reviews-title meal-reviews-title">Na fila disseram…</h2>
+      <h3 class="meal-reviews-meal">{{.Label}}</h3>
+      {{- template "review-list" reviewList .Reviews $kind $.Data.Admin $.CSRF 0}}
+      {{- if gt .ReviewTotal (len .Reviews)}}
+      <p class="reviews-more"><a href="/refeicoes/{{.ID}}">Ver todas as {{.ReviewTotal}} avaliações</a></p>
+      {{- end}}
+    </div>
+    {{- end}}
+    {{- end}}
+  </section>
+  {{- if .TopOn}}
+  <aside class="card week-top" aria-labelledby="destaques">
+    <h2 id="destaques">Destaques da semana</h2>
+    <p class="muted small">média por prato, mínimo de {{.MinRatings}} notas</p>
+    {{- range .WeekTop}}
+    <a class="week-top-row" href="{{.URL}}"><span class="week-top-line"><span>{{.Name}}</span><strong>{{.Score}}</strong></span><span class="bar" aria-hidden="true"><span class="bar-{{.Pct}}"></span></span></a>
+    {{- else}}
+    <p class="muted small">Nenhum prato teve {{.MinRatings}} notas esta semana ainda.</p>
+    {{- end}}
+    <a class="week-top-more" href="/estatisticas">Ver estatísticas</a>
+  </aside>
   {{- end}}
-  <a class="week-top-more" href="/estatisticas">Ver estatísticas</a>
-</aside>
-{{- end}}
-<form class="logout" method="post" action="/sair">
-  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-  <button class="link-button" type="submit">Sair da conta</button>
-</form>
+</div>
 {{- end}}
 {{end}}

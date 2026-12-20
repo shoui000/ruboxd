@@ -44,7 +44,8 @@ func TestTodayPage(t *testing.T) {
 		"Na fila disseram…", "<strong>ana.l</strong>", "★ 3,5",
 		"Não haverá jantar hoje.", "abre às 17:00",
 		`<a href="/" aria-current="page">Hoje</a>`,
-		`action="/sair"`,
+		`<span class="menu-time">a partir das 10:30</span>`,
+		`<h3 class="meal-reviews-meal">Almoço</h3>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
@@ -58,6 +59,13 @@ func TestTodayPage(t *testing.T) {
 	}
 	if strings.Contains(body, "voltar para hoje") {
 		t.Error("today offers to go back to today")
+	}
+	// Logging out lives on the profile page (mockup B-perfil), not here.
+	if strings.Contains(body, `action="/sair"`) {
+		t.Error("the Today page has the logout button")
+	}
+	if strings.Contains(body, "Ninguém avaliou as refeições deste dia ainda.") {
+		t.Error("a day with a review says nobody reviewed it")
 	}
 	// The breakfast has no menu yet; it is already open (06:30) but has no
 	// meal to review, so no Avaliar button for it.
@@ -99,6 +107,59 @@ func TestTodayPageParams(t *testing.T) {
 				t.Errorf("'voltar para hoje' shown = %v, want %v", !tt.back, tt.back)
 			}
 		})
+	}
+}
+
+func TestTodayWeekDays(t *testing.T) {
+	f := newLoginFixture(t)
+	f.seedToday(t)
+	cookie := f.signIn(t, "ana.l", anaPassword)
+	button := regexp.MustCompile(`<a href="/\?dia=([0-9-]+)"( aria-current="date")?><span class="week-day-name">([^<]+)</span><span class="week-day-num">(\d+)</span></a>`)
+	weekdays := "2026-11-30 seg 30|2026-12-01 ter 1|2026-12-02 qua 2|2026-12-03 qui 3|2026-12-04 sex 4"
+
+	tests := []struct {
+		name, query string
+		want        string // "date abbr day" per button, "|" between them
+		current     string
+	}{
+		{"today, a Tuesday", "", weekdays, "2026-12-01"},
+		{"Monday", "?dia=2026-11-30", weekdays, "2026-11-30"},
+		{"Friday", "?dia=2026-12-04", weekdays, "2026-12-04"},
+		{"Saturday is added to the week", "?dia=2026-12-05", weekdays + "|2026-12-05 sáb 5", "2026-12-05"},
+		{"Sunday closes the week", "?dia=2026-12-06", weekdays + "|2026-12-06 dom 6", "2026-12-06"},
+		{"week across months", "?dia=2027-01-01", "2026-12-28 seg 28|2026-12-29 ter 29|2026-12-30 qua 30|2026-12-31 qui 31|2027-01-01 sex 1", "2027-01-01"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := html.UnescapeString(f.get(t, cookie, "/"+tt.query).Body.String())
+			var got []string
+			var current []string
+			for _, m := range button.FindAllStringSubmatch(body, -1) {
+				got = append(got, m[1]+" "+m[3]+" "+m[4])
+				if m[2] != "" {
+					current = append(current, m[1])
+				}
+			}
+			if g := strings.Join(got, "|"); g != tt.want {
+				t.Errorf("day buttons = %s, want %s", g, tt.want)
+			}
+			if len(current) != 1 || current[0] != tt.current {
+				t.Errorf("current day = %v, want [%s]", current, tt.current)
+			}
+		})
+	}
+}
+
+func TestTodayPageNoReviews(t *testing.T) {
+	f := newLoginFixture(t)
+	f.seedToday(t)
+	cookie := f.signIn(t, "ana.l", anaPassword)
+	body := html.UnescapeString(f.get(t, cookie, "/?dia=2026-11-30").Body.String())
+	if !strings.Contains(body, "Ninguém avaliou as refeições deste dia ainda.") {
+		t.Error("a day without reviews does not say so")
+	}
+	if strings.Contains(body, `class="meal-reviews`) {
+		t.Error("a day without reviews lists a meal's reviews")
 	}
 }
 

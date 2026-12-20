@@ -14,8 +14,9 @@ import (
 )
 
 var (
-	weekdaysPT = [...]string{"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"}
-	monthsLong = [...]string{"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"}
+	weekdaysPT   = [...]string{"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"}
+	weekdaysAbbr = [...]string{"dom", "seg", "ter", "qua", "qui", "sex", "sáb"}
+	monthsLong   = [...]string{"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"}
 )
 
 // todayData is what the Today page shows (SPEC §11.3, mockups B-hoje and
@@ -28,6 +29,11 @@ type todayData struct {
 	LongDate   string       // "30 de novembro"
 	Prev, Next string       // YYYY-MM-DD of the neighbour days
 	IsToday    bool
+	// Week is the row of day buttons on desktop (SPEC §11.3): Monday to
+	// Friday of the week of the day shown, plus that day on a weekend.
+	Week []weekDay
+	// HasReviews tells whether any meal of the day has a review to list.
+	HasReviews bool
 	Admin      bool // each review links to its moderation page
 	// WeekTop is "Destaques da semana" (desktop only, SPEC §11.3): the best
 	// dishes of the week of the day shown. TopOn is false
@@ -35,6 +41,36 @@ type todayData struct {
 	TopOn      bool
 	WeekTop    []weekTopRow
 	MinRatings int
+}
+
+// weekDay is a button of the day row on desktop.
+type weekDay struct {
+	Abbr    string // "seg"
+	Num     int    // day of the month
+	Date    string // YYYY-MM-DD
+	Current bool   // the day shown
+}
+
+// weekDays returns Monday to Friday of the week of t (a local date), plus t
+// itself when it falls on a weekend, in order.
+func weekDays(t time.Time) []weekDay {
+	// Days since Monday: Sunday counts as the end of the week.
+	offset := (int(t.Weekday()) + 6) % 7
+	monday := t.AddDate(0, 0, -offset)
+	var days []weekDay
+	for i := range 7 {
+		d := monday.AddDate(0, 0, i)
+		if i >= 5 && i != offset {
+			continue
+		}
+		days = append(days, weekDay{
+			Abbr:    weekdaysAbbr[d.Weekday()],
+			Num:     d.Day(),
+			Date:    d.Format(meals.DateLayout),
+			Current: i == offset,
+		})
+	}
+	return days
 }
 
 // weekTopRow is a dish of "Destaques da semana".
@@ -76,6 +112,12 @@ func (s *Server) handleToday(w http.ResponseWriter, r *http.Request) {
 		Next:      t.AddDate(0, 0, 1).Format(meals.DateLayout),
 		IsToday:   date == meals.Today(now),
 		Admin:     isAdmin(r),
+		Week:      weekDays(t),
+	}
+	for _, m := range day.Meals {
+		if len(m.Reviews) > 0 {
+			d.HasReviews = true
+		}
 	}
 	if s.stats != nil {
 		// Future meals have no reviews (they open at the meal), so the week
