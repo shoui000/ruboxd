@@ -114,7 +114,7 @@ func TestTodayWeekDays(t *testing.T) {
 	f := newLoginFixture(t)
 	f.seedToday(t)
 	cookie := f.signIn(t, "ana.l", anaPassword)
-	button := regexp.MustCompile(`<a href="/\?dia=([0-9-]+)"( aria-current="date")?><span class="week-day-name">([^<]+)</span><span class="week-day-num">(\d+)</span></a>`)
+	button := regexp.MustCompile(`<a href="/\?dia=([0-9-]+)" aria-label="([^"]+)"( aria-current="date")?><span class="week-day-name">([^<]+)</span><span class="week-day-num">(\d+)</span></a>`)
 	weekdays := "2026-11-30 seg 30|2026-12-01 ter 1|2026-12-02 qua 2|2026-12-03 qui 3|2026-12-04 sex 4"
 
 	tests := []struct {
@@ -135,8 +135,8 @@ func TestTodayWeekDays(t *testing.T) {
 			var got []string
 			var current []string
 			for _, m := range button.FindAllStringSubmatch(body, -1) {
-				got = append(got, m[1]+" "+m[3]+" "+m[4])
-				if m[2] != "" {
+				got = append(got, m[1]+" "+m[4]+" "+m[5])
+				if m[3] != "" {
 					current = append(current, m[1])
 				}
 			}
@@ -147,6 +147,11 @@ func TestTodayWeekDays(t *testing.T) {
 				t.Errorf("current day = %v, want [%s]", current, tt.current)
 			}
 		})
+	}
+	// The buttons show "SEG 30" but are named in full for screen readers.
+	body := html.UnescapeString(f.get(t, cookie, "/").Body.String())
+	if !strings.Contains(body, `<a href="/?dia=2026-11-30" aria-label="segunda-feira, 30 de novembro">`) {
+		t.Error("the Monday button has no full name")
 	}
 }
 

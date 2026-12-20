@@ -47,6 +47,7 @@ type todayData struct {
 type weekDay struct {
 	Abbr    string // "seg"
 	Num     int    // day of the month
+	Name    string // "segunda-feira, 14 de dezembro", for screen readers
 	Date    string // YYYY-MM-DD
 	Current bool   // the day shown
 }
@@ -66,6 +67,7 @@ func weekDays(t time.Time) []weekDay {
 		days = append(days, weekDay{
 			Abbr:    weekdaysAbbr[d.Weekday()],
 			Num:     d.Day(),
+			Name:    weekdaysPT[d.Weekday()] + ", " + longDate(d),
 			Date:    d.Format(meals.DateLayout),
 			Current: i == offset,
 		})

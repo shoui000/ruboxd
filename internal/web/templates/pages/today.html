@@ -8,7 +8,7 @@
   <div class="day-pick">
     <nav class="week-days" aria-label="Dias da semana">
       {{- range .Week}}
-      <a href="/?dia={{.Date}}"{{if .Current}} aria-current="date"{{end}}><span class="week-day-name">{{.Abbr}}</span><span class="week-day-num">{{.Num}}</span></a>
+      <a href="/?dia={{.Date}}" aria-label="{{.Name}}"{{if .Current}} aria-current="date"{{end}}><span class="week-day-name">{{.Abbr}}</span><span class="week-day-num">{{.Num}}</span></a>
       {{- end}}
     </nav>
     <nav class="day-nav" aria-label="Dias">
