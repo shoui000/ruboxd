@@ -1,5 +1,6 @@
 {{define "main"}}
 {{- with .Data}}
+<div class="dishes-page">
 <h1>Pratos</h1>
 <p class="muted lede">{{.Total}} {{if eq .Total 1}}prato já servido{{else}}pratos já servidos{{end}} no RU de Goiabeiras.</p>
 <form class="dish-search" role="search" method="get" action="/pratos">
@@ -43,5 +44,6 @@
 {{- else}}
 <p class="muted empty">{{if .Query}}Nenhum prato encontrado para “{{.Query}}”.{{else}}Nenhum prato servido ainda.{{end}}</p>
 {{- end}}
+</div>
 {{- end}}
 {{end}}

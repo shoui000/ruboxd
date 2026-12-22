@@ -1,5 +1,6 @@
 {{define "main"}}
 {{- with .Data}}
+<div class="meal-page">
 <div class="day-head">
   <div>
     <div class="kicker">{{.Weekday}} <a class="today-link" href="{{.Back}}">voltar para o dia</a></div>
@@ -7,7 +8,6 @@
   </div>
   {{- with .EditHref}}<a class="review-moderate" href="{{.}}">Editar cardápio</a>{{end}}
 </div>
-<div class="meal-page">
   {{- $m := .Page.Meal}}
   {{- template "meal-menu" $m}}
   {{- template "meal-score" $m}}

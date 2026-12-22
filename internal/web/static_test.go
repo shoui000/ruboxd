@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -182,8 +183,24 @@ func TestNarrowColumnsAreCentered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, selector := range []string{".admin", ".profile", ".dish-page", ".stats-page"} {
+	files, err := fs.Glob(templateFS, "templates/pages/*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pages []string
+	for _, name := range files {
+		b, err := templateFS.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pages = append(pages, string(b))
+	}
+	for _, selector := range []string{".admin", ".profile", ".dish-page", ".stats-page", ".dishes-page", ".meal-page", ".my-reviews-page", ".invites-page"} {
 		t.Run(selector, func(t *testing.T) {
+			class := regexp.MustCompile(`class="([^"]* )?` + strings.TrimPrefix(selector, ".") + `[ "]`)
+			if !slices.ContainsFunc(pages, func(p string) bool { return class.MatchString(p) }) {
+				t.Errorf("no page has the class %s", selector)
+			}
 			m := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(selector) + ` \{([^}]*)\}`).FindSubmatch(css)
 			if m == nil {
 				t.Fatalf("app.css has no %s rule", selector)
