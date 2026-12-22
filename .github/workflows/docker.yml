@@ -1,0 +1,50 @@
+name: Docker
+
+# Builds the image and starts it the way docs/deploy.md does, with
+# docker-compose.yml (non-root, read-only filesystem, named volume). "make
+# check" never touches the Dockerfile, so without this a broken base image
+# bump would only show up on the server.
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/docker.yml
+      - Dockerfile
+      - .dockerignore
+      - docker-compose.yml
+      - go.mod
+      - go.sum
+      - cmd/**
+      - internal/**
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: docker compose up
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # CI must not send requests to the RU site.
+      - name: Turn the scraper off
+        run: echo "RUBOXD_SCRAPE_ENABLED=false" > .env
+      - name: Build the image
+        run: docker compose build
+      # --wait fails unless the image's HEALTHCHECK (/ruboxd healthcheck)
+      # reports healthy.
+      - name: Start it and wait until it is healthy
+        run: docker compose up --detach --wait --wait-timeout 120
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color
