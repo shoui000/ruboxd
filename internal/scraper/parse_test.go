@@ -231,6 +231,9 @@ func TestLegendMarks(t *testing.T) {
 		{"** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).", ""},
 		{"***Torta Vegana de Legumes", ""}, // a dish
 		{"***Opção Vegana", ""},
+		{"****Será ofertada opção vegetariana da preparação.", "4 tem opção vegetariana"},
+		{"*** Preparação vegana (contém glúten).", "3 vegano"},
+		{"*** Preparação vegana, podendo conter traços de leite.", "3 vegano"},
 		{"***Prato Vegetariano", ""},
 		{"*** - Preparação vegana", "3 vegano"},
 		{"*** Preparação vegana e **** vegetariana.", "3 vegano, 4 vegetariano"},
@@ -310,6 +313,11 @@ func TestParseBody(t *testing.T) {
 			name:      "a mark the legend does not explain gives no tag",
 			html:      "<p><strong>Opção</strong></p><p>Tutu****</p><p> </p><p>*** Preparação vegana.</p>",
 			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Unknown: []string{"****"}}}},
+		},
+		{
+			name:      "an option note without the space is not a dish",
+			html:      "<p><strong>Opção</strong></p><p>Tutu****</p><p> </p><p>****Será ofertada opção vegetariana da preparação.</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"tem opção vegetariana"}}}},
 		},
 		{
 			name: "a note under its dish does not cut the menu",

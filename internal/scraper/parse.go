@@ -117,7 +117,9 @@ var (
 	legendOptionRe = regexp.MustCompile(`^opc(?:ao|oes) (?:vegan|vegetarian)[ao]s?$|^(?:sera|serao|havera|preparac(?:ao|oes)|pratos?) .*\b(?:ofertad[ao]s?|disponive(?:l|is)|cubas?|opc(?:ao|oes))\b`)
 	legendNotRe    = regexp.MustCompile(`\b(?:nao|sem)\b`)
 	// legendAllergenRe matches a remark that says nothing about the diet.
-	legendAllergenRe = regexp.MustCompile(`[ (,]*\b(?:sem|nao contem) (?:lactose|gluten)\b\)?`)
+	legendAllergenRe = regexp.MustCompile(`[ (,]*\b(?:sem|nao contem) (?:lactose|gluten)\b\)?|[ (,]+(?:contem|pode|podendo) .*$`)
+	// legendOfferRe matches an option note, also without the space.
+	legendOfferRe = regexp.MustCompile(`(?i)^\*+\s*(?:ser[aá]|ser[aã]o|haver[aá])\s`)
 )
 
 // legendMark is what a marker of n asterisks means in a meal.
@@ -134,7 +136,7 @@ type legendMark struct {
 // out, and so is any other line, such as a dish ("***Torta Vegana").
 func legendMarks(line string) []legendMark {
 	// Without a space after the marker it may be a dish ("***Opção Vegana").
-	if !footnoteRe.MatchString(line) && !legendRe.MatchString(line) {
+	if !footnoteRe.MatchString(line) && !legendRe.MatchString(line) && !legendOfferRe.MatchString(line) {
 		return nil
 	}
 	var out []legendMark
