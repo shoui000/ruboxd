@@ -103,7 +103,7 @@ func TestProfilePageAdminWithoutReviews(t *testing.T) {
 	}
 	body := html.UnescapeString(f.get(t, f.signIn(t, "ana.l", anaPassword), "/perfil").Body.String())
 	for _, want := range []string{
-		"desde dez. 2026</p>", "<dt>avaliações</dt><dd>0</dd>", "<dt>sua média</dt><dd>–</dd>",
+		"desde dez. 2026</p>", "<dt>avaliações</dt><dd>0</dd>", "<dt>sua média</dt><dd>—</dd>",
 		"3 criados · 2 aguardando cadastro", "Você ainda não avaliou nenhuma refeição",
 	} {
 		if !strings.Contains(body, want) {

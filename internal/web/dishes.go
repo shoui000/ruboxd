@@ -33,7 +33,7 @@ type dishLink struct {
 
 // dishRow is one line of the ranking.
 type dishRow struct {
-	Rank      string // "1", or "–" without a rank
+	Rank      string // "1", or "—" without a rank
 	Component string // "Opção"
 	Name      string
 	Meta      string // "servido 6 vezes · último 30 nov."
@@ -113,7 +113,7 @@ func componentName(component, sectionTitle string) string {
 
 func dishRowFor(rk stats.Ranked) dishRow {
 	row := dishRow{
-		Rank: "–", Component: componentName(rk.Component, rk.SectionTitle), Name: rk.Name, Tags: rk.Tags,
+		Rank: "—", Component: componentName(rk.Component, rk.SectionTitle), Name: rk.Name, Tags: rk.Tags,
 		Score: "—", Ranked: rk.Rank > 0, URL: dishURL(rk.DishID, rk.Component),
 	}
 	if rk.TimesServed == 1 {

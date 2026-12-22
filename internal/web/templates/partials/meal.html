@@ -18,7 +18,7 @@ and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
     <div class="row">
       <span class="dish">{{.Name}}</span>
       <span class="leader" aria-hidden="true"></span>
-      {{- if .HasAvg}}<span class="avg" aria-label="média {{avgStars .AvgX2}}">{{avgStars .AvgX2}}</span>{{else}}<span class="avg none" aria-label="sem média">–</span>{{end}}
+      {{- if .HasAvg}}<span class="avg" aria-label="média {{avgStars .AvgX2}}">{{avgStars .AvgX2}}</span>{{else}}<span class="avg none" aria-label="sem média">—</span>{{end}}
     </div>
     {{- range .Tags}}<span class="tag">{{.}}</span>{{end}}
   </div>
@@ -34,7 +34,7 @@ and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
   <div class="score-number">{{avgStars .AvgX2}}</div>
   <div class="score-text">média de {{.ReviewCount}} {{if eq .ReviewCount 1}}avaliação{{else}}avaliações{{end}}<br>{{if .MyRatingX2}}você deu {{stars .MyRatingX2}}{{else}}você ainda não avaliou{{end}}</div>
   {{- else}}
-  <div class="score-number">–</div>
+  <div class="score-number">—</div>
   <div class="score-text">sem média ainda<br>{{if .MyRatingX2}}você deu {{stars .MyRatingX2}}{{else}}você ainda não avaliou{{end}}</div>
   {{- end}}
   {{- if and .Open .ID}}

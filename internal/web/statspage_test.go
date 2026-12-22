@@ -21,13 +21,13 @@ func TestStatsPage(t *testing.T) {
 		"<title>Estatísticas · ruboxd</title>",
 		`<a href="/estatisticas" aria-current="page">Estatísticas</a>`,
 		"1 avaliação validada, desde 1 dez.</p>",
-		`<div class="card stat-card"><span>Desjejum</span><strong>–</strong><span class="muted small">sem avaliações</span></div>`,
+		`<div class="card stat-card"><span>Desjejum</span><strong>—</strong><span class="muted small">sem avaliações</span></div>`,
 		`<div class="card stat-card"><span>Almoço</span><strong>3,5</strong><span class="muted small">1 aval.</span></div>`,
-		`<li><span class="muted">seg</span><span class="bar" aria-hidden="true"><span class="bar-0"></span></span><strong>–</strong></li>`,
+		`<li><span class="muted">seg</span><span class="bar" aria-hidden="true"><span class="bar-0"></span></span><strong>—</strong></li>`,
 		`<li><span class="muted">ter</span><span class="bar" aria-hidden="true"><span class="bar-60"></span></span><strong>3,5</strong></li>`,
 		"de 14 set. a 30 nov.; a última foi 3,5.",
 		"<tr><th scope=\"row\">30 nov.</th><td>3,5</td></tr>",
-		"<tr><th scope=\"row\">23 nov.</th><td>–</td></tr>",
+		"<tr><th scope=\"row\">23 nov.</th><td>—</td></tr>",
 		`<text class="last" x="300" y="59" dx="-8" dy="-10">3,5</text>`,
 		"Ainda há poucas avaliações para comparar.",
 		"Nenhum prato teve 3 avaliações esta semana ainda.",
@@ -97,7 +97,7 @@ func TestChartOf(t *testing.T) {
 		t.Errorf("axis %d %d %d, dates %s to %s", c.Y5, c.Y3, c.Y1, c.First, c.Final)
 	}
 	if c.Label != "Média semanal das últimas 12 semanas, de 14 set. a 30 nov.; a última foi 3,8. Os valores estão na tabela a seguir." ||
-		len(c.Rows) != 12 || c.Rows[1] != (statsCard{Label: "21 set.", Score: "5,0"}) || c.Rows[2].Score != "–" {
+		len(c.Rows) != 12 || c.Rows[1] != (statsCard{Label: "21 set.", Score: "5,0"}) || c.Rows[2].Score != "—" {
 		t.Errorf("Label = %q, rows %v", c.Label, c.Rows)
 	}
 }
