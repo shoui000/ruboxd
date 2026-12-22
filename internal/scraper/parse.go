@@ -108,6 +108,43 @@ var (
 	legendRe   = regexp.MustCompile(`(?i)^\*+\s*(o\s+)?(card[aá]pio|informamos|prepara[cç][aã]o|todas\s+as)`)
 )
 
+// legendLineRe splits a legend line into its marker and text.
+var legendLineRe = regexp.MustCompile(`^(\*+)\s*([^*].*)$`)
+
+// legendTag reads a line of the legend that says what a marker means in this
+// meal: "*** Preparação vegana." gives 3 and "vegano". The site also uses
+// markers for a dish with a separate vegan or vegetarian version ("**** Será
+// ofertada opção vegetariana da preparação."): that dish may have meat, so
+// it gets the tag "tem opção vegetariana" instead. ok is false for any other
+// line, such as a dish ("***Torta Vegana").
+func legendTag(line string) (mark int, tag string, ok bool) {
+	m := legendLineRe.FindStringSubmatch(line)
+	if m == nil {
+		return 0, "", false
+	}
+	text := foldKey(m[2])
+	option := strings.Contains(text, "ofertad")
+	if !option && !strings.HasPrefix(text, "preparacao ") || strings.Contains(text, "nao veg") {
+		return 0, "", false
+	}
+	switch {
+	// Checked first: "vegana ou vegetariana" only guarantees vegetarian.
+	case strings.Contains(text, "vegetarian"):
+		tag = tagVegetarian
+		if option {
+			tag = tagVegetarianOption
+		}
+	case strings.Contains(text, "vegan"):
+		tag = tagVegan
+		if option {
+			tag = tagVeganOption
+		}
+	default:
+		return 0, "", false
+	}
+	return len(m[1]), tag, true
+}
+
 // lineBreak stands for <br> while a paragraph is split into lines.
 const lineBreak = "\uE000"
 
@@ -153,6 +190,10 @@ func sectionComponent(title string) (string, bool) {
 // announces a cancelled meal, also when the notice is in bold. In a menu,
 // footnotes close it and text after them is ignored, and text before the
 // first section ("Cardápio especial de Natal") is not a notice.
+//
+// The footnotes also say what the asterisks of the dishes mean, which changes
+// from meal to meal. A marker they do not explain gives no tag (it goes to
+// Dish.Unknown): a wrong "vegano" is worse than a missing one.
 func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []string) {
 	lines := bodyLines(sel)
 	isMenu := false
@@ -170,6 +211,13 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 			}
 		}
 		return nil, strings.Join(notes, "\n"), nil
+	}
+
+	marks := map[int]string{}
+	for _, l := range lines {
+		if mark, tag, ok := legendTag(l.text); ok {
+			marks[mark] = tag
+		}
 	}
 
 	var component, title string
@@ -192,6 +240,9 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 		case footnoteRe.MatchString(l.text) && (sawBlank || legendRe.MatchString(l.text)):
 			return items, "", unknown // the legend closes the menu
 		}
+		if _, _, ok := legendTag(l.text); ok {
+			return items, "", unknown // same, without the space after the marker
+		}
 		text := l.text
 		if m := campusRe.FindStringSubmatch(text); m != nil {
 			if !isGoiabeiras(m[1]) && !isGoiabeiras(m[2]) {
@@ -199,7 +250,7 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 			}
 			text = text[len(m[0]):]
 		}
-		dish, ok := ParseDish(text)
+		dish, ok := parseDish(text, marks)
 		if !ok {
 			continue
 		}

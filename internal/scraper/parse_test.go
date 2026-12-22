@@ -144,6 +144,94 @@ func TestParseDayPageBreakfast(t *testing.T) {
 	}
 }
 
+// The legend at the end of each meal says what its asterisks mean, and it
+// changes from meal to meal (#191).
+func TestParseDayPageLegend(t *testing.T) {
+	tests := []struct {
+		file string
+		kind Kind
+		want map[string]string // dish name to its diet tag
+	}{
+		{"cardapio-2026-12-09.html", Almoco, map[string]string{
+			"Escondidinho de Batata Doce com Proteína de Soja": "vegano",
+			"Canjiquinha com Calabresa":                        "tem opção vegana", // "**** Será ofertada uma cuba de preparação vegana."
+		}},
+		{"cardapio-2026-12-11.html", Almoco, map[string]string{
+			"Quibe Vegetariano":                 "vegetariano",
+			"Macarrão Espaguete ao Alho e Óleo": "vegano",
+		}},
+		{"cardapio-2026-12-11.html", Jantar, map[string]string{ // swapped: "***" is vegetarian and "****" vegan
+			"Torta de Canjiquinha": "vegetariano",
+			"Creme de Ervilha":     "vegano",
+		}},
+		{"cardapio-2026-12-18.html", Almoco, map[string]string{ // "***" is vegetarian
+			"Torta de Proteína de Soja com Queijo": "vegetariano",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.file+" "+string(tt.kind), func(t *testing.T) {
+			menus, _, err := ParseDayPage(loadPage(t, tt.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]string{}
+			for _, m := range menus {
+				if m.Kind != tt.kind {
+					continue
+				}
+				for _, it := range m.Items {
+					for _, tag := range it.Dish.Tags {
+						if isDietTag(tag) {
+							got[it.Dish.Name] += tag
+						}
+					}
+				}
+			}
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("diet tags (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func isDietTag(tag string) bool {
+	return strings.Contains(tag, "vegan") || strings.Contains(tag, "vegetarian")
+}
+
+func TestLegendTag(t *testing.T) {
+	tests := []struct {
+		line     string
+		wantMark int
+		wantTag  string
+		wantOK   bool
+	}{
+		{"*** Preparação vegana.", 3, "vegano", true},
+		{"**** Preparação vegetariana.", 4, "vegetariano", true},
+		{"****Preparação Vegetariana.", 4, "vegetariano", true},
+		{"*** Preparação Vegetariana", 3, "vegetariano", true},
+		{"**** Preparação Vegana.", 4, "vegano", true},
+		{"**** Será ofertado uma cuba de opção vegetariana.", 4, "tem opção vegetariana", true},
+		{"**** Será ofertada opção vegetariana da preparação.", 4, "tem opção vegetariana", true},
+		{"**** Será ofertada uma cuba de preparação vegana.", 4, "tem opção vegana", true},
+		{"***** Preparação sera ofertada 1 cuba vegana", 5, "tem opção vegana", true},
+		// Vegan or vegetarian: only the weaker claim holds for sure.
+		{"*** Preparação vegana ou vegetariana.", 3, "vegetariano", true},
+		{"*** Preparação não vegana.", 0, "", false},
+		{"* Cardápio sujeito a alterações.", 0, "", false},
+		{"** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).", 0, "", false},
+		{"***Torta Vegana de Legumes", 0, "", false}, // a dish
+		{"Preparação vegana", 0, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			mark, tag, ok := legendTag(tt.line)
+			if mark != tt.wantMark || tag != tt.wantTag || ok != tt.wantOK {
+				t.Errorf("legendTag = %d, %q, %v; want %d, %q, %v", mark, tag, ok, tt.wantMark, tt.wantTag, tt.wantOK)
+			}
+		})
+	}
+}
+
 func body(t *testing.T, html string) *goquery.Selection {
 	t.Helper()
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader("<div>" + html + "</div>"))
@@ -185,12 +273,22 @@ func TestParseBody(t *testing.T) {
 		{
 			name:      "dish starting with an asterisk is not a footnote",
 			html:      "<p><strong>Opção</strong></p><p>*Lasanha de Berinjela</p><p>* Quibe de Abóbora</p><p>***Torta de Legumes</p><p>Grão-de-bico</p>",
-			wantItems: []Item{item("opcao", "*Lasanha de Berinjela"), item("opcao", "* Quibe de Abóbora"), item("opcao", "***Torta de Legumes"), item("opcao", "Grão-de-bico")},
+			wantItems: []Item{item("opcao", "*Lasanha de Berinjela"), item("opcao", "* Quibe de Abóbora"), {Component: "opcao", Dish: Dish{Name: "Torta de Legumes", Key: "torta de legumes", Unknown: []string{"***"}}}, item("opcao", "Grão-de-bico")},
 		},
 		{
 			name:      "after the blank paragraph, asterisk lines are the legend",
 			html:      "<p><strong>Suco</strong></p><p>Caju</p><p> </p><p>* Sujeito a mudanças.</p><p>Pedimos desculpas.</p>",
 			wantItems: []Item{item("suco", "Caju")},
+		},
+		{
+			name:      "a legend without a space closes the menu and gives the marks",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p>***Preparação vegetariana.</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegetariano"}}}},
+		},
+		{
+			name:      "a mark the legend does not explain gives no tag",
+			html:      "<p><strong>Opção</strong></p><p>Tutu****</p><p> </p><p>*** Preparação vegana.</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Unknown: []string{"****"}}}},
 		},
 		{
 			name:      "bold text after the footnotes does not reopen the menu",
