@@ -96,7 +96,7 @@ func TestReviewFormUnavailable(t *testing.T) {
 		wantCode int
 		wantLoc  string
 	}{
-		{"/avaliar/2", http.StatusSeeOther, "/?dia=2026-12-01&refeicao=jantar"}, // dinner opens at 17:00
+		{"/avaliar/2", http.StatusSeeOther, "/?dia=2026-12-01&refeicao=jantar"}, // dinner opens at 17:15
 		{"/avaliar/99", http.StatusNotFound, ""},
 		{"/avaliar/abc", http.StatusNotFound, ""},
 	}
@@ -245,7 +245,7 @@ func TestSaveReviewGuards(t *testing.T) {
 	cookie := f.signIn(t, "leo_ec", leoPassword)
 	leo, _ := f.users.ByUsername(ctx, "leo_ec")
 
-	// Dinner opens at 17:00: back to the Today page, nothing saved.
+	// Dinner opens at 17:15: back to the Today page, nothing saved.
 	if rec := f.postReview(t, cookie, "2", url.Values{"versao": {"3"}, "nota": {"6"}}); rec.Code != http.StatusSeeOther {
 		t.Errorf("closed meal = %d, want 303", rec.Code)
 	}

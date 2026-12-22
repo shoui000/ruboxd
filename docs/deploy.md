@@ -44,7 +44,7 @@ Ficam no `.env` (nunca vai para o git). A lista completa e os padrões estão no
 | `RUBOXD_BASE_URL` | O endereço público, com `https://` (vai nos links de convite). |
 | `RUBOXD_SOURCE_URL` | O repositório **do código que está rodando**. Se você mudou o código, aponte para o seu fork: a AGPL-3.0 exige que quem usa o site tenha acesso a esse código. |
 | `RUBOXD_INVITE_TTL` | Validade dos convites (padrão `336h`, 14 dias). |
-| `RUBOXD_MEAL_OPENS` | Início do desjejum, almoço e jantar (padrão `06:30,10:30,17:00`). |
+| `RUBOXD_MEAL_OPENS` | Início do desjejum, almoço e jantar (padrão `06:45,11:00,17:15`). |
 | `RUBOXD_SCRAPE_ENABLED` | `true`. Use `false` só para testar sem buscar o cardápio. |
 
 ## HTTPS com Caddy

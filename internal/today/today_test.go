@@ -96,8 +96,8 @@ func TestLoad(t *testing.T) {
 	if lunch.ReviewCount != 2 || lunch.AvgX2 != 6.5 {
 		t.Errorf("lunch reviews = %d avg %v, want 2 valid with avg 6.5 (the pending one does not count)", lunch.ReviewCount, lunch.AvgX2)
 	}
-	if !lunch.Open || !lunch.Opens.Equal(sp("2026-11-30", 10, 30)) {
-		t.Errorf("lunch opens %v (open %v), want 10:30 and open", lunch.Opens, lunch.Open)
+	if !lunch.Open || !lunch.Opens.Equal(sp("2026-11-30", 11, 0)) {
+		t.Errorf("lunch opens %v (open %v), want 11:00 and open", lunch.Opens, lunch.Open)
 	}
 
 	if dinner.Notice != "Não haverá jantar." || len(dinner.Items) != 0 || dinner.Changed {
