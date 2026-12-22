@@ -2,6 +2,7 @@ package scraper
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -198,35 +199,47 @@ func isDietTag(tag string) bool {
 	return strings.Contains(tag, "vegan") || strings.Contains(tag, "vegetarian")
 }
 
-func TestLegendTag(t *testing.T) {
+func TestLegendMarks(t *testing.T) {
 	tests := []struct {
-		line     string
-		wantMark int
-		wantTag  string
-		wantOK   bool
+		line string
+		want string // "3 vegano, 4 vegetariano"
 	}{
-		{"*** Preparação vegana.", 3, "vegano", true},
-		{"**** Preparação vegetariana.", 4, "vegetariano", true},
-		{"****Preparação Vegetariana.", 4, "vegetariano", true},
-		{"*** Preparação Vegetariana", 3, "vegetariano", true},
-		{"**** Preparação Vegana.", 4, "vegano", true},
-		{"**** Será ofertado uma cuba de opção vegetariana.", 4, "tem opção vegetariana", true},
-		{"**** Será ofertada opção vegetariana da preparação.", 4, "tem opção vegetariana", true},
-		{"**** Será ofertada uma cuba de preparação vegana.", 4, "tem opção vegana", true},
-		{"***** Preparação sera ofertada 1 cuba vegana", 5, "tem opção vegana", true},
+		{"*** Preparação vegana.", "3 vegano"},
+		{"**** Preparação vegetariana.", "4 vegetariano"},
+		{"****Preparação Vegetariana.", "4 vegetariano"},
+		{"*** Preparação Vegetariana", "3 vegetariano"},
+		{"*** Preparações veganas.", "3 vegano"},
+		{"*** Prato vegano", "3 vegano"},
+		{"*** Vegano", "3 vegano"},
+		{"**** Será ofertado uma cuba de opção vegetariana.", "4 tem opção vegetariana"},
+		{"**** Será ofertada opção vegetariana da preparação.", "4 tem opção vegetariana"},
+		{"**** Será ofertada uma cuba de preparação vegana.", "4 tem opção vegana"},
+		{"***** Preparação sera ofertada 1 cuba vegana", "5 tem opção vegana"},
+		{"**** Preparação com opção vegetariana.", "4 tem opção vegetariana"},
+		{"**** Preparação terá uma cuba vegana.", "4 tem opção vegana"},
+		{"*** Opção vegana", "3 tem opção vegana"},
+		{"*** Preparação vegana. **** Será ofertada opção vegetariana da preparação.", "3 vegano, 4 tem opção vegetariana"},
+		{"* Cardápio sujeito a alterações. *** Preparação vegana.", "3 vegano"},
 		// Vegan or vegetarian: only the weaker claim holds for sure.
-		{"*** Preparação vegana ou vegetariana.", 3, "vegetariano", true},
-		{"*** Preparação não vegana.", 0, "", false},
-		{"* Cardápio sujeito a alterações.", 0, "", false},
-		{"** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).", 0, "", false},
-		{"***Torta Vegana de Legumes", 0, "", false}, // a dish
-		{"Preparação vegana", 0, "", false},
+		{"*** Preparação vegana ou vegetariana.", "3 vegetariano"},
+		{"*** Preparação não vegana.", ""},
+		{"*** Preparação com leite, não é vegana.", ""},
+		{"**** Não será ofertada opção vegetariana da preparação.", ""},
+		{"**** Preparação sem opção vegetariana.", ""},
+		{"*** Preparação com molho vegano.", ""}, // not clearly about the dish
+		{"* Cardápio sujeito a alterações.", ""},
+		{"** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).", ""},
+		{"***Torta Vegana de Legumes", ""}, // a dish
+		{"Preparação vegana", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.line, func(t *testing.T) {
-			mark, tag, ok := legendTag(tt.line)
-			if mark != tt.wantMark || tag != tt.wantTag || ok != tt.wantOK {
-				t.Errorf("legendTag = %d, %q, %v; want %d, %q, %v", mark, tag, ok, tt.wantMark, tt.wantTag, tt.wantOK)
+			var got []string
+			for _, m := range legendMarks(tt.line) {
+				got = append(got, fmt.Sprintf("%d %s", m.n, m.tag))
+			}
+			if g := strings.Join(got, ", "); g != tt.want {
+				t.Errorf("legendMarks = %q, want %q", g, tt.want)
 			}
 		})
 	}
@@ -289,6 +302,19 @@ func TestParseBody(t *testing.T) {
 			name:      "a mark the legend does not explain gives no tag",
 			html:      "<p><strong>Opção</strong></p><p>Tutu****</p><p> </p><p>*** Preparação vegana.</p>",
 			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Unknown: []string{"****"}}}},
+		},
+		{
+			name: "a note under its dish does not cut the menu",
+			html: "<p><strong>Opção</strong></p><p>Tutu****</p><p>**** Será ofertada opção vegetariana da preparação.</p><p><strong>Suco</strong></p><p>Caju</p>",
+			wantItems: []Item{
+				{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"tem opção vegetariana"}}},
+				item("suco", "Caju"),
+			},
+		},
+		{
+			name:      "a mark explained in two ways gives no tag",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p> </p><p>*** Preparação vegetariana.</p><p>*** Preparação vegana.</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Unknown: []string{"***"}}}},
 		},
 		{
 			name:      "bold text after the footnotes does not reopen the menu",
