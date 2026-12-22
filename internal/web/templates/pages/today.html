@@ -33,26 +33,21 @@ cards sit side by side, each with its score as the footer. */}}
   </div>
   {{- end}}
 </div>
-{{- /* Below the meals: the reviews and, on desktop, "Destaques da semana"
+{{- /* Below the meals: the reviews of the day in one list (phones hide what
+is not of the selected tab, with .off-tab) and, on desktop, "Destaques da semana"
 beside them (mockup B-desktop-hoje). */}}
 <div class="day-below">
   <section class="day-reviews" aria-labelledby="na-fila">
-    <h2 class="reviews-title day-reviews-title" id="na-fila">Na fila disseram…</h2>
-    {{- if not .HasReviews}}
-    <p class="muted day-reviews-empty">Ninguém avaliou as refeições deste dia ainda.</p>
-    {{- end}}
+    <h2 class="reviews-title day-reviews-title{{if not .TabHasReviews}} off-tab{{end}}" id="na-fila">Na fila disseram…</h2>
+    {{- if .HasReviews}}
+    {{- template "review-list" dayReviewList .Day.Meals .Selected .Admin $.CSRF}}
     {{- range .Day.Meals}}
-    {{- $kind := .Kind}}
-    {{- if .Reviews}}
-    <div class="meal-reviews{{if eq .Kind $d.Selected}} is-selected{{end}}">
-      <h2 class="reviews-title meal-reviews-title">Na fila disseram…</h2>
-      <h3 class="meal-reviews-meal">{{.Label}}</h3>
-      {{- template "review-list" reviewList .Reviews $kind $.Data.Admin $.CSRF 0}}
-      {{- if gt .ReviewTotal (len .Reviews)}}
-      <p class="reviews-more"><a href="/refeicoes/{{.ID}}">Ver todas as {{.ReviewTotal}} avaliações</a></p>
-      {{- end}}
-    </div>
+    {{- if gt .ReviewTotal (len .Reviews)}}
+    <p class="reviews-more{{if ne .Kind $d.Selected}} off-tab{{end}}"><a href="/refeicoes/{{.ID}}">Ver todas as {{.ReviewTotal}} avaliações do {{lower .Label}}</a></p>
     {{- end}}
+    {{- end}}
+    {{- else}}
+    <p class="muted day-reviews-empty">Ninguém avaliou as refeições deste dia ainda.</p>
     {{- end}}
   </section>
   {{- if .TopOn}}

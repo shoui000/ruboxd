@@ -52,6 +52,8 @@ func newRenderer(a *assets, sourceURL string) (*renderer, error) {
 		"starsLabel":    starsLabel,
 		"companionLine": companionLine,
 		"reviewList":    reviewList,
+		"dayReviewList": dayReviewList,
+		"lower":         strings.ToLower,
 		"hhmm":          hhmm,
 		"htmxSrc":       func() string { return htmxSrc },
 		"htmxSRI":       func() string { return htmxIntegrity },

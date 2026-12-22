@@ -45,7 +45,7 @@ func TestTodayPage(t *testing.T) {
 		"Não haverá jantar hoje.", "abre às 17:00",
 		`<a href="/" aria-current="page">Hoje</a>`,
 		`<span class="menu-time">a partir das 10:30</span>`,
-		`<h3 class="meal-reviews-meal">Almoço</h3>`,
+		`<strong>ana.l</strong><span class="review-meal">· almoço</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
@@ -178,8 +178,63 @@ func TestTodayPageNoReviews(t *testing.T) {
 	if !strings.Contains(body, "Ninguém avaliou as refeições deste dia ainda.") {
 		t.Error("a day without reviews does not say so")
 	}
-	if strings.Contains(body, `class="meal-reviews`) {
-		t.Error("a day without reviews lists a meal's reviews")
+	if strings.Contains(body, `class="review-list"`) {
+		t.Error("a day without reviews has a review list")
+	}
+	if !strings.Contains(body, `<h2 class="reviews-title day-reviews-title off-tab" id="na-fila">`) {
+		t.Error("phones show the title of an empty list")
+	}
+}
+
+// Desktop lists the reviews of the three meals together, newest first;
+// phones hide the ones that are not of the selected tab (#173).
+func TestTodayReviewsAreOneList(t *testing.T) {
+	f := newLoginFixture(t)
+	f.seedToday(t) // ana.l's review 1, of the lunch, at 11:20
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	f.exec(`INSERT INTO meals (id, date, kind, notice) VALUES (3, '2026-12-01', 'desjejum', '')`)
+	f.exec(`INSERT INTO menu_versions (id, meal_id, version_no, content_hash, source, created_at, last_seen_at, is_current) VALUES (3, 3, 1, ?, 'html', ?, ?, 1)`, make([]byte, 32), at, at)
+	f.exec(`INSERT INTO users (id, username, password_hash, role, created_at) VALUES (50, 'bia_m', 'x', 'user', ?), (51, 'caio.r', 'x', 'user', ?), (52, 'duda', 'x', 'user', ?)`, at, at, at)
+	add := func(id, userID, mealID, versionID, extra int, at time.Time) {
+		f.exec(`INSERT INTO reviews (id, user_id, meal_id, menu_version_id, rating_x2, extra_companions, created_at, updated_at) VALUES (?, ?, ?, ?, 8, ?, ?, ?)`, id, userID, mealID, versionID, extra, at, at)
+	}
+	lunch := time.Date(2026, 12, 1, 14, 20, 0, 0, time.UTC) // when review 1 was written
+	add(50, 50, 3, 3, 2, at)                                // breakfast, the oldest
+	add(51, 51, 3, 3, 0, lunch.Add(time.Hour))              // breakfast, reviewed after lunch
+	add(52, 52, 1, 2, 0, lunch)                             // lunch, tied with review 1: higher id first
+	cookie := f.signIn(t, "ana.l", anaPassword)
+	article := regexp.MustCompile(`<article class="review( off-tab)?" id="avaliacao-(\d+)">.*?<span class="review-meal">· ([^<]+)</span>`)
+
+	tests := []struct {
+		tab, want string // "id meal" per review, "-" before the ones phones hide
+		title     string // class of the title
+	}{
+		{"almoco", "-51 desjejum|52 almoço|1 almoço|-50 desjejum", "reviews-title day-reviews-title"},
+		{"desjejum", "51 desjejum|-52 almoço|-1 almoço|50 desjejum", "reviews-title day-reviews-title"},
+		{"jantar", "-51 desjejum|-52 almoço|-1 almoço|-50 desjejum", "reviews-title day-reviews-title off-tab"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.tab, func(t *testing.T) {
+			body := flat(f.get(t, cookie, "/?refeicao="+tt.tab).Body.String())
+			var got []string
+			for _, m := range article.FindAllStringSubmatch(body, -1) {
+				hidden := ""
+				if m[1] != "" {
+					hidden = "-"
+				}
+				got = append(got, hidden+m[2]+" "+m[3])
+			}
+			if g := strings.Join(got, "|"); g != tt.want {
+				t.Errorf("reviews = %s, want %s", g, tt.want)
+			}
+			if !strings.Contains(body, `<h2 class="`+tt.title+`" id="na-fila">`) {
+				t.Errorf("the title is not of class %q", tt.title)
+			}
+			// The verb follows the meal of each review.
+			if !strings.Contains(body, "tomou café com 2 pessoas sem conta") {
+				t.Error("the breakfast review lacks its companion line")
+			}
+		})
 	}
 }
 

@@ -222,7 +222,7 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 - **Curtidas** em reviews: tocar de novo desfaz; ninguém curte a própria review. A contagem aparece na lista e no perfil.
 - **Página da refeição** (`/refeicoes/{id}`): cardápio, média e todas as reviews da refeição, das mais recentes para as
   mais antigas, 30 por página (`?pagina=`). A tela Hoje lista só as 10 mais recentes de cada refeição e, quando há mais,
-  mostra o link "Ver todas as N avaliações". Curtir numa página volta para a mesma página.
+  mostra o link "Ver todas as N avaliações do almoço". Curtir numa página volta para a mesma página.
 - **Versão do cardápio**: vem selecionada a versão atual, e o usuário pode escolher uma anterior
   (por exemplo, o cardápio trocou no meio do almoço). Não precisa de aprovação.
 - **"Foi servido algo diferente"**
@@ -544,7 +544,7 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   `--accent`; estados encerrados (usado, expirado, revogado) em `--surface` com borda `--line` e texto `--muted`.
 - **Segredo mostrado uma vez** (link de convite, link de redefinição): card `--accent-soft` com borda `--accent`, campo
   somente leitura em fonte monoespaçada, botão de copiar e o aviso em negrito de que o link não aparece de novo.
-- **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …" ("almoçou com @ana.l, @bia_m e mais 2 pessoas"; só pessoas sem conta: "almoçou com 2 pessoas sem conta"). A foto aparece como miniatura à esquerda.
+- **Avaliação na lista**: nome do usuário, nota em `--accent`, comentário entre aspas em Fraunces itálico e a linha "almoçou com …" ("almoçou com @ana.l, @bia_m e mais 2 pessoas"; só pessoas sem conta: "almoçou com 2 pessoas sem conta"). A foto aparece como miniatura; na tela Hoje do desktop, à esquerda do texto, com 96px (a segunda e a terceira ficam menores, embaixo dela).
 
 ### 11.3 Layout
 - **Celular (padrão, mobile first)**:
@@ -556,7 +556,7 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   - **Hoje**:
     - os dias da semana viram botões no topo;
     - as 3 refeições aparecem lado a lado como cardápios, com média, contagem e o botão "Avaliar". Se a refeição ainda não abriu, aparece "abre às HH:MM";
-    - embaixo, as avaliações recentes e, ao lado, "Destaques da semana": os 5 pratos de melhor média prato a prato
+    - embaixo, as avaliações recentes das três refeições numa lista só, da mais nova para a mais antiga, com o nome da refeição ao lado do autor ("ana.l · almoço"), e, ao lado, "Destaques da semana": os 5 pratos de melhor média prato a prato
       na semana do dia mostrado (segunda até o dia), com pelo menos N notas, com barra e link para a página do prato.
       Só aparece no desktop.
   - **Avaliar**: duas colunas. À esquerda, versão, nota geral e prato a prato. À direita, companhia, comentário, fotos e o botão de enviar.

@@ -1,6 +1,6 @@
 {{/* Parts of a meal shared by the Today page and the meal page. "meal-menu"
 and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
-(built with the reviewList function). */}}
+(built with the reviewList or dayReviewList function). */}}
 {{define "meal-menu" -}}
 <section class="card menu" aria-labelledby="menu-{{.Kind}}">
   <div class="menu-head">
@@ -49,10 +49,10 @@ and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
 {{- $l := .}}
 <div class="review-list">
   {{- range .Reviews}}
-  <article class="review" id="avaliacao-{{.ID}}">
-    <div class="review-head"><strong>{{.Username}}</strong><span class="review-rating" aria-label="nota: {{starsLabel .RatingX2}}">★ {{stars .RatingX2}}</span>{{if $l.Admin}}<a class="review-moderate" href="/admin/avaliacoes/{{.ID}}" aria-label="Moderar a avaliação de {{.Username}}">Moderar</a>{{end}}</div>
+  <article class="review{{if .OffTab}} off-tab{{end}}" id="avaliacao-{{.ID}}">
+    <div class="review-head"><strong>{{.Username}}</strong>{{with .Meal}}<span class="review-meal">· {{.}}</span>{{end}}<span class="review-rating" aria-label="nota: {{starsLabel .RatingX2}}">★ {{stars .RatingX2}}</span>{{if $l.Admin}}<a class="review-moderate" href="/admin/avaliacoes/{{.ID}}" aria-label="Moderar a avaliação de {{.Username}}">Moderar</a>{{end}}</div>
     {{- with .Comment}}<p>“{{.}}”</p>{{end}}
-    {{- with companionLine $l.Kind .Companions .Extra}}<p class="review-with muted small">{{.}}</p>{{end}}
+    {{- with companionLine .Kind .Companions .Extra}}<p class="review-with muted small">{{.}}</p>{{end}}
     {{- $author := .Username}}
     {{- with .Photos}}
     <ul class="review-photos">
