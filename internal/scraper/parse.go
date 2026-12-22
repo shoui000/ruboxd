@@ -116,6 +116,8 @@ var (
 	legendPlainRe  = regexp.MustCompile(`^(?:(?:preparac(?:ao|oes)|pratos?) )?(?:vegan|vegetarian)[ao]s?(?: (?:e|ou) (?:vegan|vegetarian)[ao]s?)?$`)
 	legendOptionRe = regexp.MustCompile(`^opc(?:ao|oes) (?:vegan|vegetarian)[ao]s?$|^(?:sera|serao|havera|preparac(?:ao|oes)|pratos?) .*\b(?:ofertad[ao]s?|disponive(?:l|is)|cubas?|opc(?:ao|oes))\b`)
 	legendNotRe    = regexp.MustCompile(`\b(?:nao|sem)\b`)
+	// legendAllergenRe matches a remark that says nothing about the diet.
+	legendAllergenRe = regexp.MustCompile(`[ (,]*\b(?:sem|nao contem) (?:lactose|gluten)\b\)?`)
 )
 
 // legendMark is what a marker of n asterisks means in a meal.
@@ -131,7 +133,8 @@ type legendMark struct {
 // it gets the tag "tem opção vegetariana" instead. Any other wording is left
 // out, and so is any other line, such as a dish ("***Torta Vegana").
 func legendMarks(line string) []legendMark {
-	if !strings.HasPrefix(line, "*") {
+	// Without a space after the marker it may be a dish ("***Opção Vegana").
+	if !footnoteRe.MatchString(line) && !legendRe.MatchString(line) {
 		return nil
 	}
 	var out []legendMark
@@ -145,17 +148,20 @@ func legendMarks(line string) []legendMark {
 
 // legendTag returns the tag a legend text stands for, or "".
 func legendTag(text string) string {
-	key := strings.Trim(foldKey(text), " .;,")
+	key := legendAllergenRe.ReplaceAllString(foldKey(text), "")
+	key = strings.TrimSuffix(strings.Trim(key, " .;,:=/|-–"), " e")
 	// "Vegana ou vegetariana" only guarantees vegetarian.
-	vegetarian := strings.Contains(key, "vegetarian")
+	vegetarian, vegan := strings.Contains(key, "vegetarian"), strings.Contains(key, "vegan")
 	switch {
-	case legendNotRe.MatchString(key) || !vegetarian && !strings.Contains(key, "vegan"):
+	case legendNotRe.MatchString(key) || !vegetarian && !vegan:
 		return ""
 	case legendPlainRe.MatchString(key):
 		if vegetarian {
 			return tagVegetarian
 		}
 		return tagVegan
+	case vegetarian && vegan: // which one is the option?
+		return ""
 	case legendOptionRe.MatchString(key):
 		if vegetarian {
 			return tagVegetarianOption
@@ -205,7 +211,7 @@ func splitLegend(lines []bodyLine) (menu, legend []bodyLine) {
 			continue
 		}
 		prev := lines[i-1] // the section title comes before, so i > 0
-		if isMark && !prev.blank && !footnoteRe.MatchString(prev.text) && hasSection(lines[i:]) {
+		if isMark && !legendRe.MatchString(l.text) && !prev.blank && !footnoteRe.MatchString(prev.text) && hasSection(lines[i:]) {
 			continue
 		}
 		end := i

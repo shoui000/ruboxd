@@ -230,6 +230,12 @@ func TestLegendMarks(t *testing.T) {
 		{"* Cardápio sujeito a alterações.", ""},
 		{"** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).", ""},
 		{"***Torta Vegana de Legumes", ""}, // a dish
+		{"***Opção Vegana", ""},
+		{"***Prato Vegetariano", ""},
+		{"*** - Preparação vegana", "3 vegano"},
+		{"*** Preparação vegana e **** vegetariana.", "3 vegano, 4 vegetariano"},
+		{"*** Preparação vegana (sem lactose).", "3 vegano"},
+		{"**** Preparação vegetariana com opção vegana.", ""},
 		{"***Quibe de Abóbora (opção vegana)", ""},
 		{"***Opção Vegana: Quibe de Abóbora", ""},
 		{"Preparação vegana", ""},
@@ -325,6 +331,11 @@ func TestParseBody(t *testing.T) {
 			name: "a second menu after the legend changes nothing",
 			html: "<p><strong>Opção</strong></p><p>Tutu***</p><p> </p><p>*** Preparação vegana.</p><p> </p>" +
 				"<p><strong>Opção</strong></p><p>Lasanha***</p><p> </p><p>*** Preparação vegetariana.</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}},
+		},
+		{
+			name:      "a second menu without blank paragraphs changes nothing",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p>*** Preparação vegana.</p><p><strong>Opção</strong></p><p>Lasanha***</p><p>*** Preparação vegetariana.</p>",
 			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}},
 		},
 		{
