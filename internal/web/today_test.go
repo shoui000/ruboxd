@@ -267,3 +267,28 @@ func TestTodayPageWithoutMyReview(t *testing.T) {
 		}
 	}
 }
+
+func TestTodayRUNotices(t *testing.T) {
+	f := newLoginFixture(t)
+	f.seedToday(t)
+	cookie := f.signIn(t, "ana.l", anaPassword)
+	const block = `<aside class="ru-notices"`
+	if strings.Contains(f.get(t, cookie, "/").Body.String(), block) {
+		t.Error("a day without notices has the notices block")
+	}
+	at := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	f.exec(`INSERT INTO ru_notices (url, title, published_at, last_day) VALUES ('https://ru.ufes.br/conteudo/recesso', 'Recesso <b>de</b> fim de ano', ?, '2026-12-28'), ('https://ru.ufes.br/conteudo/velho', 'Aviso vencido', ?, '2026-11-30')`, at, at)
+
+	for query, want := range map[string]bool{"": true, "?dia=2026-12-02": true, "?dia=2026-11-30": false} {
+		t.Run("query "+query, func(t *testing.T) {
+			body := f.get(t, cookie, "/"+query).Body.String()
+			link := `<a href="https://ru.ufes.br/conteudo/recesso" rel="noopener">Recesso &lt;b&gt;de&lt;/b&gt; fim de ano</a>`
+			if got := strings.Contains(body, block) && strings.Contains(body, link); got != want {
+				t.Errorf("notice shown = %v, want %v", got, want)
+			}
+			if strings.Contains(body, "Aviso vencido") {
+				t.Error("an expired notice is shown")
+			}
+		})
+	}
+}

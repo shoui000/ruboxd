@@ -128,7 +128,7 @@ type slowFetcher struct {
 	took time.Duration
 }
 
-func (f *slowFetcher) RSS(context.Context) ([]scraper.Menu, []string, error) { return nil, nil, nil }
+func (f *slowFetcher) RSS(context.Context) (scraper.Feed, error) { return scraper.Feed{}, nil }
 
 func (f *slowFetcher) Day(context.Context, string) ([]scraper.Menu, []string, error) {
 	f.fc.Advance(f.took)

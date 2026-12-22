@@ -260,15 +260,25 @@ func ParseTitle(title string) (Kind, string, error) {
 	if m == nil {
 		return "", "", fmt.Errorf("parse title %q: %w", title, ErrNoDate)
 	}
+	date := dateOf(m)
+	if date == "" {
+		return "", "", fmt.Errorf("parse title %q: %w: invalid date", title, ErrNoDate)
+	}
+	return kind, date, nil
+}
+
+// dateOf returns the date of a titleDate match as YYYY-MM-DD, or "" when
+// there is no such day ("31/02/26").
+func dateOf(m []string) string {
 	year := m[3]
 	if len(year) == 2 {
 		year = "20" + year
 	}
 	d, err := time.Parse("2/1/2006", m[1]+"/"+m[2]+"/"+year)
 	if err != nil {
-		return "", "", fmt.Errorf("parse title %q: %w: %w", title, ErrNoDate, err)
+		return ""
 	}
-	return kind, d.Format(time.DateOnly), nil
+	return d.Format(time.DateOnly)
 }
 
 // ParseDayPage reads every meal on https://ru.ufes.br/cardapio/YYYY-MM-DD.

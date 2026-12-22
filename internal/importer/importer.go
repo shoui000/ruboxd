@@ -15,12 +15,13 @@ import (
 	"github.com/shoui000/ruboxd/internal/db/dbq"
 	"github.com/shoui000/ruboxd/internal/meals"
 	"github.com/shoui000/ruboxd/internal/menus"
+	"github.com/shoui000/ruboxd/internal/notices"
 	"github.com/shoui000/ruboxd/internal/scraper"
 )
 
 // Fetcher is the part of scraper.Client the importer uses.
 type Fetcher interface {
-	RSS(ctx context.Context) (menus []scraper.Menu, skipped []string, err error)
+	RSS(ctx context.Context) (scraper.Feed, error)
 	Day(ctx context.Context, date string) (menus []scraper.Menu, skipped []string, err error)
 }
 
@@ -37,6 +38,7 @@ const (
 type Importer struct {
 	fetch Fetcher
 	store *menus.Store
+	conn  *sql.DB
 	q     *dbq.Queries
 	clock clock.Clock
 	log   *slog.Logger
@@ -45,7 +47,7 @@ type Importer struct {
 // New returns an Importer. Times are evaluated in America/Sao_Paulo
 // (meals.Location).
 func New(f Fetcher, conn *sql.DB, clk clock.Clock, log *slog.Logger) *Importer {
-	return &Importer{fetch: f, store: menus.NewStore(conn, clk), q: dbq.New(conn), clock: clk, log: log}
+	return &Importer{fetch: f, store: menus.NewStore(conn, clk), conn: conn, q: dbq.New(conn), clock: clk, log: log}
 }
 
 // CloseInterrupted marks runs left "running" by a process that died mid-fetch
@@ -95,8 +97,22 @@ func (im *Importer) RunFull(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return errors.Join(append(errs, err)...)
 	}
-	errs = append(errs, im.importOne(ctx, menus.SourceRSS, "/rss.xml", im.fetch.RSS))
+	errs = append(errs, im.importOne(ctx, menus.SourceRSS, "/rss.xml", im.fetchRSS))
 	return errors.Join(errs...)
+}
+
+// fetchRSS reads the feed and syncs its notices. If that fails, the menus of
+// the feed are imported all the same.
+func (im *Importer) fetchRSS(ctx context.Context) ([]scraper.Menu, []string, error) {
+	feed, err := im.fetch.RSS(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	err = notices.Sync(ctx, im.conn, feed, im.clock.Now())
+	if ctx.Err() != nil {
+		err = nil // a shutdown: importOne reports it, and the next run syncs again
+	}
+	return feed.Menus, feed.Skipped, err
 }
 
 // RunToday imports today's day page.
