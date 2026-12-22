@@ -32,7 +32,7 @@ func TestParseRSSNotices(t *testing.T) {
 				Title:     "Funcionamento do desjejum dos RUs de Goiabeiras e Maruípe em 30/11/26",
 				URL:       "https://ru.ufes.br/conteudo/funcionamento-do-desjejum-dos-rus-de-goiabeiras-e-maruipe-em-301126",
 				Published: time.Date(2026, 11, 30, 9, 12, 23, 0, time.UTC),
-				LastDay:   "2026-11-30",
+				LastDay:   "2026-12-30",
 			}},
 			oldest: time.Date(2026, 11, 27, 18, 18, 7, 0, time.UTC),
 		},
@@ -68,11 +68,12 @@ func TestParseRSSMealNotice(t *testing.T) {
 	feed, err := ParseRSS(strings.NewReader("<rss><channel>" +
 		item("Jantar suspenso durante o recesso", "<p>Voltamos em janeiro.</p>") +
 		item("Jantar (Goiabeiras)", "<p><strong>Suco</strong></p><p>Caju</p>") +
+		item("Almoço (Goiabeiras e Maruipe) - 211226", "") +
 		item("Jantar (Maruípe) suspenso", "") + "</channel></rss>"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(feed.Notices) != 1 || feed.Notices[0].Title != "Jantar suspenso durante o recesso" || len(feed.Skipped) != 3 {
+	if len(feed.Notices) != 1 || feed.Notices[0].Title != "Jantar suspenso durante o recesso" || len(feed.Skipped) != 4 {
 		t.Errorf("notices = %+v, skipped = %q; want only the suspended dinner as a notice", feed.Notices, feed.Skipped)
 	}
 }
@@ -92,21 +93,9 @@ func TestNewNotice(t *testing.T) {
 		{"Maruípe only", "RU DE MARUÍPE - AJUSTE NO HORÁRIO", link, date, false, ""},
 		{"Maruípe without the accent", "RU de Maruipe fechado", link, date, false, ""},
 		{"other campus", "RU de São Mateus fechado", link, date, false, ""},
-		{"about one day", "RU fechado em 23/12/2026", link, date, true, "2026-12-23"},
-		{"about a period", "Recesso de 22/12/26 a 30/12/26", link, date, true, "2026-12-30"},
-		{"about a day far away", "Reforma em 01/06/2027", link, date, true, "2027-01-20"},
-		{"date before it was published", "Esclarecimento sobre 18/12/26", link, date, true, "2027-01-20"},
-		{"date is a start", "Novo horário a partir de 04/01/27", link, date, true, "2027-01-20"},
-		{"start with an end", "Recesso a partir de 22/12/26 até 30/12/26", link, date, true, "2026-12-30"},
-		{"start time on one day", "RU fechado em 23/12/26 a partir das 14h", link, date, true, "2026-12-23"},
-		{"start verb", "Horário de férias inicia em 04/01/27", link, date, true, "2027-01-20"},
-		{"reopening", "RU reabre em 04/01/27", link, date, true, "2027-01-20"},
-		{"new hours", "Novo horário do desjejum em 04/01/27", link, date, true, "2027-01-20"},
-		{"period with a hyphen", "Recesso 22/12/26-30/12/26", link, date, true, "2026-12-30"},
-		{"day without a year", "RU fechado nesta quarta (23/12)", link, date, true, "2026-12-23"},
-		{"period into the next year", "Recesso de 22/12/26 a 08/01", link, date, true, "2027-01-08"},
-		{"period in one month", "Recesso de 22 a 30/12", link, date, true, "2026-12-30"},
-		{"invalid date", "RU fechado em 31/02/27", link, date, true, "2027-01-20"},
+		{"other campus as the exception", "RUs fecham em 23/12/26, exceto Alegre", link, date, true, "2027-01-20"},
+		{"every RU", "Todos os RUs, de Goiabeiras a Alegre, fecham", link, date, true, "2027-01-20"},
+		{"a date in the title does not shorten it", "RU fechado de 22/12/26 a 3 de janeiro", link, date, true, "2027-01-20"},
 		{"published late at night in Brasília", "Recesso", link, "Tue, 22 Dec 2026 01:00:00 +0000", true, "2027-01-20"},
 		{"no publication date", "Recesso", link, "", false, ""},
 		{"no title", "", link, date, false, ""},

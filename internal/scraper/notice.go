@@ -16,7 +16,9 @@ type Notice struct {
 	LastDay   string // YYYY-MM-DD, America/Sao_Paulo: the last day to show it
 }
 
-// noticeDays is how long a notice is shown after it is published.
+// noticeDays is how long a notice is shown after it is published. Dates in the
+// title do not shorten it: they may be a start, an end or a single day, and
+// hiding a notice that still matters is worse than showing an old one.
 const noticeDays = 30
 
 // maxNoticeTitle bounds a title, in characters: it goes on the Today page.
@@ -24,12 +26,9 @@ const maxNoticeTitle = 200
 
 var (
 	otherCampusRe = regexp.MustCompile(`\b(maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
-	// noticeDateRe finds dates in a title, also without the year.
-	noticeDateRe = regexp.MustCompile(`\b(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b`)
-	// startsRe and untilRe match the text before a date: is it when something
-	// starts ("a partir de", "reabre em"), or the end of a period ("até")?
-	startsRe = regexp.MustCompile(`\b(a partir|desde)( (de|do|da|o|dia))*$|\b(inici|comec|reab|retorn|volta|novos? horarios?\b)`)
-	untilRe  = regexp.MustCompile(`(\b(ate|a|ao)( (o|dia))*|[-–])$`)
+	// allRUsRe matches a title about every RU, or that names a campus only as
+	// the exception ("RUs fecham em 23/12, exceto Alegre").
+	allRUsRe = regexp.MustCompile(`\b(todos os rus|exceto|menos|salvo)\b`)
 )
 
 // newNotice builds the notice of an RSS item. ok is false for a post about
@@ -38,7 +37,7 @@ var (
 // site.
 func newNotice(title, link, pubDate string) (n Notice, ok bool) {
 	key := foldKey(title)
-	if key == "" || otherCampusRe.MatchString(key) && !strings.Contains(key, "goiabeiras") {
+	if key == "" || otherCampusRe.MatchString(key) && !strings.Contains(key, "goiabeiras") && !allRUsRe.MatchString(key) {
 		return Notice{}, false
 	}
 	u, err := url.Parse(strings.TrimSpace(link))
@@ -53,44 +52,8 @@ func newNotice(title, link, pubDate string) (n Notice, ok bool) {
 	if r := []rune(title); len(r) > maxNoticeTitle {
 		title = strings.TrimSpace(string(r[:maxNoticeTitle-1])) + "…"
 	}
-	return Notice{Title: title, URL: u.String(), Published: published, LastDay: lastDay(key, published)}, true
-}
-
-// lastDay is noticeDays after the notice was published or, when the title
-// says the day it is about ("Funcionamento do desjejum … em 30/11/26") or the
-// last day of a period, that day, if sooner. When in doubt the notice stays:
-// hiding one that still matters is worse than showing an old one.
-func lastDay(titleKey string, published time.Time) string {
-	local := published.In(saoPaulo)
-	first, last := local.Format(time.DateOnly), local.AddDate(0, 0, noticeDays).Format(time.DateOnly)
-	about, before := "", ""
-	for _, m := range noticeDateRe.FindAllStringSubmatchIndex(titleKey, -1) {
-		year := ""
-		if m[6] >= 0 {
-			year = titleKey[m[6]:m[7]]
-		}
-		if d := noticeDate(titleKey[m[2]:m[3]], titleKey[m[4]:m[5]], year, local); d > about {
-			about, before = d, strings.TrimSpace(titleKey[:m[0]])
-		}
-	}
-	if about < first || !untilRe.MatchString(before) && startsRe.MatchString(before) { // also no date
-		return last
-	}
-	return min(about, last)
-}
-
-// noticeDate returns a date of a title as YYYY-MM-DD, or "" if there is no
-// such day. Without a year it is the one of the publication, or the next one
-// when that would be long past ("08/01" in a notice of December).
-func noticeDate(day, month, year string, published time.Time) string {
-	if year != "" {
-		return dateOf([]string{"", day, month, year})
-	}
-	d := dateOf([]string{"", day, month, published.Format("2006")})
-	if d != "" && d < published.AddDate(0, -6, 0).Format(time.DateOnly) {
-		d = dateOf([]string{"", day, month, published.AddDate(1, 0, 0).Format("2006")})
-	}
-	return d
+	last := published.In(saoPaulo).AddDate(0, 0, noticeDays).Format(time.DateOnly)
+	return Notice{Title: title, URL: u.String(), Published: published, LastDay: last}, true
 }
 
 // parsePubDate reads an RSS pubDate ("Mon, 21 Dec 2026 14:42:03 +0000").

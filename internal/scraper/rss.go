@@ -76,8 +76,9 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		date := contentDate(body.Find(".field-name-field-data"))
 		if date == "" {
 			if _, date, err = ParseTitle(title); err != nil {
-				// "Jantar suspenso durante o recesso" is not a menu.
-				if n, ok := newNotice(title, it.Link, it.PubDate); ok && len(items) == 0 {
+				// "Jantar suspenso durante o recesso" is not a menu. Without a
+				// text it may be a menu with a mistyped date.
+				if n, ok := newNotice(title, it.Link, it.PubDate); ok && len(items) == 0 && notice != "" {
 					feed.Notices = append(feed.Notices, n)
 				}
 				feed.Skipped = append(feed.Skipped, title)
