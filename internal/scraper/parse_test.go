@@ -230,6 +230,8 @@ func TestLegendMarks(t *testing.T) {
 		{"* Cardápio sujeito a alterações.", ""},
 		{"** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).", ""},
 		{"***Torta Vegana de Legumes", ""}, // a dish
+		{"***Quibe de Abóbora (opção vegana)", ""},
+		{"***Opção Vegana: Quibe de Abóbora", ""},
 		{"Preparação vegana", ""},
 	}
 	for _, tt := range tests {
@@ -310,6 +312,20 @@ func TestParseBody(t *testing.T) {
 				{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"tem opção vegetariana"}}},
 				item("suco", "Caju"),
 			},
+		},
+		{
+			name: "dishes after a note in the last section are kept",
+			html: "<p><strong>Guarnição</strong></p><p>Tutu****</p><p>**** Será ofertada opção vegetariana da preparação.</p><p>Farofa</p>",
+			wantItems: []Item{
+				{Component: "guarnicao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"tem opção vegetariana"}}},
+				item("guarnicao", "Farofa"),
+			},
+		},
+		{
+			name: "a second menu after the legend changes nothing",
+			html: "<p><strong>Opção</strong></p><p>Tutu***</p><p> </p><p>*** Preparação vegana.</p><p> </p>" +
+				"<p><strong>Opção</strong></p><p>Lasanha***</p><p> </p><p>*** Preparação vegetariana.</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}},
 		},
 		{
 			name:      "a mark explained in two ways gives no tag",

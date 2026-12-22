@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // meal dates are in America/Sao_Paulo on any host
@@ -113,7 +114,7 @@ var (
 	legendEntryRe = regexp.MustCompile(`(\*+)\s*([^*]+)`)
 	// The next ones match text folded by foldKey.
 	legendPlainRe  = regexp.MustCompile(`^(?:(?:preparac(?:ao|oes)|pratos?) )?(?:vegan|vegetarian)[ao]s?(?: (?:e|ou) (?:vegan|vegetarian)[ao]s?)?$`)
-	legendOptionRe = regexp.MustCompile(`\b(?:ofertad[ao]s?|disponive(?:l|is)|cubas?|opc(?:ao|oes))\b`)
+	legendOptionRe = regexp.MustCompile(`^opc(?:ao|oes) (?:vegan|vegetarian)[ao]s?$|^(?:sera|serao|havera|preparac(?:ao|oes)|pratos?) .*\b(?:ofertad[ao]s?|disponive(?:l|is)|cubas?|opc(?:ao|oes))\b`)
 	legendNotRe    = regexp.MustCompile(`\b(?:nao|sem)\b`)
 )
 
@@ -180,6 +181,40 @@ func readMarks(lines []bodyLine) map[int]string {
 		delete(marks, n)
 	}
 	return marks
+}
+
+// splitLegend separates the lines of a menu from the footnotes that close it.
+// What comes after those, from the next section title on, is dropped: it is
+// not this menu. A note about a marker right under its dish, with the menu
+// going on after it, stays in menu.
+func splitLegend(lines []bodyLine) (menu, legend []bodyLine) {
+	seenSection, sawBlank := false, false
+	for i, l := range lines {
+		switch {
+		case l.blank:
+			sawBlank = seenSection
+			continue
+		case l.bold:
+			seenSection = true
+			continue
+		case !seenSection || !sawBlank && !legendRe.MatchString(l.text):
+			continue
+		}
+		isMark := len(legendMarks(l.text)) > 0
+		if !isMark && !footnoteRe.MatchString(l.text) {
+			continue
+		}
+		prev := lines[i-1] // the section title comes before, so i > 0
+		if isMark && !prev.blank && !footnoteRe.MatchString(prev.text) && hasSection(lines[i:]) {
+			continue
+		}
+		end := i
+		for end < len(lines) && !hasSection(lines[end:end+1]) {
+			end++
+		}
+		return lines[:i], lines[i:end]
+	}
+	return lines, nil
 }
 
 // hasSection reports whether a known section starts in lines.
@@ -253,13 +288,13 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 		return nil, strings.Join(notes, "\n"), nil
 	}
 
-	marks := readMarks(lines)
+	lines, legend := splitLegend(lines)
+	marks := readMarks(slices.Concat(lines, legend))
 	var component, title string
-	seenSection, sawBlank := false, false
-	for i, l := range lines {
+	seenSection := false
+	for _, l := range lines {
 		switch {
 		case l.blank:
-			sawBlank = seenSection
 			continue
 		case l.bold:
 			title, seenSection = strings.TrimRight(l.text, ": "), true
@@ -272,12 +307,7 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 		case !seenSection:
 			continue
 		case len(legendMarks(l.text)) > 0:
-			if hasSection(lines[i+1:]) {
-				continue // a note right under its dish, in the middle of the menu
-			}
-			return items, "", unknown // the legend closes the menu
-		case footnoteRe.MatchString(l.text) && (sawBlank || legendRe.MatchString(l.text)):
-			return items, "", unknown
+			continue // a note right under its dish
 		}
 		text := l.text
 		if m := campusRe.FindStringSubmatch(text); m != nil {
