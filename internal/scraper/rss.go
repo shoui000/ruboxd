@@ -39,8 +39,9 @@ type Feed struct {
 // or summary-only description) come back in Skipped, for the caller to log;
 // they are not errors, so one bad item never blocks the rest of the week.
 // A cancelled meal is read from its day page, where it shows up as a menu
-// with a notice. Posts that are not a meal and may concern Goiabeiras come back
-// in Notices as well. Each item's description holds the same HTML body as the day page.
+// with a notice. Posts that are not a menu and may concern Goiabeiras come
+// back in Notices as well. Each item's description holds the same HTML body
+// as the day page.
 func ParseRSS(r io.Reader) (Feed, error) {
 	var feed Feed
 	var doc rssDoc
@@ -70,15 +71,19 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		if err != nil {
 			return Feed{}, fmt.Errorf("parse rss item %q: %w", title, err)
 		}
+		items, notice, unknown := ParseBody(body.Find(".field-name-body"))
 		// The machine-readable date wins over the title text.
 		date := contentDate(body.Find(".field-name-field-data"))
 		if date == "" {
 			if _, date, err = ParseTitle(title); err != nil {
+				// "Jantar suspenso durante o recesso" is not a menu.
+				if n, ok := newNotice(title, it.Link, it.PubDate); ok && len(items) == 0 {
+					feed.Notices = append(feed.Notices, n)
+				}
 				feed.Skipped = append(feed.Skipped, title)
 				continue
 			}
 		}
-		items, notice, unknown := ParseBody(body.Find(".field-name-body"))
 		if len(items) == 0 && notice == "" {
 			feed.Skipped = append(feed.Skipped, title)
 			continue

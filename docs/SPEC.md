@@ -209,8 +209,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   Hoje, só com o título e o link para o site do RU, em hoje e nos dias seguintes: até 3, do mais novo para o mais antigo.
 - Fica de fora o aviso cujo **título** cita outro campus (Maruípe, Alegre, São Mateus, Jerônimo Monteiro) e não cita
   Goiabeiras. O texto não conta: um aviso geral cita todos. Também ficam de fora itens sem data ou com link para outro site.
-- O aviso some 30 dias depois de publicado ou, se o título disser o dia ("… em 30/11/26"), depois desse dia. A data não conta
-  quando é um começo ("a partir de", "desde").
+- O aviso some 30 dias depois de publicado ou, se o título disser o dia ("… em 30/11/26") ou o fim de um período ("de 22 a
+  30/12"), depois desse dia. A data não conta quando é um começo ("a partir de", "reabre em", "novo horário").
 - Ele também some quando o RU o retira. O RSS só tem os 10 itens mais novos, e os cardápios da semana empurram os avisos para
   fora: um aviso ausente só conta como retirado se o RSS ainda tiver itens mais velhos que ele.
 

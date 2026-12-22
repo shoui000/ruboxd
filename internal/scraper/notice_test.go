@@ -58,6 +58,25 @@ func TestParseRSSNotices(t *testing.T) {
 	}
 }
 
+// A title that starts with a meal is a notice when it has no date and the
+// body has no dishes.
+func TestParseRSSMealNotice(t *testing.T) {
+	item := func(title, body string) string {
+		return strings.Replace(rssItem(title, body), "<description>",
+			"<link>https://ru.ufes.br/conteudo/x</link><pubDate>Mon, 21 Dec 2026 14:42:03 +0000</pubDate><description>", 1)
+	}
+	feed, err := ParseRSS(strings.NewReader("<rss><channel>" +
+		item("Jantar suspenso durante o recesso", "<p>Voltamos em janeiro.</p>") +
+		item("Jantar (Goiabeiras)", "<p><strong>Suco</strong></p><p>Caju</p>") +
+		item("Jantar (Maruípe) suspenso", "") + "</channel></rss>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(feed.Notices) != 1 || feed.Notices[0].Title != "Jantar suspenso durante o recesso" || len(feed.Skipped) != 3 {
+		t.Errorf("notices = %+v, skipped = %q; want only the suspended dinner as a notice", feed.Notices, feed.Skipped)
+	}
+}
+
 func TestNewNotice(t *testing.T) {
 	const (
 		link = "https://ru.ufes.br/conteudo/aviso"
@@ -78,6 +97,15 @@ func TestNewNotice(t *testing.T) {
 		{"about a day far away", "Reforma em 01/06/2027", link, date, true, "2027-01-20"},
 		{"date before it was published", "Esclarecimento sobre 18/12/26", link, date, true, "2027-01-20"},
 		{"date is a start", "Novo horário a partir de 04/01/27", link, date, true, "2027-01-20"},
+		{"start with an end", "Recesso a partir de 22/12/26 até 30/12/26", link, date, true, "2026-12-30"},
+		{"start time on one day", "RU fechado em 23/12/26 a partir das 14h", link, date, true, "2026-12-23"},
+		{"start verb", "Horário de férias inicia em 04/01/27", link, date, true, "2027-01-20"},
+		{"reopening", "RU reabre em 04/01/27", link, date, true, "2027-01-20"},
+		{"new hours", "Novo horário do desjejum em 04/01/27", link, date, true, "2027-01-20"},
+		{"period with a hyphen", "Recesso 22/12/26-30/12/26", link, date, true, "2026-12-30"},
+		{"day without a year", "RU fechado nesta quarta (23/12)", link, date, true, "2026-12-23"},
+		{"period into the next year", "Recesso de 22/12/26 a 08/01", link, date, true, "2027-01-08"},
+		{"period in one month", "Recesso de 22 a 30/12", link, date, true, "2026-12-30"},
 		{"invalid date", "RU fechado em 31/02/27", link, date, true, "2027-01-20"},
 		{"published late at night in Brasília", "Recesso", link, "Tue, 22 Dec 2026 01:00:00 +0000", true, "2027-01-20"},
 		{"no publication date", "Recesso", link, "", false, ""},
