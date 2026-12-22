@@ -2,7 +2,6 @@ package scraper
 
 import (
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -28,8 +27,9 @@ type Feed struct {
 	// the caller to log. Notices are there too.
 	Skipped []string
 	Notices []Notice
-	// Oldest is when the oldest item was published: how far back the feed
-	// goes. Zero when no item has a date.
+	// Oldest is when the last item was published: how far back the feed goes,
+	// as it lists the newest first. Not the minimum, so an old post pinned at
+	// the top does not count. Zero when no item has a date.
 	Oldest time.Time
 }
 
@@ -54,32 +54,34 @@ func ParseRSS(r io.Reader) (Feed, error) {
 	}
 	for _, it := range doc.Items {
 		title := cleanSpace(it.Title)
-		if t, ok := parsePubDate(it.PubDate); ok && (feed.Oldest.IsZero() || t.Before(feed.Oldest)) {
+		if t, ok := parsePubDate(it.PubDate); ok {
 			feed.Oldest = t
-		}
-		kind, err := parseKind(title)
-		if err != nil {
-			if errors.Is(err, ErrNotMeal) {
-				if n, ok := newNotice(title, it.Link, it.PubDate); ok {
-					feed.Notices = append(feed.Notices, n)
-				}
-			}
-			feed.Skipped = append(feed.Skipped, title)
-			continue
 		}
 		body, err := goquery.NewDocumentFromReader(strings.NewReader(it.Description))
 		if err != nil {
 			return Feed{}, fmt.Errorf("parse rss item %q: %w", title, err)
 		}
 		items, notice, unknown := ParseBody(body.Find(".field-name-body"))
+		// A post with dishes is a menu, whatever its title says.
+		addNotice := func() {
+			if n, ok := newNotice(title, it.Link, it.PubDate); ok && len(items) == 0 {
+				feed.Notices = append(feed.Notices, n)
+			}
+		}
+		kind, err := parseKind(title)
+		if err != nil {
+			addNotice()
+			feed.Skipped = append(feed.Skipped, title)
+			continue
+		}
 		// The machine-readable date wins over the title text.
 		date := contentDate(body.Find(".field-name-field-data"))
 		if date == "" {
 			if _, date, err = ParseTitle(title); err != nil {
 				// "Jantar suspenso durante o recesso" is not a menu. Without a
 				// text it may be a menu with a mistyped date.
-				if n, ok := newNotice(title, it.Link, it.PubDate); ok && len(items) == 0 && notice != "" {
-					feed.Notices = append(feed.Notices, n)
+				if notice != "" {
+					addNotice()
 				}
 				feed.Skipped = append(feed.Skipped, title)
 				continue
@@ -88,6 +90,9 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		if len(items) == 0 && notice == "" {
 			feed.Skipped = append(feed.Skipped, title)
 			continue
+		}
+		if periodRe.MatchString(title) {
+			addNotice() // the menu below only covers the first day
 		}
 		feed.Menus = append(feed.Menus, Menu{Date: date, Kind: kind, Items: items, Notice: notice, Unknown: unknown})
 	}

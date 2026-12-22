@@ -28,7 +28,9 @@ var (
 	otherCampusRe = regexp.MustCompile(`\b(maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
 	// allRUsRe matches a title about every RU, or that names a campus only as
 	// the exception ("RUs fecham em 23/12, exceto Alegre").
-	allRUsRe = regexp.MustCompile(`\b(todos os rus|exceto|menos|salvo)\b`)
+	allRUsRe = regexp.MustCompile(`\btodos os (rus|campi|restaurantes)\b|\b(exceto|menos|salvo|excecao)( (o|a|os|do|de|em|ru|campus))* (maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
+	// periodRe matches a title with two dates ("de 22/12/26 a 30/12").
+	periodRe = regexp.MustCompile(`\d/\d.*\D\d{1,2}/\d`)
 )
 
 // newNotice builds the notice of an RSS item. ok is false for a post about

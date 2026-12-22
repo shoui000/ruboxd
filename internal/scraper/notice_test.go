@@ -69,12 +69,38 @@ func TestParseRSSMealNotice(t *testing.T) {
 		item("Jantar suspenso durante o recesso", "<p>Voltamos em janeiro.</p>") +
 		item("Jantar (Goiabeiras)", "<p><strong>Suco</strong></p><p>Caju</p>") +
 		item("Almoço (Goiabeiras e Maruipe) - 211226", "") +
+		item("Jantar suspenso de 22/12/26 a 30/12/26", "<p>Voltamos em janeiro.</p>") +
+		item("Jantar suspenso em todos os RUs, exceto Maruípe", "<p>Voltamos em janeiro.</p>") +
+		item("Amoço (Goiabeiras) - 21/12/26", "<p><strong>Suco</strong></p><p>Caju</p>") +
 		item("Jantar (Maruípe) suspenso", "") + "</channel></rss>"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(feed.Notices) != 1 || feed.Notices[0].Title != "Jantar suspenso durante o recesso" || len(feed.Skipped) != 4 {
-		t.Errorf("notices = %+v, skipped = %q; want only the suspended dinner as a notice", feed.Notices, feed.Skipped)
+	var got []string
+	for _, n := range feed.Notices {
+		got = append(got, n.Title)
+	}
+	want := []string{"Jantar suspenso durante o recesso", "Jantar suspenso de 22/12/26 a 30/12/26", "Jantar suspenso em todos os RUs, exceto Maruípe"}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("notices (-want +got):\n%s", diff)
+	}
+	if len(feed.Menus) != 1 || feed.Menus[0].Date != "2026-12-22" {
+		t.Errorf("menus = %+v, want the note on the dinner of the first day", feed.Menus)
+	}
+}
+
+func TestParseRSSOldestIgnoresPinned(t *testing.T) {
+	const item = "<item><title>x</title><pubDate>%s</pubDate></item>"
+	var xml string
+	for _, d := range []string{"Mon, 02 Mar 2026 12:00:00 +0000", "Mon, 21 Dec 2026 12:00:00 +0000", "Wed, 16 Dec 2026 12:00:00 +0000"} {
+		xml += strings.Replace(item, "%s", d, 1)
+	}
+	feed, err := ParseRSS(strings.NewReader("<rss><channel>" + xml + "</channel></rss>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC); !feed.Oldest.Equal(want) {
+		t.Errorf("oldest = %v, want %v", feed.Oldest, want)
 	}
 }
 
@@ -94,6 +120,9 @@ func TestNewNotice(t *testing.T) {
 		{"Maruípe without the accent", "RU de Maruipe fechado", link, date, false, ""},
 		{"other campus", "RU de São Mateus fechado", link, date, false, ""},
 		{"other campus as the exception", "RUs fecham em 23/12/26, exceto Alegre", link, date, true, "2027-01-20"},
+		{"exception in other words", "RUs fecham, com exceção do RU de Alegre", link, date, true, "2027-01-20"},
+		{"other campus with an exception", "RU de Alegre fecha em janeiro, exceto aos sábados", link, date, false, ""},
+		{"other campus with fewer seats", "RU de Maruípe com menos lugares", link, date, false, ""},
 		{"every RU", "Todos os RUs, de Goiabeiras a Alegre, fecham", link, date, true, "2027-01-20"},
 		{"a date in the title does not shorten it", "RU fechado de 22/12/26 a 3 de janeiro", link, date, true, "2027-01-20"},
 		{"published late at night in Brasília", "Recesso", link, "Tue, 22 Dec 2026 01:00:00 +0000", true, "2027-01-20"},
