@@ -204,6 +204,16 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   é recalculado com as chaves novas, para que ler o mesmo cardápio de novo não crie versão (#32). Vai para o
   `audit_log` (`dish.merge`).
 
+### 3.6 Avisos do RU
+- Os itens do RSS que não são cardápio ("RU realiza semana de formação… horário especial de recesso") aparecem no topo da tela
+  Hoje, só com o título e o link para o site do RU, em hoje e nos dias seguintes: até 3, do mais novo para o mais antigo.
+- Fica de fora o aviso cujo **título** cita outro campus (Maruípe, Alegre, São Mateus, Jerônimo Monteiro) e não cita
+  Goiabeiras. O texto não conta: um aviso geral cita todos. Aparece o título que fala de todos os RUs ou cita o
+  outro campus como exceção ("exceto Alegre"). Também ficam de fora itens sem data ou com link para outro site.
+- O aviso some 30 dias depois de publicado. Uma data no título não muda isso: pode ser começo, fim ou um dia só.
+- Ele também some quando o RU o retira. O RSS só tem os 10 itens mais novos, e os cardápios da semana empurram os avisos para
+  fora: um aviso ausente só conta como retirado se o RSS ainda tiver itens mais velhos que ele.
+
 ## 4. Reviews
 
 - **Uma review por usuário por refeição**, editável. Ela abre a partir do início da refeição
@@ -408,6 +418,7 @@ review_likes(review_id, user_id, created_at, PK(review_id, user_id))
 
 audit_log(id, actor_id, action, target_type, target_id, data JSON, created_at)
 scrape_runs(id, started_at, finished_at, source, url, status, error, versions_created)
+ru_notices(url PK, title, published_at, last_day)          -- §3.6
 ```
 
 ## 9. Estrutura do projeto
@@ -423,6 +434,7 @@ internal/db/           abre o SQLite e aplica as migrations embutidas;
 internal/scraper/      lê o cardápio do site do RU: cliente HTTP, RSS, HTML, parse, normalize
 internal/menus/        versões do cardápio no banco (§3.4) e junção de pratos (§3.5)
 internal/importer/     agendador: scraper → menus, registra scrape_runs (ADR 0003)
+internal/notices/      avisos do site do RU para a tela Hoje (§3.6)
 internal/meals/        quando cada refeição abre para reviews, em America/Sao_Paulo
 internal/auth/         regras de conta: usuário e senha, bcrypt, sessões, CSRF, limite de tentativas
 internal/accounts/     contas no banco: admin, convites, cadastro, login, troca de senha, banimento

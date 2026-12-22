@@ -1,0 +1,69 @@
+package scraper
+
+import (
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Notice is a post of the RU site that is not a menu, such as "RU … horário
+// especial de recesso".
+type Notice struct {
+	Title     string
+	URL       string // on the RU site, https
+	Published time.Time
+	LastDay   string // YYYY-MM-DD, America/Sao_Paulo: the last day to show it
+}
+
+// noticeDays is how long a notice is shown after it is published. Dates in the
+// title do not shorten it: they may be a start, an end or a single day, and
+// hiding a notice that still matters is worse than showing an old one.
+const noticeDays = 30
+
+// maxNoticeTitle bounds a title, in characters: it goes on the Today page.
+const maxNoticeTitle = 200
+
+var (
+	otherCampusRe = regexp.MustCompile(`\b(maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
+	// allRUsRe matches a title about every RU, or that names a campus only as
+	// the exception ("RUs fecham em 23/12, exceto Alegre").
+	allRUsRe = regexp.MustCompile(`\btodos os (rus|campi|restaurantes)\b|\b(exceto|menos|salvo|excecao)( (o|a|os|do|de|em|ru|campus))* (maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
+	// periodRe matches a title with two dates ("de 22/12/26 a 30/12").
+	periodRe = regexp.MustCompile(`\d/\d.*\D\d{1,2}/\d`)
+)
+
+// newNotice builds the notice of an RSS item. ok is false for a post about
+// other campuses only (judged by the title: the text of a general notice
+// names every campus), without a date or title, or that links outside the RU
+// site.
+func newNotice(title, link, pubDate string) (n Notice, ok bool) {
+	key := foldKey(title)
+	if key == "" || otherCampusRe.MatchString(key) && !strings.Contains(key, "goiabeiras") && !allRUsRe.MatchString(key) {
+		return Notice{}, false
+	}
+	u, err := url.Parse(strings.TrimSpace(link))
+	if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host != "ru.ufes.br" {
+		return Notice{}, false
+	}
+	u.Scheme = "https"
+	published, ok := parsePubDate(pubDate)
+	if !ok {
+		return Notice{}, false
+	}
+	if r := []rune(title); len(r) > maxNoticeTitle {
+		title = strings.TrimSpace(string(r[:maxNoticeTitle-1])) + "…"
+	}
+	last := published.In(saoPaulo).AddDate(0, 0, noticeDays).Format(time.DateOnly)
+	return Notice{Title: title, URL: u.String(), Published: published, LastDay: last}, true
+}
+
+// parsePubDate reads an RSS pubDate ("Mon, 21 Dec 2026 14:42:03 +0000").
+func parsePubDate(s string) (time.Time, bool) {
+	for _, layout := range []string{time.RFC1123Z, time.RFC1123} {
+		if t, err := time.Parse(layout, strings.TrimSpace(s)); err == nil {
+			return t.UTC(), true
+		}
+	}
+	return time.Time{}, false
+}

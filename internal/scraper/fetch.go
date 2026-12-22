@@ -58,12 +58,11 @@ func NewClient() *Client {
 	}
 }
 
-// RSS fetches and parses the weekly feed. Titles of items that are not a
-// meal menu come back in skipped, for the caller to log.
-func (c *Client) RSS(ctx context.Context) (menus []Menu, skipped []string, err error) {
+// RSS fetches and parses the weekly feed.
+func (c *Client) RSS(ctx context.Context) (Feed, error) {
 	body, _, err := c.get(ctx, "/rss.xml")
 	if err != nil {
-		return nil, nil, err
+		return Feed{}, err
 	}
 	defer body.Close()
 	return ParseRSS(body)
