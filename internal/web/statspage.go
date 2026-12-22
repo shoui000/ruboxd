@@ -81,7 +81,7 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		if wd == time.Sunday && a.Count == 0 {
 			continue // the RU rarely opens on Sundays
 		}
-		day := statsDay{Label: weekdaysShort[wd], Score: "–"}
+		day := statsDay{Label: weekdaysShort[wd], Score: "—"}
 		if a.Count > 0 {
 			day.Score = formatAvgStars(a.X2())
 			day.Pct = scorePct(a.X2())
@@ -103,7 +103,7 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func card(label string, a stats.Avg) statsCard {
-	c := statsCard{Label: label, Score: "–", Count: "sem avaliações"}
+	c := statsCard{Label: label, Score: "—", Count: "sem avaliações"}
 	if a.Count > 0 {
 		c.Score = formatAvgStars(a.X2())
 		c.Count = thousands(a.Count) + " aval."
@@ -144,7 +144,7 @@ func chartOf(weeks []stats.Week) weekChart {
 		line = nil
 	}
 	for i, w := range weeks {
-		row := statsCard{Label: shortDate(dateOf(w.Start)), Score: "–"}
+		row := statsCard{Label: shortDate(dateOf(w.Start)), Score: "—"}
 		if w.Count > 0 {
 			row.Score = formatAvgStars(w.X2())
 		}

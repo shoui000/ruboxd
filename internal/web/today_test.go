@@ -43,6 +43,8 @@ func TestTodayPage(t *testing.T) {
 		"média de 1 avaliação", "você deu 3,5", `<a class="score-action" href="/avaliar/1">Editar</a>`,
 		"Na fila disseram…", "<strong>ana.l</strong>", "★ 3,5",
 		"Não haverá jantar hoje.", "abre às 17:00",
+		// The same dash as on Pratos and the dish page (#170).
+		`aria-label="sem média">—</span>`, `<div class="score-number">—</div>`,
 		`<a href="/" aria-current="page">Hoje</a>`,
 		`<span class="menu-time">a partir das 10:30</span>`,
 		`<h3 class="meal-reviews-meal">Almoço</h3>`,

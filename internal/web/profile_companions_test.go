@@ -75,8 +75,8 @@ func TestProfileWithoutCompanions(t *testing.T) {
 	f := newLoginFixture(t)
 	f.signUpLeo(t)
 	body := compactHTML(f.get(t, f.signIn(t, "leo_ec", leoPassword), "/perfil").Body.String())
-	if !strings.Contains(body, "<dt>acompanhado</dt><dd>–</dd>") || strings.Contains(body, "Te marcaram") || strings.Contains(body, "Com quem mais comeu") {
-		t.Error("a profile without reviews should show – and no companion sections")
+	if !strings.Contains(body, "<dt>acompanhado</dt><dd>—</dd>") || strings.Contains(body, "Te marcaram") || strings.Contains(body, "Com quem mais comeu") {
+		t.Error("a profile without reviews should show — and no companion sections")
 	}
 }
 
