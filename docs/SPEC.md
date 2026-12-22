@@ -207,10 +207,12 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 ## 4. Reviews
 
 - **Uma review por usuário por refeição**, editável. Ela abre a partir do início da refeição
-  (padrões configuráveis em `RUBOXD_MEAL_OPENS`: desjejum 06:30, almoço 10:30, jantar 17:00) e não tem prazo para fechar.
-  O início vale no horário de Brasília e é inclusivo: às 10:30 o almoço já está aberto. Refeição de dia passado fica aberta;
+  (padrões configuráveis em `RUBOXD_MEAL_OPENS`: desjejum 06:45, almoço 11:00, jantar 17:15, o horário do período letivo) e não
+  tem prazo para fechar. No sábado o almoço abre às 11:30 (ou na hora configurada, se for mais tarde). Horários de férias,
+  recesso e a hora de fechar não são cadastrados (decisão da #172).
+  O início vale no horário de Brasília e é inclusivo: às 11:00 o almoço já está aberto. Refeição de dia passado fica aberta;
   de dia futuro, fechada.
-  A tela Hoje abre na aba da última refeição que já começou (antes das 06:30, no desjejum).
+  A tela Hoje abre na aba da última refeição que já começou (antes das 06:45, no desjejum).
 - **Nota geral obrigatória**: 0,5 a 5 em passos de 0,5 (guardada como inteiro 1–10). Na tela, toda nota sai com uma casa
   decimal ("4,0", "3,5"); o leitor de tela ouve "4 estrelas".
 - Formulário (`/avaliar/{id}`): a escolha da versão do cardápio são links que remontam o formulário com os pratos daquela
@@ -450,7 +452,7 @@ docker-compose.yml
 
 `RUBOXD_ADDR` (:8080), `RUBOXD_DATA_DIR` (/data), `RUBOXD_SECURE_COOKIES` (true),
 `RUBOXD_BASE_URL`, `RUBOXD_SOURCE_URL` (https://github.com/shoui000/ruboxd), `RUBOXD_INVITE_TTL` (336h), `RUBOXD_SCRAPE_ENABLED` (true),
-`RUBOXD_MEAL_OPENS` (06:30,10:30,17:00: início do desjejum, do almoço e do jantar, em horário de Brasília e em ordem crescente),
+`RUBOXD_MEAL_OPENS` (06:45,11:00,17:15: início do desjejum, do almoço e do jantar, em horário de Brasília e em ordem crescente),
 `RUBOXD_TRUSTED_PROXIES` (vazio: proxies reversos, IPs ou CIDRs, cujo `X-Forwarded-For` vale para o IP do limite de tentativas),
 `RUBOXD_BACKUP_INTERVAL` (24h: de quanto em quanto tempo o `serve` copia o banco para `<data>/backups`, com `VACUUM INTO`;
 no mínimo 1m, e `0` desliga), `RUBOXD_BACKUP_KEEP` (7: quantas cópias automáticas manter).
@@ -555,7 +557,7 @@ ficou só para o pontilhado decorativo, e a estrela vazia ganhou o `--star-empty
   - barra superior com o logo, a navegação (Hoje, Pratos, Estatísticas, Convites) e o avatar; conteúdo com no máximo 1200px;
   - **Hoje**:
     - os dias da semana viram botões no topo;
-    - as 3 refeições aparecem lado a lado como cardápios, com média, contagem e o botão "Avaliar". Se a refeição ainda não abriu, aparece "abre às HH:MM";
+    - as 3 refeições aparecem lado a lado como cardápios, com média, contagem e o botão "Avaliar". Se a refeição ainda não abriu, aparece "abre às HH:MM"; sem cardápio publicado, o card não mostra horário e diz "Sem cardápio publicado para esta refeição.";
     - embaixo, as avaliações recentes das três refeições numa lista só, da mais nova para a mais antiga, com o nome da refeição ao lado do autor ("ana.l · almoço"), e, ao lado, "Destaques da semana": os 5 pratos de melhor média prato a prato
       na semana do dia mostrado (segunda até o dia), com pelo menos N notas, com barra e link para a página do prato.
       Só aparece no desktop.

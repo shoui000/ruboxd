@@ -5,7 +5,7 @@ and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
 <section class="card menu" aria-labelledby="menu-{{.Kind}}">
   <div class="menu-head">
     <h2 id="menu-{{.Kind}}">{{.Label}}</h2>
-    <span class="menu-time">a partir das {{hhmm .Opens}}</span>
+    {{- if .Items}}<span class="menu-time">a partir das {{hhmm .Opens}}</span>{{end}}
     {{- if .Changed}}<span class="changed">alterado {{hhmm .ChangedAt}}</span>{{end}}
   </div>
   <hr class="rule">
@@ -23,7 +23,7 @@ and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
     {{- range .Tags}}<span class="tag">{{.}}</span>{{end}}
   </div>
   {{- else}}
-  {{- if not .Notice}}<p class="muted">O cardápio ainda não foi publicado.</p>{{end}}
+  {{- if not .Notice}}<p class="muted">Sem cardápio publicado para esta refeição.</p>{{end}}
   {{- end}}
 </section>
 {{- end}}
@@ -39,7 +39,7 @@ and "meal-score" take a today.Meal; "review-list" takes a web.reviewListData
   {{- end}}
   {{- if and .Open .ID}}
   <a class="score-action" href="/avaliar/{{.ID}}">{{if .MyRatingX2}}Editar{{else}}Avaliar{{end}}</a>
-  {{- else if not .Open}}
+  {{- else if and .Items (not .Open)}}
   <span class="score-action is-closed">abre às {{hhmm .Opens}}</span>
   {{- end}}
 </section>

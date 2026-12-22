@@ -143,7 +143,7 @@ func TestSaveRejects(t *testing.T) {
 		{"rating above five stars", 1, Input{VersionID: 2, RatingX2: 11}, ErrRating},
 		{"comment over 2000 characters", 1, Input{VersionID: 2, RatingX2: 5, Comment: strings.Repeat("é", 2001)}, ErrCommentTooLong},
 		{"unknown meal", 99, Input{VersionID: 2, RatingX2: 5}, ErrMealNotFound},
-		{"dinner before 17:00", 2, Input{VersionID: 3, RatingX2: 5}, ErrNotOpen},
+		{"dinner before 17:15", 2, Input{VersionID: 3, RatingX2: 5}, ErrNotOpen},
 		{"tomorrow", 3, Input{VersionID: 4, RatingX2: 5}, ErrNotOpen},
 		{"version of another meal", 1, Input{VersionID: 3, RatingX2: 5}, ErrWrongVersion},
 		{"no version", 1, Input{RatingX2: 5}, ErrNoMenu},
@@ -167,7 +167,7 @@ func TestSaveRejects(t *testing.T) {
 func TestSaveAcceptsLimits(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	f.clock.Set(time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC)) // 17:00 in Brasília: dinner just opened
+	f.clock.Set(time.Date(2026, 12, 1, 20, 15, 0, 0, time.UTC)) // 17:15 in Brasília: dinner just opened
 	if _, err := f.s.Save(ctx, 2, 2, Input{VersionID: 3, RatingX2: 1, Comment: strings.Repeat("é", 2000)}); err != nil {
 		t.Errorf("half a star, 2000 characters, at the opening minute: %v", err)
 	}
