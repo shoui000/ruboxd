@@ -11,10 +11,21 @@ updates:
       - /
       - /tools
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: chore(deps)
+    groups:
+      go:
+        update-types:
+          - minor
+          - patch
+        # SQLite reads and writes the database, so it gets its own PR: easier
+        # to review, hold back or revert.
+        exclude-patterns:
+          - modernc.org/sqlite
 
+  # Weekly because security updates do not cover base images: this schedule is
+  # how a Go security patch reaches the Dockerfile.
   - package-ecosystem: docker
     directory: /
     schedule:
@@ -25,6 +36,10 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: ci(deps)
+    groups:
+      actions:
+        patterns:
+          - "*"
