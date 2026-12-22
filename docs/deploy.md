@@ -283,8 +283,8 @@ O repositório avisa quando sai uma correção:
   `main` e toda segunda-feira. Ele usa o Go da linha `go` do `go.mod` (o mesmo do `Dockerfile`) e falha quando o código
   chama uma vulnerabilidade conhecida da biblioteca padrão ou de uma dependência. Localmente: `make vuln` (precisa de
   rede, para baixar a base de vulnerabilidades).
-- O Dependabot (`.github/dependabot.yml`) abre PRs semanais com as versões novas das dependências Go (raiz e `tools/`),
-  das GitHub Actions e das imagens do `Dockerfile`.
+- O Dependabot (`.github/dependabot.yml`) abre PRs com as versões novas: uma vez por mês, um PR com as dependências Go
+  (raiz e `tools/`), outro só com o SQLite e outro com as GitHub Actions; toda semana, as imagens do `Dockerfile`.
 
 Quando sair uma versão nova do Go (o Dependabot abre o PR trocando `golang:1.27.5` por `golang:1.27.6`, por exemplo),
 suba no mesmo PR a linha `go` do `go.mod` e do `tools/go.mod` para a mesma versão. Assim o CI testa e o govulncheck confere a
