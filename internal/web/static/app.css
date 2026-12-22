@@ -102,8 +102,9 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 
 .nav-top { display: none; }
 
-/* Telas de uma coluna mais estreita que o container (admin, perfil, prato,
- * estatísticas) centralizam essa coluna com margin-inline: auto (SPEC §11.3). */
+/* Telas de uma coluna mais estreita que o container (admin, perfil, pratos,
+ * prato, refeição, minhas avaliações, convites, estatísticas) centralizam
+ * essa coluna com margin-inline: auto (SPEC §11.3). */
 .content {
   flex: 1;
   width: 100%;
@@ -353,6 +354,7 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
   text-transform: uppercase;
   color: var(--muted);
 }
+.invites-page { max-width: 640px; margin-inline: auto; }
 .quota { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
 .quota-count { display: flex; align-items: baseline; gap: 8px; }
 .quota-number { font: 700 28px var(--font-display); color: var(--accent); }
@@ -540,6 +542,7 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 
 /* Perfil (mockup B-perfil, SPEC §2). */
 .profile { max-width: 640px; margin-inline: auto; }
+.my-reviews-page { max-width: 640px; margin-inline: auto; }
 .profile-head { display: flex; align-items: center; gap: 14px; }
 .profile-head h1 { margin: 0; line-height: 1.1; }
 .profile-head p { margin: 2px 0 0; }
@@ -771,12 +774,14 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .review .likes { margin: 6px 0 0; font: var(--fs-small)/1.4 var(--font-body); font-style: normal; }
 
 /* Meal page: one meal with all its reviews (SPEC §4) */
-.meal-page { max-width: 640px; margin-top: 16px; }
+.meal-page { max-width: 640px; margin-inline: auto; }
+.meal-page .menu { margin-top: 16px; }
 .reviews-more { margin: 12px 0 0; }
 .reviews-more a, .pager a { display: inline-flex; align-items: center; min-height: var(--touch); }
 .pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }
 
 /* Pratos: ranking (SPEC §5, mockups B-pratos e B-pratos-refeicao) */
+.dishes-page { max-width: 720px; margin-inline: auto; }
 .lede { margin: 6px 0 0; font-size: 14px; }
 .dish-search { margin-top: 16px; }
 .search-box {
@@ -826,7 +831,6 @@ h1 { margin: 0; font-size: var(--fs-h1-mobile); }
 .dish-avg.none { color: var(--muted); }
 .empty { margin-top: 16px; }
 @media (min-width: 960px) {
-  .dish-search, .dish-chips, .segmented, .sort-help, .dish-list, .empty { max-width: 720px; }
   .dish-chips { margin-left: 0; margin-right: 0; padding: 0; flex-wrap: wrap; }
 }
 

@@ -1,4 +1,5 @@
 {{define "main"}}
+<div class="invites-page">
 <div class="intro">
   <h1>Convites</h1>
   {{- with .Data}}
@@ -60,5 +61,6 @@
 {{- end}}
 <p class="small muted">Perdeu um link ou mandou para a pessoa errada? Fale com quem administra o site para cancelar o convite.</p>
 {{- end}}
+</div>
 {{end}}
 {{define "scripts"}}<script src="{{static "copy.js"}}" defer></script>{{end}}
