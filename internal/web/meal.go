@@ -1,10 +1,13 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shoui000/ruboxd/internal/meals"
@@ -87,13 +90,47 @@ func mealURL(mealID int64, page int) string {
 // of the meal page the list is on, or 0 on the Today page: a like goes back
 // to where it was made.
 type reviewListData struct {
-	Reviews []today.ReviewItem
-	Kind    scraper.Kind
+	Reviews []listedReview
 	Admin   bool
 	CSRF    string
 	Page    int
 }
 
+// listedReview is a review with the meal it is about.
+type listedReview struct {
+	today.ReviewItem
+	Kind scraper.Kind
+	// Meal ("almoço") labels the review on desktop, in the Today list that
+	// mixes the three meals; empty on the page of a single meal.
+	Meal string
+	// OffTab hides the review on phones: it is of a meal whose tab is not
+	// the selected one.
+	OffTab bool
+}
+
+// reviewList is the list of one meal (the meal page).
 func reviewList(rs []today.ReviewItem, kind scraper.Kind, admin bool, csrf string, page int) reviewListData {
-	return reviewListData{Reviews: rs, Kind: kind, Admin: admin, CSRF: csrf, Page: page}
+	l := reviewListData{Admin: admin, CSRF: csrf, Page: page}
+	for _, rv := range rs {
+		l.Reviews = append(l.Reviews, listedReview{ReviewItem: rv, Kind: kind})
+	}
+	return l
+}
+
+// dayReviewList is the list of the Today page: the reviews of every meal of
+// the day, newest first. Phones only show those of the selected meal.
+func dayReviewList(ms []today.Meal, selected scraper.Kind, admin bool, csrf string) reviewListData {
+	l := reviewListData{Admin: admin, CSRF: csrf}
+	for _, m := range ms {
+		for _, rv := range m.Reviews {
+			l.Reviews = append(l.Reviews, listedReview{
+				ReviewItem: rv, Kind: m.Kind, Meal: strings.ToLower(m.Label), OffTab: m.Kind != selected,
+			})
+		}
+	}
+	// The order of each meal's list (ListMealReviews).
+	slices.SortFunc(l.Reviews, func(a, b listedReview) int {
+		return cmp.Or(b.UpdatedAt.Compare(a.UpdatedAt), cmp.Compare(b.ID, a.ID))
+	})
+	return l
 }

@@ -32,9 +32,11 @@ type todayData struct {
 	// Week is the row of day buttons on desktop (SPEC §11.3): Monday to
 	// Friday of the week of the day shown, plus that day on a weekend.
 	Week []weekDay
-	// HasReviews tells whether any meal of the day has a review to list.
-	HasReviews bool
-	Admin      bool // each review links to its moderation page
+	// HasReviews tells whether any meal of the day has a review to list;
+	// TabHasReviews, whether the selected one does.
+	HasReviews, TabHasReviews bool
+
+	Admin bool // each review links to its moderation page
 	// WeekTop is "Destaques da semana" (desktop only, SPEC §11.3): the best
 	// dishes of the week of the day shown. TopOn is false
 	// without statistics.
@@ -119,6 +121,7 @@ func (s *Server) handleToday(w http.ResponseWriter, r *http.Request) {
 	for _, m := range day.Meals {
 		if len(m.Reviews) > 0 {
 			d.HasReviews = true
+			d.TabHasReviews = d.TabHasReviews || m.Kind == selected
 		}
 	}
 	if s.stats != nil {

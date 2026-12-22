@@ -47,6 +47,9 @@ func TestMealPage(t *testing.T) {
 			t.Errorf("meal page lacks %q", want)
 		}
 	}
+	if strings.Contains(page, "review-meal") {
+		t.Error("the page of one meal repeats its name on each review")
+	}
 	if strings.Contains(page, "Moderar") {
 		t.Error("a user sees the moderation link")
 	}
@@ -135,8 +138,16 @@ func TestTodayLinksToAllReviews(t *testing.T) {
 	if n := strings.Count(body, `<article class="review"`); n != 10 {
 		t.Errorf("Today lists %d reviews, want 10", n)
 	}
-	if !strings.Contains(body, `<a href="/refeicoes/1">Ver todas as 11 avaliações</a>`) {
+	if !strings.Contains(body, `<a href="/refeicoes/1">Ver todas as 11 avaliações do almoço</a>`) {
 		t.Error("Today lacks the link to all 11 reviews")
+	}
+	// Phones only show the link of the selected meal.
+	const hidden = `<p class="reviews-more off-tab">`
+	if strings.Contains(body, hidden) {
+		t.Error("the link of the selected meal is hidden on phones")
+	}
+	if body := f.get(t, leo, "/?refeicao=jantar").Body.String(); !strings.Contains(body, hidden) {
+		t.Error("phones show the link of a meal that is not selected")
 	}
 	if strings.Contains(body, `name="pagina"`) {
 		t.Error("the like forms on Today carry a page")
