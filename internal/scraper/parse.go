@@ -113,11 +113,12 @@ var (
 	// legendEntryRe finds each marker and its text in a legend line.
 	legendEntryRe = regexp.MustCompile(`(\*+)\s*([^*]+)`)
 	// The next ones match text folded by foldKey.
-	legendPlainRe  = regexp.MustCompile(`^(?:(?:preparac(?:ao|oes)|pratos?) )?(?:vegan|vegetarian)[ao]s?(?: (?:e|ou) (?:vegan|vegetarian)[ao]s?)?$`)
-	legendOptionRe = regexp.MustCompile(`^opc(?:ao|oes) (?:vegan|vegetarian)[ao]s?$|^(?:sera|serao|havera|preparac(?:ao|oes)|pratos?) .*\b(?:ofertad[ao]s?|disponive(?:l|is)|cubas?|opc(?:ao|oes))\b`)
+	legendPlainRe = regexp.MustCompile(`^(?:(?:preparac(?:ao|oes)|pratos?) )?(?:vegan|vegetarian)[ao]s?(?: (?:e|ou) (?:vegan|vegetarian)[ao]s?)?$`)
+	// The diet must qualify the option: "com molho vegano" says nothing.
+	legendOptionRe = regexp.MustCompile(`^(?:(?:sera|serao|havera|preparac(?:ao|oes)|pratos?) .*)?\b(?:(?:opc(?:ao|oes)|cubas?|vers(?:ao|oes))(?: de (?:opcao|preparacao))?|ofertad[ao]s?(?: uma?| 1)? (?:preparacao|prato)) (?:vegan|vegetarian)[ao]s?\b`)
 	legendNotRe    = regexp.MustCompile(`\b(?:nao|sem)\b`)
 	// legendAllergenRe matches a remark that says nothing about the diet.
-	legendAllergenRe = regexp.MustCompile(`[ (,]*\b(?:sem|nao contem) (?:lactose|gluten)\b\)?|[ (,]+(?:contem|pode|podendo) .*$`)
+	legendAllergenRe = regexp.MustCompile(`[ (,]*\b(?:sem|nao contem) (?:lactose|gluten)\b\)?|[ (,]+(?:contem|podem? conter|podendo conter) .*$`)
 	// legendOfferRe matches an option note, also without the space.
 	legendOfferRe = regexp.MustCompile(`(?i)^\*+\s*(?:ser[aá]|ser[aã]o|haver[aá])\s`)
 )
@@ -191,48 +192,83 @@ func readMarks(lines []bodyLine) map[int]string {
 	return marks
 }
 
-// splitLegend separates the lines of a menu from the footnotes that close it.
-// What comes after those, from the next section title on, is dropped: it is
-// not this menu. A note about a marker right under its dish, with the menu
-// going on after it, stays in menu.
+// splitLegend separates the lines of a menu from its legend: the footnotes
+// that close it, and the notes about a marker written right under a dish.
+// What comes after the footnotes, from the next section title on, is dropped:
+// it is not this menu.
 func splitLegend(lines []bodyLine) (menu, legend []bodyLine) {
+	seen := map[string]bool{}
 	seenSection, sawBlank := false, false
 	for i, l := range lines {
-		switch {
-		case l.blank:
-			sawBlank = seenSection
-			continue
-		case l.bold:
-			seenSection = true
-			continue
-		case !seenSection || !sawBlank && !legendRe.MatchString(l.text):
-			continue
-		}
-		isMark := len(legendMarks(l.text)) > 0
-		if !isMark && !footnoteRe.MatchString(l.text) {
+		if l.blank || l.bold || !seenSection {
+			if l.blank {
+				sawBlank = seenSection
+			} else if l.bold {
+				seenSection = true
+				if c, ok := sectionComponent(l.text); ok {
+					seen[c] = true
+				}
+			}
+			menu = append(menu, l)
 			continue
 		}
-		prev := lines[i-1] // the section title comes before, so i > 0
-		if isMark && !legendRe.MatchString(l.text) && !prev.blank && !footnoteRe.MatchString(prev.text) && hasSection(lines[i:]) {
+		known := legendRe.MatchString(l.text)
+		if marks := legendMarks(l.text); len(marks) > 0 {
+			next, more := nextSection(lines[i+1:])
+			// A section seen before starts another menu.
+			goesOn := more && !seen[next] && !lines[i-1].blank
+			if known || legendOfferRe.MatchString(l.text) || hasMarker(lines[i-1], marks) {
+				if goesOn || !more && !sawBlank && !known {
+					legend = append(legend, l)
+					continue
+				}
+			} else if goesOn || !sawBlank {
+				menu = append(menu, l) // a dish: "*** Prato Vegetariano"
+				continue
+			}
+		} else if !footnoteRe.MatchString(l.text) || !sawBlank && !known {
+			menu = append(menu, l)
 			continue
 		}
 		end := i
 		for end < len(lines) && !hasSection(lines[end:end+1]) {
 			end++
 		}
-		return lines[:i], lines[i:end]
+		return menu, append(legend, lines[i:end]...)
 	}
-	return lines, nil
+	return menu, legend
 }
 
-// hasSection reports whether a known section starts in lines.
-func hasSection(lines []bodyLine) bool {
-	for _, l := range lines {
-		if _, ok := sectionComponent(l.text); l.bold && ok {
+// markerRe finds the asterisks of a line.
+var markerRe = regexp.MustCompile(`\*+`)
+
+// hasMarker reports whether l is a dish with one of the markers.
+func hasMarker(l bodyLine, marks []legendMark) bool {
+	if l.bold {
+		return false
+	}
+	for _, run := range markerRe.FindAllString(l.text, -1) {
+		if slices.ContainsFunc(marks, func(m legendMark) bool { return m.n == len(run) }) {
 			return true
 		}
 	}
 	return false
+}
+
+// nextSection returns the component of the first known section in lines.
+func nextSection(lines []bodyLine) (string, bool) {
+	for _, l := range lines {
+		if c, ok := sectionComponent(l.text); l.bold && ok {
+			return c, true
+		}
+	}
+	return "", false
+}
+
+// hasSection reports whether a known section starts in lines.
+func hasSection(lines []bodyLine) bool {
+	_, ok := nextSection(lines)
+	return ok
 }
 
 // lineBreak stands for <br> while a paragraph is split into lines.
@@ -297,7 +333,7 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 	}
 
 	lines, legend := splitLegend(lines)
-	marks := readMarks(slices.Concat(lines, legend))
+	marks := readMarks(legend)
 	var component, title string
 	seenSection := false
 	for _, l := range lines {
@@ -314,8 +350,6 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 			continue
 		case !seenSection:
 			continue
-		case len(legendMarks(l.text)) > 0:
-			continue // a note right under its dish
 		}
 		text := l.text
 		if m := campusRe.FindStringSubmatch(text); m != nil {

@@ -231,6 +231,10 @@ func TestLegendMarks(t *testing.T) {
 		{"** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).", ""},
 		{"***Torta Vegana de Legumes", ""}, // a dish
 		{"***Opção Vegana", ""},
+		{"**** Preparação vegana pode ser solicitada no balcão.", ""},
+		{"**** Será ofertado molho vegano.", ""},
+		{"*** Preparação com carne. Molho vegano disponível.", ""},
+		{"**** Será ofertada preparação vegana.", "4 tem opção vegana"},
 		{"****Será ofertada opção vegetariana da preparação.", "4 tem opção vegetariana"},
 		{"*** Preparação vegana (contém glúten).", "3 vegano"},
 		{"*** Preparação vegana, podendo conter traços de leite.", "3 vegano"},
@@ -318,6 +322,23 @@ func TestParseBody(t *testing.T) {
 			name:      "an option note without the space is not a dish",
 			html:      "<p><strong>Opção</strong></p><p>Tutu****</p><p> </p><p>****Será ofertada opção vegetariana da preparação.</p>",
 			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"tem opção vegetariana"}}}},
+		},
+		{
+			name: "a note without the space under its dish does not cut the menu",
+			html: "<p><strong>Opção</strong></p><p>Tutu***</p><p>***Preparação vegana.</p><p><strong>Suco</strong></p><p>Caju</p>",
+			wantItems: []Item{
+				{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}},
+				item("suco", "Caju"),
+			},
+		},
+		{
+			name: "a generic dish after its marker is kept and explains nothing",
+			html: "<p><strong>Prato Principal</strong></p><p>Frango</p><p> </p><p><strong>Opção</strong></p><p>*** Prato Vegetariano</p><p><strong>Suco</strong></p><p>Caju***</p>",
+			wantItems: []Item{
+				item("prato_principal", "Frango"),
+				{Component: "opcao", Dish: Dish{Name: "Prato Vegetariano", Key: "prato vegetariano", Unknown: []string{"***"}}},
+				{Component: "suco", Dish: Dish{Name: "Caju", Key: "caju", Unknown: []string{"***"}}},
+			},
 		},
 		{
 			name: "a note under its dish does not cut the menu",
