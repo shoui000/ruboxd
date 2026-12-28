@@ -195,6 +195,81 @@ func TestParseDayPageLegend(t *testing.T) {
 	}
 }
 
+// A dish that differs per campus, with the campus after it (#192).
+func TestParseDayPageCampusAfterDish(t *testing.T) {
+	tests := []struct {
+		file      string
+		kind      Kind
+		component string
+		want      string
+	}{
+		{"cardapio-2026-11-24.html", Desjejum, "suco", "Caju"},
+		{"cardapio-2026-11-24.html", Almoco, "suco", "Acerola"},
+		{"cardapio-2026-12-02.html", Jantar, "sobremesa", "Melancia ou Paçoca"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.file+" "+string(tt.kind), func(t *testing.T) {
+			menus, _, err := ParseDayPage(loadPage(t, tt.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, m := range menus {
+				for _, it := range m.Items {
+					if m.Kind == tt.kind && it.Component == tt.component {
+						got = append(got, it.Dish.Name)
+					}
+				}
+			}
+			if diff := cmp.Diff([]string{tt.want}, got); diff != "" {
+				t.Errorf("%s (-want +got):\n%s", tt.component, diff)
+			}
+		})
+	}
+}
+
+func TestGoiabeirasDishes(t *testing.T) {
+	tests := []struct {
+		line string
+		want []string
+	}{
+		{"Caju", []string{"Caju"}},
+		{"Suco (Caju)", []string{"Suco (Caju)"}},
+		{"Goiabeiras: Caju", []string{"Caju"}},
+		{"Maruípe: Caju", nil},
+		{"Caju (Goiabeiras) / Abacaxi (Maruipe)", []string{"Caju"}},
+		{"Abacaxi (MARUÍPE) / Caju (goiabeiras)", []string{"Caju"}},
+		{"Caju (Goiabeiras) e Abacaxi (Maruípe).", []string{"Caju"}},
+		{"Caju (Goiabeiras)", []string{"Caju"}},
+		{"Abacaxi (Maruípe)", nil},
+		{"Caju (Goiabeiras e Maruípe)", []string{"Caju"}},
+		{"Caju (Goiabeiras) / Uva (Goiabeiras/Maruípe)", []string{"Caju", "Uva"}},
+		{"Arroz c/ Brócolis (Goiabeiras) / Farofa (Maruípe)", []string{"Arroz c/ Brócolis"}},
+		{"Torta (contém glúten / contém lactose) (Goiabeiras)*** / Bolo (Maruípe)", []string{"Torta (contém glúten / contém lactose)***"}},
+		{"Torta (Goiabeiras) (contém glúten) / Bolo (Maruípe) (contém ovo)", []string{"Torta (contém glúten)"}},
+		{"Melancia ou Paçoca em Goiabeiras e Cocada em Maruípe", []string{"Melancia ou Paçoca"}},
+		{"Cocada em Maruípe e Melancia em Goiabeiras", []string{"Melancia"}},
+		{"Melancia em Goiabeiras e Maruípe", []string{"Melancia"}},
+		{"Caju (Goiabeiras) / Abacaxi", []string{"Caju", "Abacaxi"}},
+		{"Pera em calda", []string{"Pera em calda"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			var got []string
+			for _, d := range goiabeirasDishes(tt.line) {
+				got = append(got, NormKey(d)+strings.Join(dish(d).Tags, ","))
+			}
+			var want []string
+			for _, d := range tt.want {
+				want = append(want, NormKey(d)+strings.Join(dish(d).Tags, ","))
+			}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("dishes (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func isDietTag(tag string) bool {
 	return strings.Contains(tag, "vegan") || strings.Contains(tag, "vegetarian")
 }

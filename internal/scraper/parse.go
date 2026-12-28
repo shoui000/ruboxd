@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // meal dates are in America/Sao_Paulo on any host
@@ -98,6 +99,36 @@ func IsComponent(c string) bool {
 // "Goiabeiras: Melancia", "Maruípe - Pé de Moleque" or
 // "Goiabeiras e Maruípe: Melancia". This app is for Goiabeiras.
 var campusRe = regexp.MustCompile(`(?i)^(goiabeiras|maru[ií]pe)(?:\s+e\s+(goiabeiras|maru[ií]pe))?\s*[:\-–]\s*`)
+
+// campusAfterRe matches a dish with its campus after it, at the start of a
+// line that may go on with the dish of the other campus:
+// "Caju (Goiabeiras) / Abacaxi (Maruipe)" or "Melancia ou Paçoca em
+// Goiabeiras e Cocada em Maruípe". Groups: the dish, the campuses (in
+// parentheses or after "em"), and the tags and markers that follow them.
+var campusAfterRe = regexp.MustCompile(`(?i)^(.*?)(?:\(\s*(?:em\s+)?(goiabeiras|maru[ií]pe)(?:\s*(?:/|,|\be\b)\s*(goiabeiras|maru[ií]pe))?\s*\)|\bem\s+(goiabeiras|maru[ií]pe)(?:\s+e\s+(?:em\s+)?(goiabeiras|maru[ií]pe))?)((?:\s*(?:\*+|\([^()]*\)))*)[\s.]*(?:$|(?:[/;,–-]|\be\s)\s*)`)
+
+// goiabeirasDishes returns the dishes of a menu line that are served in
+// Goiabeiras, without the campus: usually the line itself.
+func goiabeirasDishes(line string) []string {
+	if m := campusRe.FindStringSubmatch(line); m != nil {
+		if !isGoiabeiras(m[1]) && !isGoiabeiras(m[2]) {
+			return nil
+		}
+		line = line[len(m[0]):]
+	}
+	var out []string
+	for line != "" {
+		m := campusAfterRe.FindStringSubmatch(line)
+		if m == nil || strings.TrimSpace(m[1]) == "" {
+			return append(out, line) // no campus: served in both
+		}
+		if slices.ContainsFunc(m[2:6], isGoiabeiras) {
+			out = append(out, m[1]+m[6])
+		}
+		line = line[len(m[0]):]
+	}
+	return out
+}
 
 // footnoteRe matches lines that start like a legend: asterisks and a space.
 // A line like that is a footnote only after the blank paragraph that
@@ -409,22 +440,17 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 		case !seenSection:
 			continue
 		}
-		text := l.text
-		if m := campusRe.FindStringSubmatch(text); m != nil {
-			if !isGoiabeiras(m[1]) && !isGoiabeiras(m[2]) {
+		for _, text := range goiabeirasDishes(l.text) {
+			dish, ok := parseDish(text, marks)
+			if !ok {
 				continue
 			}
-			text = text[len(m[0]):]
+			it := Item{Component: component, Dish: dish}
+			if component == "outro" {
+				it.SectionTitle = title
+			}
+			items = append(items, it)
 		}
-		dish, ok := parseDish(text, marks)
-		if !ok {
-			continue
-		}
-		it := Item{Component: component, Dish: dish}
-		if component == "outro" {
-			it.SectionTitle = title
-		}
-		items = append(items, it)
 	}
 	return items, "", unknown
 }
