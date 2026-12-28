@@ -417,6 +417,75 @@ func bodyLines(sel *goquery.Selection) []bodyLine {
 	return out
 }
 
+// sectionOrder is the usual order of the sections of breakfast and of lunch
+// and dinner.
+var sectionOrder = [][]string{
+	{"pao", "complemento", "bebida", "suco", "fruta"},
+	{"salada", "prato_principal", "opcao", "acompanhamento", "guarnicao", "sobremesa", "suco"},
+}
+
+// boldTitles marks as titles the section titles that the site forgot to put
+// in bold (<p>Complemento</p>). The names of some sections are also dishes
+// ("Fruta" as a dessert), so the line must be between two dishes and be just
+// the name of a section that the meal does not have, in its usual place among
+// the ones it has. "Suco" is never marked: it is a common dish of "Bebida".
+//
+// The lines come from splitLegend: just this menu, without its footnotes.
+func boldTitles(lines []bodyLine) {
+	component := func(l bodyLine) string {
+		if !l.bold && strings.ContainsAny(l.text, "*(") {
+			return "" // a dish: "Fruta (não contém lactose)"
+		}
+		c, _ := sectionComponent(l.text)
+		return c
+	}
+	var seen []string
+	for _, l := range lines {
+		if c := component(l); l.bold && c != "" {
+			seen = append(seen, c)
+		}
+	}
+	var order []string // of this meal; none when its sections do not tell
+	for _, o := range sectionOrder {
+		if slices.ContainsFunc(seen, func(c string) bool { return c != "suco" }) &&
+			!slices.ContainsFunc(seen, func(c string) bool { return !slices.Contains(o, c) }) {
+			order = o
+		}
+	}
+	// skip tells the lines that ParseBody drops: blank or only for the other
+	// campus.
+	skip := func(l bodyLine) bool {
+		m := campusRe.FindStringSubmatch(l.text)
+		return l.blank || m != nil && !isGoiabeiras(m[1]) && !isGoiabeiras(m[2])
+	}
+
+	current := -1      // place in order of the section being read
+	afterDish := false // whether the last line was a dish
+	for i, l := range lines {
+		if skip(l) {
+			continue
+		}
+		c := component(l)
+		place := slices.Index(order, c)
+		if l.bold {
+			current, afterDish = place, false
+			continue
+		}
+		rest := lines[i+1:]
+		dish := slices.IndexFunc(rest, func(n bodyLine) bool { return !skip(n) })
+		title := slices.IndexFunc(rest, func(n bodyLine) bool { return n.bold && component(n) != "" })
+		if afterDish && c != "suco" && current >= 0 && place > current && !slices.Contains(seen, c) &&
+			dish >= 0 && !rest[dish].bold && slices.Index(order, component(rest[dish])) < 0 &&
+			(title < 0 || slices.Index(order, component(rest[title])) > place) {
+			lines[i].bold = true
+			seen = append(seen, c)
+			current, afterDish = place, false
+			continue
+		}
+		afterDish = true
+	}
+}
+
 // sectionComponent maps a section title ("Salada:", "Prato Principal") to
 // its component.
 func sectionComponent(title string) (string, bool) {
@@ -447,6 +516,7 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 	}
 
 	lines, legend := splitLegend(lines)
+	boldTitles(lines)
 	marks := readMarks(legend)
 	var component, title string
 	seenSection := false

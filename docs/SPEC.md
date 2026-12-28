@@ -123,6 +123,9 @@ seções conhecidas. O editor de cardápio do admin aceita os mesmos títulos.
 Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`):
 - Títulos de seção com espaço não separável (NBSP), espaço ou `:` sobrando ("Opção ", "Salada:"),
   ou divididos em vários `<strong>`/`<b>`.
+- Título de seção sem negrito (`<p>Complemento</p>`): vale como título se a linha for só o nome de uma seção que a refeição
+  ainda não tem, estiver entre dois pratos e na posição usual entre as seções vizinhas. Senão, é prato.
+  "Suco" nunca vira título assim, porque também é prato de "Bebida".
 - Vários pratos na mesma seção, um `<p>` cada ("Café" e "Café com Leite") ou separados por `<br>` no mesmo `<p>`.
 - Linhas por campus ("Goiabeiras: Melancia", "Maruípe - Pé de Moleque"): fica só a de Goiabeiras.
   Um prefixo que cita os dois campi ("Goiabeiras e Maruípe: …") é removido e o prato fica. O campus também pode vir depois do
