@@ -7,13 +7,16 @@
 **/.env.*
 .claude
 
-# Dados da aplicação (banco, fotos enviadas)
+# Dados da aplicação (banco, fotos enviadas) e as cópias de docs/deploy.md
 data
+backups-ruboxd
 **/*.db
-**/*.db-shm
-**/*.db-wal
+**/*.db-*
+**/*.db.*
 **/*.sqlite
 **/*.sqlite3
+**/*.tgz
+**/*.tar.gz
 **/uploads
 
 # Git e worktrees
