@@ -420,7 +420,7 @@ func boldTitles(lines []bodyLine) {
 		dish := slices.IndexFunc(rest, func(n bodyLine) bool { return !skip(n) })
 		title := slices.IndexFunc(rest, func(n bodyLine) bool { return n.bold && component(n) != "" })
 		if afterDish && c != "suco" && current >= 0 && place > current && !slices.Contains(seen, c) &&
-			dish >= 0 && !rest[dish].bold && component(rest[dish]) == "" &&
+			dish >= 0 && !rest[dish].bold && slices.Index(order, component(rest[dish])) < 0 &&
 			(title < 0 || slices.Index(order, component(rest[title])) > place) {
 			lines[i].bold = true
 			seen = append(seen, c)

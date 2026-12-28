@@ -389,6 +389,11 @@ func TestParseBody(t *testing.T) {
 			wantItems: []Item{item("bebida", "Café"), item("bebida", "Fruta (não contém lactose)"), item("bebida", "Leite")},
 		},
 		{
+			name:      "a title without bold before a dish named like a breakfast section",
+			html:      "<p><strong>Guarnição</strong></p><p>Farofa</p><p>Sobremesa</p><p>Fruta</p><p><strong>Suco</strong></p><p>Uva</p>",
+			wantItems: []Item{item("guarnicao", "Farofa"), item("sobremesa", "Fruta"), item("suco", "Uva")},
+		},
+		{
 			name:      "Suco as a drink",
 			html:      "<p><strong>Pão</strong></p><p>Pão Francês</p><p><strong>Bebida</strong></p><p>Café</p><p>Suco</p><p>Leite</p><p><strong>Fruta</strong></p><p>Melancia</p>",
 			wantItems: []Item{item("pao", "Pão Francês"), item("bebida", "Café"), item("bebida", "Suco"), item("bebida", "Leite"), item("fruta", "Melancia")},
