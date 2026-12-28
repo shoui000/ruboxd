@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // meal dates are in America/Sao_Paulo on any host
@@ -361,49 +362,60 @@ func bodyLines(sel *goquery.Selection) []bodyLine {
 	return out
 }
 
-// breakfastOnly tells the components that only breakfast has (true) from those
-// that only lunch and dinner have (false). "suco" is in both.
-var breakfastOnly = map[string]bool{
-	"pao": true, "complemento": true, "bebida": true, "fruta": true,
-	"salada": false, "prato_principal": false, "opcao": false, "acompanhamento": false, "guarnicao": false, "sobremesa": false,
+// sectionOrder is the usual order of the sections of breakfast and of lunch
+// and dinner.
+var sectionOrder = [][]string{
+	{"pao", "complemento", "bebida", "suco", "fruta"},
+	{"salada", "prato_principal", "opcao", "acompanhamento", "guarnicao", "sobremesa", "suco"},
 }
 
 // boldTitles marks as titles the section titles that the site forgot to put
 // in bold (<p>Complemento</p>). The names of some sections are also dishes
-// ("Fruta" as a dessert), so the line must be just the name of a section that
-// the meal does not have yet and that fits the ones it has, and it must come
-// after a dish and right before another.
+// ("Fruta" as a dessert), so the line must be between two dishes and be just
+// the name of a section that the meal does not have, in its usual place among
+// the ones it has. "Suco" is never marked: it is a common dish of "Bebida".
 func boldTitles(lines []bodyLine) {
-	seen := map[string]bool{}
+	component := func(l bodyLine) string {
+		c, _ := sectionComponent(l.text)
+		return c
+	}
+	var seen []string
 	for _, l := range lines {
-		if c, ok := sectionComponent(l.text); l.bold && ok {
-			seen[c] = true
+		if c := component(l); l.bold && c != "" {
+			seen = append(seen, c)
 		}
 	}
-	fits := func(c string) bool {
-		if seen[c] {
-			return false
+	var order []string // of this meal; none when its sections do not tell
+	for _, o := range sectionOrder {
+		if slices.ContainsFunc(seen, func(c string) bool { return c != "suco" }) &&
+			!slices.ContainsFunc(seen, func(c string) bool { return !slices.Contains(o, c) }) {
+			order = o
 		}
-		breakfast, only := breakfastOnly[c]
-		for s := range seen {
-			if b, ok := breakfastOnly[s]; ok && only && b != breakfast {
-				return false
-			}
-		}
-		return true
 	}
-	isDish := func(l bodyLine) bool { return !l.blank && !l.bold && !strings.HasPrefix(l.text, "*") }
+	isDish := func(l bodyLine) bool {
+		m := campusRe.FindStringSubmatch(l.text)
+		elsewhere := m != nil && !isGoiabeiras(m[1]) && !isGoiabeiras(m[2])
+		return l.text != "" && !l.bold && !strings.HasPrefix(l.text, "*") && !elsewhere
+	}
 
+	current := -1     // place in order of the section being read
 	var prev bodyLine // the last line that is not blank
 	for i, l := range lines {
 		if l.blank {
 			continue
 		}
-		c, ok := sectionComponent(l.text)
-		if ok && isDish(l) && !strings.ContainsAny(l.text, "*(") && isDish(prev) && prev.text != "" &&
-			i+1 < len(lines) && isDish(lines[i+1]) && fits(c) {
-			lines[i].bold = true
-			seen[c] = true
+		c := component(l)
+		place := slices.Index(order, c)
+		if l.bold {
+			current = place
+		} else if c != "suco" && current >= 0 && place > current && !slices.Contains(seen, c) &&
+			isDish(prev) && i+1 < len(lines) && isDish(lines[i+1]) && component(lines[i+1]) == "" {
+			next := slices.IndexFunc(lines[i+1:], func(n bodyLine) bool { return n.bold })
+			if next < 0 || slices.Index(order, component(lines[i+1+next])) > place {
+				lines[i].bold = true
+				seen = append(seen, c)
+				current = place
+			}
 		}
 		prev = lines[i]
 	}

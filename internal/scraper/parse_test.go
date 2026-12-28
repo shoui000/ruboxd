@@ -354,6 +354,27 @@ func TestParseBody(t *testing.T) {
 			wantItems: []Item{item("opcao", "Salada"), item("guarnicao", "Farofa"), item("guarnicao", "Acompanhamento")},
 		},
 		{
+			name:      "a dish named like a section, out of its usual place",
+			html:      "<p><strong>Prato Principal</strong></p><p>Frango</p><p><strong>Opção</strong></p><p>Ovo</p><p>Salada</p><p>Quibe</p><p><strong>Suco</strong></p><p>Uva</p>",
+			wantItems: []Item{item("prato_principal", "Frango"), item("opcao", "Ovo"), item("opcao", "Salada"), item("opcao", "Quibe"), item("suco", "Uva")},
+		},
+		{
+			name:      "Suco as a drink",
+			html:      "<p><strong>Pão</strong></p><p>Pão Francês</p><p><strong>Bebida</strong></p><p>Café</p><p>Suco</p><p>Leite</p><p><strong>Fruta</strong></p><p>Melancia</p>",
+			wantItems: []Item{item("pao", "Pão Francês"), item("bebida", "Café"), item("bebida", "Suco"), item("bebida", "Leite"), item("fruta", "Melancia")},
+		},
+		{
+			name:      "no title before a line that is only for the other campus",
+			html:      "<p><strong>Opção</strong></p><p>Ovo</p><p>Guarnição</p><p>Maruípe: Farofa</p><p><strong>Suco</strong></p><p>Uva</p>",
+			wantItems: []Item{item("opcao", "Ovo"), item("opcao", "Guarnição"), item("suco", "Uva")},
+		},
+		{
+			name:        "Fruta in a special meal",
+			html:        "<p><strong>Ceia de Natal</strong></p><p>Rabanada</p><p>Fruta</p><p>Panetone</p><p><strong>Suco</strong></p><p>Uva</p>",
+			wantItems:   []Item{{Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Rabanada")}, {Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Fruta")}, {Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Panetone")}, item("suco", "Uva")},
+			wantUnknown: []string{"Ceia de Natal"},
+		},
+		{
 			name:      "only the Goiabeiras line of a per-campus dish",
 			html:      "<p><strong>Sobremesa</strong></p><p>Goiabeiras: Melancia</p><p>Maruípe: Pé de Moleque</p><p>MARUIPE : Paçoca</p><p>Maruípe - Cocada</p><p>GOIABEIRAS – Pera</p>",
 			wantItems: []Item{item("sobremesa", "Melancia"), item("sobremesa", "Pera")},
