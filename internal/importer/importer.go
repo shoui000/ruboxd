@@ -156,6 +156,9 @@ func (im *Importer) importOne(ctx context.Context, src menus.Source, path string
 			for _, mark := range it.Dish.Unknown {
 				im.log.WarnContext(ctx, "unknown dish marker", append(meal, slog.String("dish", it.Dish.Name), slog.String("marker", mark))...)
 			}
+			if it.Dish.NotVegan {
+				im.log.WarnContext(ctx, "dish published as vegan has lactose or egg, tag dropped", append(meal, slog.String("dish", it.Dish.Name))...)
+			}
 		}
 		res, err := im.store.Save(ctx, m, src, sql.NullInt64{})
 		if err != nil {

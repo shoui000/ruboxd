@@ -60,6 +60,14 @@ func TestParseDish(t *testing.T) {
 		// Feminine forms map to the canonical tag.
 		{"Lasanha (vegetariana)****", Dish{Name: "Lasanha", Key: "lasanha", Tags: []string{"vegetariano"}}},
 		{"Tofu (vegana)", Dish{Name: "Tofu", Key: "tofu", Tags: []string{"vegano"}}},
+		// Not vegan if it also has something of animal origin (#200).
+		{"Purê de Batata (não contém glúten / contém lactose)***", Dish{Name: "Purê de Batata", Key: "pure de batata", Tags: []string{"não contém glúten", "contém lactose"}, NotVegan: true}},
+		{"Omelete (vegano / contém ovo)", Dish{Name: "Omelete", Key: "omelete", Tags: []string{"contém ovo"}, NotVegan: true}},
+		{"Bolo (contém glúten e leite)***", Dish{Name: "Bolo", Key: "bolo", Tags: []string{"contém glúten e leite"}, NotVegan: true}},
+		{"Quibe (contém glúten / não contém lactose)***", Dish{Name: "Quibe", Key: "quibe", Tags: []string{"contém glúten", "não contém lactose", "vegano"}}},
+		{"Quibe (pode conter lactose)***", Dish{Name: "Quibe", Key: "quibe", Tags: []string{"pode conter lactose", "vegano"}}},
+		{"Lasanha (contém lactose)****", Dish{Name: "Lasanha", Key: "lasanha", Tags: []string{"contém lactose", "vegetariano"}}},
+		{"Tutu (contém lactose / tem opção vegana)", Dish{Name: "Tutu", Key: "tutu", Tags: []string{"contém lactose", "tem opção vegana"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {

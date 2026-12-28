@@ -3,6 +3,7 @@ package scraper
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -19,6 +20,10 @@ type Dish struct {
 	// Unknown lists asterisk markers with no known meaning (e.g. "**"),
 	// dropped from the name; callers log them.
 	Unknown []string
+	// NotVegan is set when the line called the dish vegan and also said that
+	// it contains something of animal origin: the tag was dropped, and callers
+	// log it.
+	NotVegan bool
 }
 
 var (
@@ -89,7 +94,22 @@ func parseDish(raw string, marks map[int]string) (d Dish, ok bool) {
 	s = cleanSpace(asterisks.ReplaceAllString(s, " "))
 
 	d = Dish{Name: s, Key: NormKey(s), Tags: dedupTags(tags), Unknown: unknown}
+	d.Tags, d.NotVegan = dropFalseVegan(d.Tags)
 	return d, d.Key != ""
+}
+
+// animalRe matches a folded tag that says the dish has something of animal
+// origin. "Pode conter" (traces) and "não contém" do not.
+var animalRe = regexp.MustCompile(`^contem\b.*\b(?:lactose|leite|ovos?|queijos?|manteiga|mel)\b`)
+
+// dropFalseVegan removes "vegano" from a dish that also "contém lactose" or
+// "contém ovo". The RU site publishes both at times, and there is no telling
+// which one is wrong: a wrong "vegano" is worse than a missing one.
+func dropFalseVegan(tags []string) (kept []string, dropped bool) {
+	if !slices.Contains(tags, tagVegan) || !slices.ContainsFunc(tags, func(t string) bool { return animalRe.MatchString(foldKey(t)) }) {
+		return tags, false
+	}
+	return slices.DeleteFunc(tags, func(t string) bool { return t == tagVegan }), true
 }
 
 // extractTags removes the dietary tags in parentheses from s and returns the
