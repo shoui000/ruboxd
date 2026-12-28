@@ -145,6 +145,28 @@ func TestParseDayPageBreakfast(t *testing.T) {
 	}
 }
 
+// The site forgot the bold of "Complemento" (#193).
+func TestParseDayPagePlainTitle(t *testing.T) {
+	menus, _, err := ParseDayPage(loadPage(t, "cardapio-2026-12-17.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Menu{Date: "2026-12-17", Kind: Desjejum, Items: []Item{
+		item("pao", "Pão Francês (contém glúten)"),
+		item("complemento", "Margarina com Sal"),
+		item("bebida", "Café"),
+		item("bebida", "Café com Leite Integral (contém lactose)"),
+		item("suco", "Acerola"),
+		item("fruta", "Melancia"),
+	}}
+	if len(menus) == 0 {
+		t.Fatal("no meals")
+	}
+	if diff := cmp.Diff(want, menus[0]); diff != "" {
+		t.Errorf("breakfast mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // The legend at the end of each meal says what its asterisks mean, and it
 // changes from meal to meal (#191).
 func TestParseDayPageLegend(t *testing.T) {
@@ -310,6 +332,26 @@ func TestParseBody(t *testing.T) {
 			html:        "<p><strong>Ceia de Natal:</strong></p><p>Rabanada</p><p><strong>Suco</strong></p><p>Uva</p>",
 			wantItems:   []Item{{Component: "outro", SectionTitle: "Ceia de Natal", Dish: dish("Rabanada")}, item("suco", "Uva")},
 			wantUnknown: []string{"Ceia de Natal"},
+		},
+		{
+			name:      "a title without bold, after a blank paragraph",
+			html:      "<p><strong>Salada</strong></p><p>Alface</p><p> </p><p>Guarnição:</p><p>Farofa</p><p><strong>Suco</strong></p><p>Caju</p>",
+			wantItems: []Item{item("salada", "Alface"), item("guarnicao", "Farofa"), item("suco", "Caju")},
+		},
+		{
+			name:      "a dish named like a breakfast section at lunch",
+			html:      "<p><strong>Sobremesa</strong></p><p>Gelatina</p><p>Fruta</p><p>Doce de Leite</p>",
+			wantItems: []Item{item("sobremesa", "Gelatina"), item("sobremesa", "Fruta"), item("sobremesa", "Doce de Leite")},
+		},
+		{
+			name:      "a dish named like a section that has its own title",
+			html:      "<p><strong>Sobremesa</strong></p><p>Gelatina</p><p>Suco</p><p>Pudim</p><p><strong>Suco</strong></p><p>Caju</p>",
+			wantItems: []Item{item("sobremesa", "Gelatina"), item("sobremesa", "Suco"), item("sobremesa", "Pudim"), item("suco", "Caju")},
+		},
+		{
+			name:      "a dish named like a section, alone or last in its own",
+			html:      "<p><strong>Opção</strong></p><p>Salada</p><p><strong>Guarnição</strong></p><p>Farofa</p><p>Acompanhamento</p>",
+			wantItems: []Item{item("opcao", "Salada"), item("guarnicao", "Farofa"), item("guarnicao", "Acompanhamento")},
 		},
 		{
 			name:      "only the Goiabeiras line of a per-campus dish",

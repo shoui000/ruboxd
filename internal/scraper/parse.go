@@ -361,6 +361,54 @@ func bodyLines(sel *goquery.Selection) []bodyLine {
 	return out
 }
 
+// breakfastOnly tells the components that only breakfast has (true) from those
+// that only lunch and dinner have (false). "suco" is in both.
+var breakfastOnly = map[string]bool{
+	"pao": true, "complemento": true, "bebida": true, "fruta": true,
+	"salada": false, "prato_principal": false, "opcao": false, "acompanhamento": false, "guarnicao": false, "sobremesa": false,
+}
+
+// boldTitles marks as titles the section titles that the site forgot to put
+// in bold (<p>Complemento</p>). The names of some sections are also dishes
+// ("Fruta" as a dessert), so the line must be just the name of a section that
+// the meal does not have yet and that fits the ones it has, and it must come
+// after a dish and right before another.
+func boldTitles(lines []bodyLine) {
+	seen := map[string]bool{}
+	for _, l := range lines {
+		if c, ok := sectionComponent(l.text); l.bold && ok {
+			seen[c] = true
+		}
+	}
+	fits := func(c string) bool {
+		if seen[c] {
+			return false
+		}
+		breakfast, only := breakfastOnly[c]
+		for s := range seen {
+			if b, ok := breakfastOnly[s]; ok && only && b != breakfast {
+				return false
+			}
+		}
+		return true
+	}
+	isDish := func(l bodyLine) bool { return !l.blank && !l.bold && !strings.HasPrefix(l.text, "*") }
+
+	var prev bodyLine // the last line that is not blank
+	for i, l := range lines {
+		if l.blank {
+			continue
+		}
+		c, ok := sectionComponent(l.text)
+		if ok && isDish(l) && !strings.ContainsAny(l.text, "*(") && isDish(prev) && prev.text != "" &&
+			i+1 < len(lines) && isDish(lines[i+1]) && fits(c) {
+			lines[i].bold = true
+			seen[c] = true
+		}
+		prev = lines[i]
+	}
+}
+
 // sectionComponent maps a section title ("Salada:", "Prato Principal") to
 // its component.
 func sectionComponent(title string) (string, bool) {
@@ -390,6 +438,7 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 		return nil, strings.Join(notes, "\n"), nil
 	}
 
+	boldTitles(lines)
 	lines, legend := splitLegend(lines)
 	marks := readMarks(legend)
 	var component, title string
