@@ -250,7 +250,16 @@ func TestGoiabeirasDishes(t *testing.T) {
 		{"Melancia ou Paçoca em Goiabeiras e Cocada em Maruípe", []string{"Melancia ou Paçoca"}},
 		{"Cocada em Maruípe e Melancia em Goiabeiras", []string{"Melancia"}},
 		{"Melancia em Goiabeiras e Maruípe", []string{"Melancia"}},
-		{"Caju (Goiabeiras) / Abacaxi", []string{"Caju", "Abacaxi"}},
+		{"Caju (Goiabeiras) / Abacaxi (Marui\u0301pe)", []string{"Caju"}}, // decomposed accent
+		// Not understood as a whole: the line stays as it is.
+		{"Caju (Goiabeiras) / Abacaxi", []string{"Caju (Goiabeiras) / Abacaxi"}},
+		{"Caju / Abacaxi (Maruípe)", []string{"Caju / Abacaxi (Maruípe)"}},
+		{"Caju (Goiabeiras) ou Abacaxi (Maruípe)", []string{"Caju (Goiabeiras) ou Abacaxi (Maruípe)"}},
+		{"Caju (Goiabeiras) / Maruípe: Abacaxi", []string{"Caju (Goiabeiras) / Maruípe: Abacaxi"}},
+		{"Caju (Goiabeiras) e (Maruípe)", []string{"Caju (Goiabeiras) e (Maruípe)"}},
+		{"Melancia em Goiabeiras/Maruípe", []string{"Melancia em Goiabeiras/Maruípe"}},
+		{"Melancia, exceto em Maruípe", []string{"Melancia, exceto em Maruípe"}},
+		{"Torta (Goiabeiras) - contém glúten", []string{"Torta (Goiabeiras) - contém glúten"}},
 		{"Pera em calda", []string{"Pera em calda"}},
 	}
 	for _, tt := range tests {

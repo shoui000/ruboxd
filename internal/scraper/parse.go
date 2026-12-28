@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/PuerkitoBio/goquery"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Kind is a meal of the day.
@@ -107,9 +108,19 @@ var campusRe = regexp.MustCompile(`(?i)^(goiabeiras|maru[ií]pe)(?:\s+e\s+(goiab
 // parentheses or after "em"), and the tags and markers that follow them.
 var campusAfterRe = regexp.MustCompile(`(?i)^(.*?)(?:\(\s*(?:em\s+)?(goiabeiras|maru[ií]pe)(?:\s*(?:/|,|\be\b)\s*(goiabeiras|maru[ií]pe))?\s*\)|\bem\s+(goiabeiras|maru[ií]pe)(?:\s+e\s+(?:em\s+)?(goiabeiras|maru[ií]pe))?)((?:\s*(?:\*+|\([^()]*\)))*)[\s.]*(?:$|(?:[/;,–-]|\be\s)\s*)`)
 
+var (
+	campusNameRe = regexp.MustCompile(`(?i)goiabeiras|maru[ií]pe`)
+	// manyDishesRe finds a separator of dishes ("c/" is not one).
+	manyDishesRe = regexp.MustCompile(`[,;|]|\s[/–-]|[/–-]\s`)
+	exceptRe     = regexp.MustCompile(`(?i)(?:exceto|menos|salvo|fora|n[ãa]o)\s*$`)
+)
+
 // goiabeirasDishes returns the dishes of a menu line that are served in
-// Goiabeiras, without the campus: usually the line itself.
+// Goiabeiras, without the campus: usually the line itself. A line with a
+// campus after the dish is split only when all of it is understood. Otherwise
+// it stays whole: a strange name is better than a missing dish.
 func goiabeirasDishes(line string) []string {
+	line = norm.NFC.String(line)
 	if m := campusRe.FindStringSubmatch(line); m != nil {
 		if !isGoiabeiras(m[1]) && !isGoiabeiras(m[2]) {
 			return nil
@@ -117,15 +128,21 @@ func goiabeirasDishes(line string) []string {
 		line = line[len(m[0]):]
 	}
 	var out []string
-	for line != "" {
-		m := campusAfterRe.FindStringSubmatch(line)
-		if m == nil || strings.TrimSpace(m[1]) == "" {
-			return append(out, line) // no campus: served in both
+	for rest := line; rest != ""; {
+		m := campusAfterRe.FindStringSubmatch(rest)
+		if m == nil {
+			return []string{line}
 		}
-		if slices.ContainsFunc(m[2:6], isGoiabeiras) {
+		name := strings.TrimSpace(parenRe.ReplaceAllString(m[1], ""))
+		here := slices.ContainsFunc(m[2:6], isGoiabeiras)
+		switch {
+		case name == "", campusNameRe.MatchString(m[1]), exceptRe.MatchString(name),
+			!here && manyDishesRe.MatchString(name): // "Caju / Abacaxi (Maruípe)": is Caju served here?
+			return []string{line}
+		case here:
 			out = append(out, m[1]+m[6])
 		}
-		line = line[len(m[0]):]
+		rest = rest[len(m[0]):]
 	}
 	return out
 }
