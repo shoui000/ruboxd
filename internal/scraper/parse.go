@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // meal dates are in America/Sao_Paulo on any host
 	"unicode"
 
 	"github.com/PuerkitoBio/goquery"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Kind is a meal of the day.
@@ -98,6 +100,60 @@ func IsComponent(c string) bool {
 // "Goiabeiras: Melancia", "Maruípe - Pé de Moleque" or
 // "Goiabeiras e Maruípe: Melancia". This app is for Goiabeiras.
 var campusRe = regexp.MustCompile(`(?i)^(goiabeiras|maru[ií]pe)(?:\s+e\s+(goiabeiras|maru[ií]pe))?\s*[:\-–]\s*`)
+
+// campusAfterRe matches a dish with its campus after it, at the start of a
+// line that may go on with the dish of the other campus:
+// "Caju (Goiabeiras) / Abacaxi (Maruipe)" or "Melancia ou Paçoca em
+// Goiabeiras e Cocada em Maruípe". Groups: the dish, the campuses (in
+// parentheses or after "em"), and the tags and markers that follow them.
+var campusAfterRe = regexp.MustCompile(`(?i)^(.*?)(?:\(\s*(?:em\s+)?(goiabeiras|maru[ií]pe)(?:\s*(?:/|,|\be\b)\s*(goiabeiras|maru[ií]pe))?\s*\)|\bem\s+(goiabeiras|maru[ií]pe)(?:\s+e\s+(?:em\s+)?(goiabeiras|maru[ií]pe))?)((?:\s*(?:\*+|\([^()]*\)))*)[\s.]*(?:$|(?:[/;,–-]|\be\s)\s*)`)
+
+var (
+	campusNameRe = regexp.MustCompile(`(?i)goiabeiras|maru[ií]pe`)
+	// notJustNameRe finds, before a campus, more than the name of a dish:
+	// "não disponível em Maruípe", "só em Goiabeiras", "Melancia, em …".
+	notJustNameRe = regexp.MustCompile(`(?i)(?:^|\s)(?:exceto|menos|salvo|fora|falta|n[ãa]o|indispon[ií]vel)(?:\s|$)|(?:\s(?:s[óo]|somente|apenas|servid[ao]s?|dispon[ií]vel)|[\s,;:|/–-])$`)
+	// A dish is dropped as only for Maruípe when it is surely one dish: plain
+	// words, with tags only at the end, and none of joinRe.
+	oneDishRe = regexp.MustCompile(`^[\p{L}\s]+(?:\([^()]*\)\s*)*\**\s*$`)
+	joinRe    = regexp.MustCompile(`(?i)\s(?:e|ou|mais|por|pel[ao]|lugar|vez)\s`)
+)
+
+// goiabeirasDishes returns the dishes of a menu line that are served in
+// Goiabeiras, without the campus: usually the line itself. A line with a
+// campus after the dish is split only when all of it is understood. Otherwise
+// it stays whole: a strange name is better than a missing dish.
+func goiabeirasDishes(line string) []string {
+	line = norm.NFC.String(line)
+	prefix := campusRe.FindStringSubmatch(line)
+	if prefix != nil {
+		if !isGoiabeiras(prefix[1]) && !isGoiabeiras(prefix[2]) {
+			return nil
+		}
+		line = line[len(prefix[0]):]
+	}
+	var out []string
+	for rest := line; rest != ""; {
+		m := campusAfterRe.FindStringSubmatch(rest)
+		if m == nil {
+			return []string{line}
+		}
+		name := strings.TrimSpace(parenRe.ReplaceAllString(m[1], ""))
+		here := slices.ContainsFunc(m[2:6], isGoiabeiras)
+		switch {
+		case name == "", campusNameRe.MatchString(m[1] + m[6]), notJustNameRe.MatchString(name),
+			!here && (!oneDishRe.MatchString(m[1]) || joinRe.MatchString(name)): // "Caju ou Abacaxi (Maruípe)": is Caju served here?
+			return []string{line}
+		case here:
+			out = append(out, m[1]+m[6])
+		}
+		rest = rest[len(m[0]):]
+	}
+	if len(out) == 0 && prefix != nil { // "Goiabeiras: Caju (Maruípe)"
+		return []string{line}
+	}
+	return out
+}
 
 // footnoteRe matches lines that start like a legend: asterisks and a space.
 // A line like that is a footnote only after the blank paragraph that
@@ -409,22 +465,17 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 		case !seenSection:
 			continue
 		}
-		text := l.text
-		if m := campusRe.FindStringSubmatch(text); m != nil {
-			if !isGoiabeiras(m[1]) && !isGoiabeiras(m[2]) {
+		for _, text := range goiabeirasDishes(l.text) {
+			dish, ok := parseDish(text, marks)
+			if !ok {
 				continue
 			}
-			text = text[len(m[0]):]
+			it := Item{Component: component, Dish: dish}
+			if component == "outro" {
+				it.SectionTitle = title
+			}
+			items = append(items, it)
 		}
-		dish, ok := parseDish(text, marks)
-		if !ok {
-			continue
-		}
-		it := Item{Component: component, Dish: dish}
-		if component == "outro" {
-			it.SectionTitle = title
-		}
-		items = append(items, it)
 	}
 	return items, "", unknown
 }

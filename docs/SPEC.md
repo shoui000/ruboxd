@@ -125,7 +125,9 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   ou divididos em vários `<strong>`/`<b>`.
 - Vários pratos na mesma seção, um `<p>` cada ("Café" e "Café com Leite") ou separados por `<br>` no mesmo `<p>`.
 - Linhas por campus ("Goiabeiras: Melancia", "Maruípe - Pé de Moleque"): fica só a de Goiabeiras.
-  Um prefixo que cita os dois campi ("Goiabeiras e Maruípe: …") é removido e o prato fica.
+  Um prefixo que cita os dois campi ("Goiabeiras e Maruípe: …") é removido e o prato fica. O campus também pode vir depois do
+  prato, na mesma linha: de "Caju (Goiabeiras) / Abacaxi (Maruipe)" e "Melancia em Goiabeiras e Cocada em Maruípe" ficam
+  "Caju" e "Melancia". Se alguma parte da linha não for entendida, ela fica inteira, para nenhum prato sumir.
 - Notas de rodapé têm o formato "asteriscos, espaço, texto" (`*** Preparação vegana.`) e vêm depois de um `<p>` vazio
   ou têm o texto de uma legenda conhecida ("Cardápio sujeito a alterações", "Informamos…", "Preparação…"). Elas encerram
   o cardápio: tudo depois delas é ignorado, inclusive títulos em negrito. Fora disso, uma linha que começa com `*`
