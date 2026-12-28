@@ -110,9 +110,11 @@ var campusAfterRe = regexp.MustCompile(`(?i)^(.*?)(?:\(\s*(?:em\s+)?(goiabeiras|
 
 var (
 	campusNameRe = regexp.MustCompile(`(?i)goiabeiras|maru[ií]pe`)
-	// manyDishesRe finds a separator of dishes ("c/" is not one).
-	manyDishesRe = regexp.MustCompile(`[,;|]|\s[/–-]|[/–-]\s`)
-	exceptRe     = regexp.MustCompile(`(?i)(?:exceto|menos|salvo|fora|n[ãa]o)\s*$`)
+	// notJustNameRe finds, before a campus, more than the name of a dish:
+	// "não disponível em Maruípe", "só em Goiabeiras", "Melancia, em …".
+	notJustNameRe = regexp.MustCompile(`(?i)(?:^|\s)(?:exceto|menos|salvo|fora|falta|n[ãa]o|indispon[ií]vel)(?:\s|$)|(?:\s(?:s[óo]|somente|apenas|servid[ao]s?|dispon[ií]vel)|[\s,;:|/–-])$`)
+	// manyDishesRe finds what may join two dishes.
+	manyDishesRe = regexp.MustCompile(`(?i)[,;|/–]|\s-|-\s|\s(?:e|ou)\s`)
 )
 
 // goiabeirasDishes returns the dishes of a menu line that are served in
@@ -121,11 +123,12 @@ var (
 // it stays whole: a strange name is better than a missing dish.
 func goiabeirasDishes(line string) []string {
 	line = norm.NFC.String(line)
-	if m := campusRe.FindStringSubmatch(line); m != nil {
-		if !isGoiabeiras(m[1]) && !isGoiabeiras(m[2]) {
+	prefix := campusRe.FindStringSubmatch(line)
+	if prefix != nil {
+		if !isGoiabeiras(prefix[1]) && !isGoiabeiras(prefix[2]) {
 			return nil
 		}
-		line = line[len(m[0]):]
+		line = line[len(prefix[0]):]
 	}
 	var out []string
 	for rest := line; rest != ""; {
@@ -136,13 +139,16 @@ func goiabeirasDishes(line string) []string {
 		name := strings.TrimSpace(parenRe.ReplaceAllString(m[1], ""))
 		here := slices.ContainsFunc(m[2:6], isGoiabeiras)
 		switch {
-		case name == "", campusNameRe.MatchString(m[1]), exceptRe.MatchString(name),
-			!here && manyDishesRe.MatchString(name): // "Caju / Abacaxi (Maruípe)": is Caju served here?
+		case name == "", campusNameRe.MatchString(m[1] + m[6]), notJustNameRe.MatchString(name),
+			!here && manyDishesRe.MatchString(name): // "Caju ou Abacaxi (Maruípe)": is Caju served here?
 			return []string{line}
 		case here:
 			out = append(out, m[1]+m[6])
 		}
 		rest = rest[len(m[0]):]
+	}
+	if len(out) == 0 && prefix != nil { // "Goiabeiras: Caju (Maruípe)"
+		return []string{line}
 	}
 	return out
 }
