@@ -105,7 +105,7 @@ var campusRe = regexp.MustCompile(`(?i)^(goiabeiras|maru[ií]pe)(?:\s+e\s+(goiab
 // ("* Cardápio sujeito a alterações."); otherwise "* Lasanha" is a dish.
 var (
 	footnoteRe = regexp.MustCompile(`^\*+\s`)
-	legendRe   = regexp.MustCompile(`(?i)^\*+\s*(o\s+)?(card[aá]pio|informamos|prepara[cç](?:[aã]o|[oõ]es)|todas\s+as)`)
+	legendRe   = regexp.MustCompile(`(?i)^\*+\s*(o\s+)?(card[aá]pio|informamos|prepara[cç][aã]o|todas\s+as)`)
 )
 
 var (
@@ -113,21 +113,24 @@ var (
 	legendEntryRe = regexp.MustCompile(`(\*+)\s*([^*]+)`)
 	// The next ones match text folded by foldKey.
 	legendPlainRe = regexp.MustCompile(`^(?:(?:preparac(?:ao|oes)|pratos?) )?(?:vegan|vegetarian)[ao]s?(?: (?:e|ou) (?:vegan|vegetarian)[ao]s?)?$`)
-	// The diet must qualify the option: "com molho vegano" says nothing.
-	legendOptionRe = regexp.MustCompile(`^(?:(?:sera|serao|havera|preparac(?:ao|oes)|pratos?) .*)?\b(?:(?:opc(?:ao|oes)|cubas?|vers(?:ao|oes))(?: de (?:opcao|preparacao))?|ofertad[ao]s?(?: uma?| 1)? (?:preparacao|prato)) (?:vegan|vegetarian)[ao]s?\b`)
-	// legendNotRe matches a legend that denies the diet or the option, and
-	// legendRemarkRe a remark that says nothing about the diet, to the end.
-	legendNotRe    = regexp.MustCompile(`\bnao\b|\bsem (?:opc|cuba|vers|prepar)`)
-	legendRemarkRe = regexp.MustCompile(`[ (,]+(?:sem|nao contem|contem|podem? conter|podendo conter) .*$`)
-	// legendDenyRe matches an option that is not served, legendMeatRe and
-	// legendAnimalRe a remark that contradicts the diet (or only "vegan").
-	legendDenyRe   = regexp.MustCompile(`\b(?:retirad|removid|substitu|cancelad|suspens)`)
-	legendMeatRe   = regexp.MustCompile(`\bcontem\b.*\b(?:carnes?|frango|peixe|bacon|calabresa|linguica|presunto)\b`)
-	legendAnimalRe = regexp.MustCompile(`\bcontem\b.*\b(?:leite|lactose|queijos?|manteiga|ovos?|mel)\b`)
+	// An option, with nothing but known words around it: "molho vegano",
+	// "será retirada a opção" and "opção vegana esgotada" do not match.
+	legendOptionRe = regexp.MustCompile(`^(?:(?:sera|serao|havera|tera|com|preparac(?:ao|oes)|pratos?|servid[ao]s?|ofertad[ao]s?|[ao]|uma?|\d+) )*` +
+		`(?:(?:opc(?:ao|oes)|cubas?|vers(?:ao|oes))(?: de (?:opcao|preparacao))?|ofertad[ao]s?(?: uma?| \d+)? (?:preparacao|prato)) ` +
+		`(?:vegan|vegetarian)[ao]s?(?: d[ao] (?:preparacao|prato)(?: principal)?)?(?: disponivel)?$`)
+	// legendRemarkRe matches the remarks that do not contradict a diet, and
+	// legendDairyRe those that contradict only "vegan". Any other "contém"
+	// gives no tag.
+	legendRemarkRe = regexp.MustCompile(`[ (,.]+(?:(?:sem|nao contem|podem? conter|podendo conter) [^.,)]*|contem gluten\b)\)?`)
+	legendDairyRe  = regexp.MustCompile(`[ (,.]+contem (?:leite|lactose|ovos?|queijo)(?: e (?:leite|lactose|ovos?|queijo))*\b\)?`)
+	// legendNotRe matches a legend that denies the diet or the option.
+	legendNotRe = regexp.MustCompile(`\b(?:nao|contem)\b`)
+	// legendNoOptionRe is checked before the remarks go.
+	legendNoOptionRe = regexp.MustCompile(`\bsem (?:opc|cuba|vers|prepar)`)
 	// legendDietRe matches a legend with the diet alone: "***Vegano".
 	legendDietRe = regexp.MustCompile(`(?i)^\*+\s*(?:vegan|vegetarian)[ao]s?[.;]?$`)
 	// legendOfferRe matches an option note, also without the space.
-	legendOfferRe = regexp.MustCompile(`(?i)^\*+\s*(?:ser[aá]|ser[aã]o|haver[aá])\s`)
+	legendOfferRe = regexp.MustCompile(`(?i)^\*+\s*(?:ser[aá]|ser[aã]o|haver[aá]|prepara[cç][oõ]es)\s`)
 )
 
 // legendMark is what a marker of n asterisks means in a meal.
@@ -165,21 +168,22 @@ func isLegendText(line string) bool {
 // legendTag returns the tag a legend text stands for, or "".
 func legendTag(text string) string {
 	key := foldKey(text)
-	if strings.Contains(key, "sem ") && legendNotRe.MatchString(key) {
-		return "" // before the remarks go, "sem opção vegana" among them
-	}
-	remarks := strings.ReplaceAll(key, "nao contem", "")
-	if legendDenyRe.MatchString(key) || legendMeatRe.MatchString(remarks) ||
-		strings.Contains(key, "vegan") && legendAnimalRe.MatchString(remarks) {
+	if legendNoOptionRe.MatchString(key) {
 		return ""
 	}
 	key = legendRemarkRe.ReplaceAllString(key, "")
+	if !strings.Contains(key, "vegan") {
+		key = legendDairyRe.ReplaceAllString(key, "")
+	}
+	if legendNotRe.MatchString(key) {
+		return ""
+	}
 	if tag := dietTag(key); tag != "" {
 		return tag
 	}
 	// "Preparação vegana. Cardápio sujeito a alterações."
 	first, rest, _ := strings.Cut(key, ". ")
-	if strings.Contains(rest, "vegan") || strings.Contains(rest, "vegetarian") || legendNotRe.MatchString(rest) {
+	if namesDiet(rest) {
 		return ""
 	}
 	return dietTag(first)
@@ -209,8 +213,10 @@ func dietTag(key string) string {
 	return ""
 }
 
-// gluedRe matches a marker without a space after it.
-var gluedRe = regexp.MustCompile(`^(\*+)([^*\s])`)
+// namesDiet reports whether a folded text names a diet.
+func namesDiet(key string) bool {
+	return strings.Contains(key, "vegan") || strings.Contains(key, "vegetarian")
+}
 
 // readMarks collects the markers explained in the lines of a meal. One
 // explained in two different ways is left out.
@@ -218,11 +224,17 @@ func readMarks(lines []bodyLine) map[int]string {
 	marks, conflict := map[int]string{}, map[int]bool{}
 	for _, l := range lines {
 		// These lines are known to be the legend, with a space or not.
-		for _, m := range legendMarks(gluedRe.ReplaceAllString(l.text, "$1 $2")) {
-			if old, ok := marks[m.n]; ok && old != m.tag {
-				conflict[m.n] = true
+		for _, m := range legendEntryRe.FindAllStringSubmatch(l.text, -1) {
+			n, tag := len(m[1]), legendTag(m[2])
+			if tag == "" {
+				// "*** Não é preparação vegana." after "*** Preparação vegana."
+				conflict[n] = conflict[n] || namesDiet(foldKey(m[2]))
+				continue
 			}
-			marks[m.n] = m.tag
+			if old, ok := marks[n]; ok && old != tag {
+				conflict[n] = true
+			}
+			marks[n] = tag
 		}
 	}
 	for n := range conflict {

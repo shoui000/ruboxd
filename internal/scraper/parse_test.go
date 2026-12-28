@@ -238,6 +238,11 @@ func TestLegendMarks(t *testing.T) {
 		{"*** Preparação vegetariana, contém bacon.", ""},
 		{"*** Preparação vegana, não contém leite.", "3 vegano"},
 		{"**** Será retirada a opção vegetariana", ""},
+		{"*** Preparação vegetariana, contém atum.", ""},
+		{"*** Preparação vegana, contém requeijão.", ""},
+		{"**** Opção vegetariana indisponível.", ""},
+		{"**** Opção vegana esgotada.", ""},
+		{"**** Terá opção vegetariana.", "4 tem opção vegetariana"},
 		{"**** Haverá substituição da opção vegetariana por ovo", ""},
 		{"*** Preparação vegana. Cardápio sujeito a alterações.", "3 vegano"},
 		{"*** Preparação vegana. Não é vegetariana.", ""},
@@ -399,6 +404,16 @@ func TestParseBody(t *testing.T) {
 				{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Unknown: []string{"***"}}},
 				{Component: "opcao", Dish: Dish{Name: "Prato Vegetariano", Key: "prato vegetariano", Unknown: []string{"***"}}},
 			},
+		},
+		{
+			name:      "a mark affirmed and denied gives no tag",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p> </p><p>*** Preparação vegana.</p><p>*** Não é preparação vegana.</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Unknown: []string{"***"}}}},
+		},
+		{
+			name:       "a notice about dishes is not a legend",
+			html:       "<p>* Preparações suspensas hoje.</p>",
+			wantNotice: "Preparações suspensas hoje.",
 		},
 		{
 			name: "a legend in the plural and without spaces",
