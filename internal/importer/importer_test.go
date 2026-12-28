@@ -391,6 +391,9 @@ func TestNoticeIsLogged(t *testing.T) {
 	if !strings.Contains(logs.String(), "unknown dish marker") {
 		t.Errorf("unknown marker not logged:\n%s", logs.String())
 	}
+	if !strings.Contains(logs.String(), "tag dropped") || !strings.Contains(logs.String(), "Purê") {
+		t.Errorf("dish that is not vegan after all not logged:\n%s", logs.String())
+	}
 }
 
 type noticeFetcher struct{}
@@ -400,7 +403,10 @@ func (noticeFetcher) RSS(context.Context) (scraper.Feed, error) { return scraper
 func (noticeFetcher) Day(_ context.Context, date string) ([]scraper.Menu, []string, error) {
 	return []scraper.Menu{
 		{Date: date, Kind: scraper.Jantar, Notice: "Não haverá jantar devido à greve."},
-		{Date: date, Kind: scraper.Almoco, Items: []scraper.Item{{Component: "salada", Dish: dish("Farofa**")}}},
+		{Date: date, Kind: scraper.Almoco, Items: []scraper.Item{
+			{Component: "salada", Dish: dish("Farofa**")},
+			{Component: "guarnicao", Dish: dish("Purê (contém lactose)***")},
+		}},
 	}, nil, nil
 }
 

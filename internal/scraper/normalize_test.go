@@ -8,6 +8,48 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
+func TestHasAnimal(t *testing.T) {
+	for tag, want := range map[string]bool{
+		"contém lactose":                      true,
+		"contém glúten e ovos":                true,
+		"não contém glúten, contém lactose":   true,
+		"com lactose":                         true,
+		"contém leite de vaca":                true,
+		"contém glúten e não contém lactose":  false,
+		"contém glúten, não contém lactose":   false,
+		"contém glúten, sem lactose":          false,
+		"não contém lactose":                  false,
+		"pode conter leite":                   false,
+		"contém traços de leite":              false,
+		"contém leite de coco":                false,
+		"contém manteiga de amendoim":         false,
+		"contém leite de coco e queijo minas": true,
+		"contém glúten":                       false,
+		"vegano":                              false,
+		"contém glúten / lactose":             true,
+		"não contém glúten / lactose":         false,
+		"lactose":                             true,
+		"com leite":                           true,
+		"contém requeijão":                    true,
+		"contém glúten, zero lactose":         false,
+		"contém glúten e livre de lactose":    false,
+		"contém leite em pó de coco":          false,
+		"contém ovo vegano":                   false,
+		"Caju":                                false,
+		"não contém glúten, possui lactose":   true,
+		"não contém glúten, mas tem leite":    true,
+		"não há lactose":                      false,
+		"0% lactose":                          false,
+		"contém ovos veganos":                 false,
+		"contém gelatina vegetal":             false,
+		"contém derivados lácteos":            true,
+	} {
+		if got := hasAnimal(tag); got != want {
+			t.Errorf("hasAnimal(%q) = %v, want %v", tag, got, want)
+		}
+	}
+}
+
 func TestParseDish(t *testing.T) {
 	tests := []struct {
 		raw  string
@@ -60,6 +102,21 @@ func TestParseDish(t *testing.T) {
 		// Feminine forms map to the canonical tag.
 		{"Lasanha (vegetariana)****", Dish{Name: "Lasanha", Key: "lasanha", Tags: []string{"vegetariano"}}},
 		{"Tofu (vegana)", Dish{Name: "Tofu", Key: "tofu", Tags: []string{"vegano"}}},
+		// Not vegan if it also has something of animal origin (#200).
+		{"Purê de Batata (não contém glúten / contém lactose)***", Dish{Name: "Purê de Batata", Key: "pure de batata", Tags: []string{"não contém glúten", "contém lactose"}, NotVegan: true}},
+		{"Omelete (vegano / contém ovo)", Dish{Name: "Omelete", Key: "omelete", Tags: []string{"contém ovo"}, NotVegan: true}},
+		{"Bolo (contém glúten e leite)***", Dish{Name: "Bolo", Key: "bolo", Tags: []string{"contém glúten e leite"}, NotVegan: true}},
+		{"Purê (contém glúten / ovo)***", Dish{Name: "Purê (ovo)", Key: "pure (ovo)", Tags: []string{"contém glúten"}, NotVegan: true}},
+		{"Omelete (vegano, contém ovo)", Dish{Name: "Omelete", Key: "omelete", Tags: []string{"contém ovo"}, NotVegan: true}},
+		{"Purê (contém lactose e vegano)", Dish{Name: "Purê", Key: NormKey("Purê"), Tags: []string{"contém lactose"}, NotVegan: true}},
+		{"Purê (não vegano / contém lactose)", Dish{Name: "Purê", Key: NormKey("Purê"), Tags: []string{"não vegano", "contém lactose"}}},
+		{"Strogonoff (com frango vegano)***", Dish{Name: "Strogonoff", Key: NormKey("Strogonoff"), Tags: []string{"com frango vegano", "vegano"}}},
+		{"Purê (contém lactose***", Dish{Name: "Purê (contém lactose", Key: NormKey("Purê (contém lactose"), NotVegan: true}},
+		{"Purê - contém lactose***", Dish{Name: "Purê - contém lactose", Key: NormKey("Purê - contém lactose"), NotVegan: true}},
+		{"Quibe (contém glúten / não contém lactose)***", Dish{Name: "Quibe", Key: "quibe", Tags: []string{"contém glúten", "não contém lactose", "vegano"}}},
+		{"Quibe (pode conter lactose)***", Dish{Name: "Quibe", Key: "quibe", Tags: []string{"pode conter lactose", "vegano"}}},
+		{"Lasanha (contém lactose)****", Dish{Name: "Lasanha", Key: "lasanha", Tags: []string{"contém lactose", "vegetariano"}}},
+		{"Tutu (contém lactose / tem opção vegana)", Dish{Name: "Tutu", Key: "tutu", Tags: []string{"contém lactose", "tem opção vegana"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {

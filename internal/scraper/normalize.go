@@ -3,6 +3,7 @@ package scraper
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -19,6 +20,10 @@ type Dish struct {
 	// Unknown lists asterisk markers with no known meaning (e.g. "**"),
 	// dropped from the name; callers log them.
 	Unknown []string
+	// NotVegan is set when the line called the dish vegan and also said that
+	// it contains something of animal origin: the tag was dropped, and callers
+	// log it.
+	NotVegan bool
 }
 
 var (
@@ -89,7 +94,65 @@ func parseDish(raw string, marks map[int]string) (d Dish, ok bool) {
 	s = cleanSpace(asterisks.ReplaceAllString(s, " "))
 
 	d = Dish{Name: s, Key: NormKey(s), Tags: dedupTags(tags), Unknown: unknown}
+	d.Tags, d.NotVegan = dropFalseVegan(raw, d.Tags)
 	return d, d.Key != ""
+}
+
+const animalWords = `(?:lactose|leites?|lacte[oa]s?|laticinios?|caseina|nata|ovos?|queijos?|requeijao|iogurtes?|manteiga|mel|gelatinas?|carnes?|frangos?|peixes?|atum|camar(?:ao|oes)|frutos do mar|presunto|bacon|calabresa|linguicas?|salsichas?)`
+
+var (
+	// clauseRe finds where each statement of a folded text starts: "contém
+	// glúten e não contém lactose" has two.
+	clauseRe = regexp.MustCompile(`\b(?:(?:nao|podem?|podendo) \w+|contem|possui|tem|leva|inclui|com|sem|zero|livre de|isent[ao] de)\b|\b0 ?%`)
+	// positives are the statements of clauseRe that say what a dish has.
+	positives = []string{"contem", "possui", "tem", "leva", "inclui", "com"}
+	animalRe  = regexp.MustCompile(`\b` + animalWords + `\b`)
+	// notAnimalRe matches what only sounds like it, and traces.
+	notAnimalRe = regexp.MustCompile(`\btracos de .*|\b` + animalWords + `(?: em po| condensado)? (?:vegeta(?:l|is)|vegan[ao]s?|de (?:coco|soja|aveia|arroz|amendoas?|amendoim|castanhas?|cacau|gergelim|inhame|jaca|cana))\b`)
+	containsRe  = regexp.MustCompile(`\b(?:nao )?contem\b.*`)
+	statementRe = regexp.MustCompile(`\s*[,;]\s*|\s+(?:-|–|e|ou)\s+`)
+)
+
+// hasAnimal reports whether the text of a parenthesis says that the dish has
+// something of animal origin. A statement goes on until the next one, so
+// "contém glúten / lactose" does and "não contém glúten / lactose" does not.
+func hasAnimal(text string) bool {
+	key := foldKey(text)
+	positive, start := true, 0
+	has := func(end int) bool {
+		return positive && animalRe.MatchString(notAnimalRe.ReplaceAllString(key[start:end], ""))
+	}
+	for _, at := range clauseRe.FindAllStringIndex(key, -1) {
+		if has(at[0]) {
+			return true
+		}
+		positive, start = slices.Contains(positives, key[at[0]:at[1]]), at[1]
+	}
+	return has(len(key))
+}
+
+// dropFalseVegan removes "vegano" from the tags of a dish whose raw line also
+// says "contém lactose" or "contém ovo". The RU site publishes both at times,
+// and there is no telling which one is wrong: a wrong "vegano" is worse than a
+// missing one.
+func dropFalseVegan(raw string, tags []string) (kept []string, dropped bool) {
+	// A "contém lactose" may also be out of a (closed) parenthesis.
+	loose := containsRe.FindString(foldKey(parenRe.ReplaceAllString(raw, " ")))
+	if !slices.ContainsFunc(append(parenRe.FindAllString(raw, -1), loose), hasAnimal) {
+		return tags, false
+	}
+	isVegan := func(s string) bool { return canonicalTags[NormKey(s)] == tagVegan }
+	for _, t := range tags {
+		// "vegano, contém ovo" is one tag with two statements.
+		if all := statementRe.Split(t, -1); slices.ContainsFunc(all, isVegan) {
+			dropped = true
+			t = strings.Join(slices.DeleteFunc(all, isVegan), ", ")
+		}
+		if t != "" {
+			kept = append(kept, t)
+		}
+	}
+	return kept, dropped
 }
 
 // extractTags removes the dietary tags in parentheses from s and returns the

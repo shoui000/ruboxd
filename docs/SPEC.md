@@ -199,6 +199,8 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
   saem do nome e vão para o log, sem tag. Num prato digitado (editor do admin, relatos), `***` = vegano e `****` = vegetariano.
 - Parênteses que não são restrição alimentar fazem parte do nome: "Suco (Caju)" e "Suco (Goiaba)" são pratos diferentes,
   assim como "Café" e "Café (sem açúcar)". Num parêntese misto ("contém glúten / Caju"), só a restrição vira tag.
+- Prato marcado como vegano que também "contém lactose" (ou leite, ovo…) perde a tag `vegano`, e a contradição vai para o log.
+  O site publica isso às vezes, e um "vegano" errado é pior do que um que falta (decisão da #200).
 - Tags com grafias diferentes ("nao contem gluten", "vegetariana") viram uma só, na forma canônica.
 - Chave normalizada: minúsculas, sem acentos, espaços colapsados, sem tags.
 - `dishes` guarda um prato por chave. `dish_aliases` permite que o admin junte duplicatas
