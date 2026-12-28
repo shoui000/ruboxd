@@ -28,9 +28,10 @@ var (
 	otherCampusRe = regexp.MustCompile(`\b(maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
 	// allRUsRe matches a title about every RU, or that names a campus only as
 	// the exception ("RUs fecham em 23/12, exceto Alegre").
-	allRUsRe = regexp.MustCompile(`\btodos os (rus|campi|restaurantes)\b|\b(exceto|menos|salvo|excecao)( (o|a|os|do|de|em|ru|campus))* (maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
-	// periodRe matches a title with two dates ("de 22/12/26 a 30/12").
-	periodRe = regexp.MustCompile(`\d/\d.*\D\d{1,2}/\d`)
+	allRUsRe = regexp.MustCompile(`\btodos os (rus|campi|restaurantes)\b|\b(exceto|menos|salvo|excecao)( ([ao]s?|d[aeo]s?|n[ao]s?|em|rus?|campus|campi|unidades?|restaurantes?|universitarios?))* (maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
+	// menuTitleRe matches the title of a menu, with nothing else to say:
+	// "Almoço (Goiabeiras e Maruipe) - 21/12/26", also mistyped.
+	menuTitleRe = regexp.MustCompile(`^(\S+\s*\([^)]*\)|desjejum|almoco|jantar)\s*[-–:]?\s*[\d/.]*$`)
 )
 
 // newNotice builds the notice of an RSS item. ok is false for a post about

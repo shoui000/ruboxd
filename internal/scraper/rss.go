@@ -62,15 +62,15 @@ func ParseRSS(r io.Reader) (Feed, error) {
 			return Feed{}, fmt.Errorf("parse rss item %q: %w", title, err)
 		}
 		items, notice, unknown := ParseBody(body.Find(".field-name-body"))
-		// A post with dishes is a menu, whatever its title says.
-		addNotice := func() {
-			if n, ok := newNotice(title, it.Link, it.PubDate); ok && len(items) == 0 {
-				feed.Notices = append(feed.Notices, n)
-			}
-		}
+		// A post with dishes is a menu, whatever its title says, and so is one
+		// with the title of a menu. The other posts may be both a notice and
+		// the note of a meal: "Jantar suspenso de 22 a 30/12/26".
 		kind, err := parseKind(title)
+		isMenuTitle := menuTitleRe.MatchString(foldKey(title)) && (err == nil || notice == "")
+		if n, ok := newNotice(title, it.Link, it.PubDate); ok && len(items) == 0 && !isMenuTitle {
+			feed.Notices = append(feed.Notices, n)
+		}
 		if err != nil {
-			addNotice()
 			feed.Skipped = append(feed.Skipped, title)
 			continue
 		}
@@ -78,11 +78,6 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		date := contentDate(body.Find(".field-name-field-data"))
 		if date == "" {
 			if _, date, err = ParseTitle(title); err != nil {
-				// "Jantar suspenso durante o recesso" is not a menu. Without a
-				// text it may be a menu with a mistyped date.
-				if notice != "" {
-					addNotice()
-				}
 				feed.Skipped = append(feed.Skipped, title)
 				continue
 			}
@@ -90,9 +85,6 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		if len(items) == 0 && notice == "" {
 			feed.Skipped = append(feed.Skipped, title)
 			continue
-		}
-		if periodRe.MatchString(title) {
-			addNotice() // the menu below only covers the first day
 		}
 		feed.Menus = append(feed.Menus, Menu{Date: date, Kind: kind, Items: items, Notice: notice, Unknown: unknown})
 	}
