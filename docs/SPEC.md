@@ -190,8 +190,11 @@ Casos que aparecem nas páginas reais (fixtures em `internal/scraper/testdata/`)
 
 ### 3.5 Normalização de pratos
 - O texto do prato é separado em nome e tags. Tags vêm de parênteses com restrição alimentar (ex.: "não contém glúten",
-  "sem lactose", "vegana") e de asteriscos em qualquer posição (`***` = vegano, `****` = vegetariano). Outros asteriscos
-  saem do nome e vão para o log.
+  "sem lactose", "vegana") e de asteriscos em qualquer posição.
+  O significado dos asteriscos vem da legenda no fim de cada refeição, porque muda de uma para outra: "Preparação vegana" ou
+  "vegetariana" vira a tag `vegano` ou `vegetariano`; "Será ofertada opção vegetariana da preparação" (ou "uma cuba") vira
+  `tem opção vegetariana` (ou `tem opção vegana`), porque o prato em si pode ter carne. Asteriscos que a legenda não explica
+  saem do nome e vão para o log, sem tag. Num prato digitado (editor do admin, relatos), `***` = vegano e `****` = vegetariano.
 - Parênteses que não são restrição alimentar fazem parte do nome: "Suco (Caju)" e "Suco (Goiaba)" são pratos diferentes,
   assim como "Café" e "Café (sem açúcar)". Num parêntese misto ("contém glúten / Caju"), só a restrição vira tag.
 - Tags com grafias diferentes ("nao contem gluten", "vegetariana") viram uma só, na forma canônica.

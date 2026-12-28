@@ -42,7 +42,24 @@ var canonicalTags = map[string]string{
 	"vegana":             "vegano",
 	"vegetariano":        "vegetariano",
 	"vegetariana":        "vegetariano",
+
+	"tem opcao vegana":      tagVeganOption,
+	"tem opcao vegetariana": tagVegetarianOption,
 }
+
+// The option tags say that a vegan or vegetarian version is served too: the
+// dish itself is neither.
+const (
+	tagVegan            = "vegano"
+	tagVegetarian       = "vegetariano"
+	tagVeganOption      = "tem opção vegana"
+	tagVegetarianOption = "tem opção vegetariana"
+)
+
+// defaultMarks is what asterisks mean in a dish typed by a person (the admin
+// or a report), by how many there are. In a menu of the site, the legend of
+// each meal decides (see legendTag).
+var defaultMarks = map[int]string{3: tagVegan, 4: tagVegetarian}
 
 // tagWords mark a parenthesized text as dietary information. Anything else in
 // parentheses, such as "Suco (Caju)" or "Café (sem açúcar)", is part of the
@@ -55,17 +72,17 @@ var tagWords = []string{"contem", "gluten", "lactose", "vegan", "vegetarian"}
 // vegetarian. Other markers are dropped and reported in Unknown.
 // ok is false when nothing is left of the name (e.g. a line that is only
 // "(vegano)" or "***"); callers must discard such lines.
-func ParseDish(raw string) (d Dish, ok bool) {
+func ParseDish(raw string) (d Dish, ok bool) { return parseDish(raw, defaultMarks) }
+
+// parseDish is ParseDish with the tag of each marker, by its length.
+func parseDish(raw string, marks map[int]string) (d Dish, ok bool) {
 	s, tags := extractTags(cleanSpace(raw))
 
 	var unknown []string
 	for _, m := range asterisks.FindAllString(s, -1) {
-		switch len(m) {
-		case 3:
-			tags = append(tags, "vegano")
-		case 4:
-			tags = append(tags, "vegetariano")
-		default:
+		if tag, ok := marks[len(m)]; ok {
+			tags = append(tags, tag)
+		} else {
 			unknown = append(unknown, m)
 		}
 	}
