@@ -32,7 +32,7 @@ const titleCampus = `\s*[-–]?\s*\(?(?:goiabeiras|maruipe)(?:(?: e |/)(?:goiabe
 
 var (
 	// "Alegre" is also a plain word: "Um Natal mais alegre no RU".
-	otherCampusRe = regexp.MustCompile(`\b(?:maruipe|sao mateus|jeronimo monteiro)\b|(?:^|\b(?:d[eo]|em|e|a|campus|rus?|unidades?|exceto|salvo|menos|excecao|inclusive) |[(:,;/–-] ?)alegre\b`)
+	otherCampusRe = regexp.MustCompile(`\b(?:maruipe|sao mateus|jeronimo monteiro)\b|(?:^|\b(?:d[eo]|em|campus|rus?|unidades?|restaurantes?|universitarios?|exceto|salvo|menos|excecao|inclusive) |[(:,;/–-] ?)alegre\b`)
 	// Even when it names another campus, a title is about Goiabeiras too if
 	// that campus is the exception ("RUs fecham em 23/12, exceto Alegre") or
 	// if it speaks of the RUs, plural, without saying which.
@@ -44,7 +44,7 @@ var (
 	// counts if the campus and the date are there.
 	menuTitleRe = regexp.MustCompile(`^(?:(?:desjejum|almoco|jantar)(?:` + titleCampus + `)?\s*[-–:]?\s*[\d/.-]*|(?:al?m|al\S*co|jan?t|ja\S*tar|des?j)\S*` + titleCampus + `\s*[-–:]?\s*\d[\d/.]*)$`)
 	// closureRe matches what makes a dated meal title an announcement.
-	closureRe = regexp.MustCompile(`\b(?:suspens|cancelad|fechad|recesso|nao havera|sem|horario)`)
+	closureRe = regexp.MustCompile(`\b(?:suspens|cancelad|fech|recesso|nao|sem\b|horario|encerr|interromp|antecipad|adiad)`)
 )
 
 // isMenuPost tells the menus of the feed from its notices. A post is a menu by
