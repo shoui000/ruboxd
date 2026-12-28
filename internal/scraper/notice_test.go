@@ -83,6 +83,9 @@ func TestParseRSSMealNotice(t *testing.T) {
 		item("Almoço especial de Natal (Goiabeiras e Maruipe) - 17/12/26", "") +
 		item("Muito fundo", strings.Repeat("<div>", 600)) +
 		item("Recesso (Goiabeiras) - 22/12/26", "") +
+		item("Jantar especial suspenso", "") +
+		item("Almoço (Goiabeiras/Maruípe) - 21/12/26 - Alterado", "") +
+		item("Jantar de Natal (Goiabeiras) - 21/12/26", "") +
 		item("Recesso (Goiabeiras e Maruípe)", "") +
 		item("Desjejum (novo horário)", "<p>Abre às 7h.</p>") +
 		item("Mudanças no atendimento", "<p><strong>Bebida</strong></p><p>Traga seu copo</p>") +
@@ -101,7 +104,7 @@ func TestParseRSSMealNotice(t *testing.T) {
 	want := []string{"Jantar suspenso durante o recesso", "Jantar suspenso de 22/12/26 a 30/12/26", "Jantar suspenso em todos os RUs, exceto Maruípe",
 		"Jantar suspenso de 22 a 30/12/26", "Desjejum: novo horário a partir de 04/01/27", "Recesso", "Recesso",
 		"Jantar (Goiabeiras e Maruípe)", "Funcionamento do RU em 30/11/26", "Almoço: novo valor",
-		"Recesso (Goiabeiras) - 22/12/26", "Recesso (Goiabeiras e Maruípe)", "Desjejum (novo horário)", "Mudanças no atendimento"}
+		"Recesso (Goiabeiras) - 22/12/26", "Jantar especial suspenso", "Recesso (Goiabeiras e Maruípe)", "Desjejum (novo horário)", "Mudanças no atendimento"}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("notices (-want +got):\n%s", diff)
 	}
@@ -156,6 +159,8 @@ func TestNewNotice(t *testing.T) {
 		{"every RU, others named after", "Todos os RUs fecham em 23/12, inclusive os RUs de Alegre e São Mateus", link, date, true, "2027-01-20"},
 		{"every RU, others open", "RUs fecham em 23/12; RUs de Alegre e São Mateus funcionam normalmente", link, date, true, "2027-01-20"},
 		{"every RU, other in apposition", "Todos os RUs, Alegre inclusive, fecham", link, date, true, "2027-01-20"},
+		{"other RUs after a colon", "RUs: Alegre e São Mateus fecham", link, date, false, ""},
+		{"other RUs by region", "RUs do sul (Alegre e Jerônimo Monteiro) fecham", link, date, false, ""},
 		{"other RUs, plural", "RUs de Alegre e São Mateus fecham, incluindo Jerônimo Monteiro", link, date, false, ""},
 		{"other RU, inclusive", "RU de São Mateus fecha, inclusive Alegre", link, date, false, ""},
 		{"every restaurant of another campus", "Todos os Restaurantes Universitários de Alegre fecham", link, date, false, ""},

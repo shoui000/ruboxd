@@ -28,7 +28,7 @@ const maxNoticeTitle = 200
 const otherCampus = `(?:maruipe|alegre|sao mateus|jeronimo monteiro)\b`
 
 // titleCampus is the campus part of a menu title, folded by foldKey.
-const titleCampus = `\s*[-–]?\s*\(?(?:goiabeiras|maruipe)(?: e (?:goiabeiras|maruipe))?\)?`
+const titleCampus = `\s*[-–]?\s*\(?(?:goiabeiras|maruipe)(?:(?: e |/)(?:goiabeiras|maruipe))?\)?`
 
 var (
 	otherCampusRe = regexp.MustCompile(`\b` + otherCampus)
@@ -37,11 +37,11 @@ var (
 	// if it speaks of the RUs, plural, without saying which.
 	exceptionRe = regexp.MustCompile(`\b(?:(?:exceto|salvo|excecao)\b(?:\W+\w+){0,3}?|menos(?: (?:[ao]s?|d[aeo]s?|n[ao]s?|em|rus?|campus|campi|unidades?|restaurantes?))*)\W+` + otherCampus)
 	everyRURe   = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)\b`)
-	otherRUsRe  = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)(?: universitarios)?(?:[ (]+(?:d[aeo]s?|n[ao]s?|em|campus|campi))*[ (]+` + otherCampus)
+	otherRUsRe  = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)(?: universitarios)?(?:[ (:–-]+(?:d[aeo]s?|n[ao]s?|em|campus|campi|interior|sul|norte))*[ (:–-]+` + otherCampus)
 	// menuTitleRe matches the title of a menu, with nothing else to say:
 	// "Almoço (Goiabeiras e Maruipe) - 21/12/26". A mistyped meal ("Amoço")
 	// counts if the campus and the date are there.
-	menuTitleRe = regexp.MustCompile(`^(?:(?:desjejum|almoco|jantar)(?: especial[^(\d]*)?(?:` + titleCampus + `)?\s*[-–:]?\s*[\d/.-]*(?:\s*[-–(]?\s*(?:retificad|corrigid|atualizad)[ao]\)?)?|(?:al?m|al\S*co|jan?t|ja\S*tar|des?j)\S*` + titleCampus + `\s*[-–:]?\s*\d[\d/.]*)$`)
+	menuTitleRe = regexp.MustCompile(`^(?:(?:desjejum|almoco|jantar)(?: especial)?(?: d[eo] [^\s(\d]+)?(?:` + titleCampus + `)?\s*[-–:]?\s*[\d/.-]*(?:\s*[-–(]?\s*(?:retificad|corrigid|atualizad|alterad)[ao]\)?)?|(?:al?m|al\S*co|jan?t|ja\S*tar|des?j)\S*` + titleCampus + `\s*[-–:]?\s*\d[\d/.]*)$`)
 )
 
 // newNotice builds the notice of an RSS item. ok is false for a post about
