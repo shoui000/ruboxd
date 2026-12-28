@@ -2,6 +2,7 @@ package scraper
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -42,8 +43,12 @@ type Feed struct {
 // with a notice. Posts that are not a menu and may concern Goiabeiras come
 // back in Notices as well. Each item's description holds the same HTML body
 // as the day page.
+//
+// An item whose HTML cannot be parsed is reported in the error, and the rest
+// of the feed comes back with it.
 func ParseRSS(r io.Reader) (Feed, error) {
 	var feed Feed
+	var errs []error
 	var doc rssDoc
 	dec := xml.NewDecoder(r)
 	dec.Strict = false
@@ -57,25 +62,28 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		if t, ok := parsePubDate(it.PubDate); ok {
 			feed.Oldest = t
 		}
+		kind, kindErr := parseKind(title)
+		var items []Item
+		var notice, date string
+		var unknown []string
 		body, err := goquery.NewDocumentFromReader(strings.NewReader(it.Description))
 		if err != nil {
-			feed.Skipped = append(feed.Skipped, title)
-			continue
+			// The title may still be worth a notice.
+			errs = append(errs, fmt.Errorf("parse rss item %q: %w", title, err))
+		} else {
+			items, notice, unknown = ParseBody(body.Find(".field-name-body"))
+			date = contentDate(body.Find(".field-name-field-data"))
 		}
-		items, notice, unknown := ParseBody(body.Find(".field-name-body"))
-		// Is it a menu? By its title or by its sections: two, since a news
-		// post may have a bold "Bebida". A text without a day to put it on is
-		// not. The other posts are notices, some also the note of a meal
-		// ("Jantar suspenso de 22 a 30/12/26").
-		kind, err := parseKind(title)
-		date := contentDate(body.Find(".field-name-field-data"))
+		// A notice may also be the note of a meal: "Jantar suspenso de 22 a
+		// 30/12/26".
 		dated := date != "" || titleDate.MatchString(title)
-		isMenu := menuTitleRe.MatchString(foldKey(title)) && (notice == "" || err == nil && dated) ||
-			sections(items) > 1 && (err == nil || dated)
-		if n, ok := newNotice(title, it.Link, it.PubDate); ok && !isMenu {
+		if n, ok := newNotice(title, it.Link, it.PubDate); ok && !isMenuPost(title, kindErr == nil, dated, items, notice) {
 			feed.Notices = append(feed.Notices, n)
 		}
 		if err != nil {
+			continue
+		}
+		if kindErr != nil {
 			feed.Skipped = append(feed.Skipped, title)
 			continue
 		}
@@ -92,7 +100,7 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		}
 		feed.Menus = append(feed.Menus, Menu{Date: date, Kind: kind, Items: items, Notice: notice, Unknown: unknown})
 	}
-	return feed, nil
+	return feed, errors.Join(errs...)
 }
 
 // sections counts the known sections items come from.

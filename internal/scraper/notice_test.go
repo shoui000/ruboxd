@@ -81,7 +81,8 @@ func TestParseRSSMealNotice(t *testing.T) {
 		item("Almoço (Goiabeiras e Maruipe) 21-12-26", "") +
 		item("Almoço (Goiabeiras e Maruipe) - 21/12/26 - Retificado", "") +
 		item("Almoço especial de Natal (Goiabeiras e Maruipe) - 17/12/26", "") +
-		item("Muito fundo", strings.Repeat("<div>", 600)) +
+		item("Almoço de Natal", "") +
+		item("Almoço (Goiabeiras e Maruipe) - 21/12/26 (Retificação)", "") +
 		item("Recesso (Goiabeiras) - 22/12/26", "") +
 		item("Jantar especial suspenso", "") +
 		item("Almoço (Goiabeiras/Maruípe) - 21/12/26 - Alterado", "") +
@@ -103,7 +104,7 @@ func TestParseRSSMealNotice(t *testing.T) {
 	}
 	want := []string{"Jantar suspenso durante o recesso", "Jantar suspenso de 22/12/26 a 30/12/26", "Jantar suspenso em todos os RUs, exceto Maruípe",
 		"Jantar suspenso de 22 a 30/12/26", "Desjejum: novo horário a partir de 04/01/27", "Recesso", "Recesso",
-		"Jantar (Goiabeiras e Maruípe)", "Funcionamento do RU em 30/11/26", "Almoço: novo valor",
+		"Jantar (Goiabeiras e Maruípe)", "Funcionamento do RU em 30/11/26", "Almoço: novo valor", "Almoço de Natal",
 		"Recesso (Goiabeiras) - 22/12/26", "Jantar especial suspenso", "Recesso (Goiabeiras e Maruípe)", "Desjejum (novo horário)", "Mudanças no atendimento"}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("notices (-want +got):\n%s", diff)
@@ -114,6 +115,24 @@ func TestParseRSSMealNotice(t *testing.T) {
 	}
 	if diff := cmp.Diff([]string{"2026-12-22", "2027-01-04", "2026-12-23"}, dates); diff != "" {
 		t.Errorf("meals with a note (-want +got):\n%s", diff)
+	}
+}
+
+// One item that cannot be parsed is reported and does not block the others.
+func TestParseRSSBadItem(t *testing.T) {
+	deep := strings.Repeat("<div>", 600)
+	xml := strings.ReplaceAll(rssItem("Recesso", deep)+rssItem("Almoço (Goiabeiras) - 21/12/26", deep), "<description>",
+		"<link>https://ru.ufes.br/conteudo/x</link><pubDate>Mon, 21 Dec 2026 14:42:03 +0000</pubDate><description>") +
+		rssItem("Jantar - 21/12/26", "<p><strong>Suco</strong></p><p>Caju</p>")
+	feed, err := ParseRSS(strings.NewReader("<rss><channel>" + xml + "</channel></rss>"))
+	if err == nil || !strings.Contains(err.Error(), "Almoço (Goiabeiras)") {
+		t.Errorf("err = %v, want the lunch reported", err)
+	}
+	if len(feed.Menus) != 1 || feed.Menus[0].Kind != Jantar {
+		t.Errorf("menus = %+v, want the dinner", feed.Menus)
+	}
+	if len(feed.Notices) != 1 || feed.Notices[0].Title != "Recesso" {
+		t.Errorf("notices = %+v, want the recess", feed.Notices)
 	}
 }
 
@@ -160,6 +179,9 @@ func TestNewNotice(t *testing.T) {
 		{"every RU, others open", "RUs fecham em 23/12; RUs de Alegre e São Mateus funcionam normalmente", link, date, true, "2027-01-20"},
 		{"every RU, other in apposition", "Todos os RUs, Alegre inclusive, fecham", link, date, true, "2027-01-20"},
 		{"other RUs after a colon", "RUs: Alegre e São Mateus fecham", link, date, false, ""},
+		{"other RUs by region, with commas", "RUs do interior, Alegre e São Mateus, fecham", link, date, false, ""},
+		{"other campus with another as the exception", "RU de Alegre fecha, exceto São Mateus", link, date, false, ""},
+		{"alegre as a plain word", "Um Natal mais alegre no RU", link, date, true, "2027-01-20"},
 		{"other RUs by region", "RUs do sul (Alegre e Jerônimo Monteiro) fecham", link, date, false, ""},
 		{"other RUs, plural", "RUs de Alegre e São Mateus fecham, incluindo Jerônimo Monteiro", link, date, false, ""},
 		{"other RU, inclusive", "RU de São Mateus fecha, inclusive Alegre", link, date, false, ""},

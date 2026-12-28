@@ -101,18 +101,15 @@ func (im *Importer) RunFull(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// fetchRSS reads the feed and syncs its notices. If that fails, the menus of
-// the feed are imported all the same.
+// fetchRSS reads the feed and syncs its notices. The menus that could be read
+// are imported also when there is an error.
 func (im *Importer) fetchRSS(ctx context.Context) ([]scraper.Menu, []string, error) {
 	feed, err := im.fetch.RSS(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	err = notices.Sync(ctx, im.conn, feed, im.clock.Now())
+	syncErr := notices.Sync(ctx, im.conn, feed, im.clock.Now())
 	if ctx.Err() != nil {
-		err = nil // a shutdown: importOne reports it, and the next run syncs again
+		syncErr = nil // a shutdown: importOne reports it, and the next run syncs again
 	}
-	return feed.Menus, feed.Skipped, err
+	return feed.Menus, feed.Skipped, errors.Join(err, syncErr)
 }
 
 // RunToday imports today's day page.
