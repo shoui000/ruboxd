@@ -36,6 +36,13 @@ func TestHasAnimal(t *testing.T) {
 		"contém leite em pó de coco":          false,
 		"contém ovo vegano":                   false,
 		"Caju":                                false,
+		"não contém glúten, possui lactose":   true,
+		"não contém glúten, mas tem leite":    true,
+		"não há lactose":                      false,
+		"0% lactose":                          false,
+		"contém ovos veganos":                 false,
+		"contém gelatina vegetal":             false,
+		"contém derivados lácteos":            true,
 	} {
 		if got := hasAnimal(tag); got != want {
 			t.Errorf("hasAnimal(%q) = %v, want %v", tag, got, want)
@@ -101,6 +108,11 @@ func TestParseDish(t *testing.T) {
 		{"Bolo (contém glúten e leite)***", Dish{Name: "Bolo", Key: "bolo", Tags: []string{"contém glúten e leite"}, NotVegan: true}},
 		{"Purê (contém glúten / ovo)***", Dish{Name: "Purê (ovo)", Key: "pure (ovo)", Tags: []string{"contém glúten"}, NotVegan: true}},
 		{"Omelete (vegano, contém ovo)", Dish{Name: "Omelete", Key: "omelete", Tags: []string{"contém ovo"}, NotVegan: true}},
+		{"Purê (contém lactose e vegano)", Dish{Name: "Purê", Key: NormKey("Purê"), Tags: []string{"contém lactose"}, NotVegan: true}},
+		{"Purê (não vegano / contém lactose)", Dish{Name: "Purê", Key: NormKey("Purê"), Tags: []string{"não vegano", "contém lactose"}}},
+		{"Strogonoff (com frango vegano)***", Dish{Name: "Strogonoff", Key: NormKey("Strogonoff"), Tags: []string{"com frango vegano", "vegano"}}},
+		{"Purê (contém lactose***", Dish{Name: "Purê (contém lactose", Key: NormKey("Purê (contém lactose"), NotVegan: true}},
+		{"Purê - contém lactose***", Dish{Name: "Purê - contém lactose", Key: NormKey("Purê - contém lactose"), NotVegan: true}},
 		{"Quibe (contém glúten / não contém lactose)***", Dish{Name: "Quibe", Key: "quibe", Tags: []string{"contém glúten", "não contém lactose", "vegano"}}},
 		{"Quibe (pode conter lactose)***", Dish{Name: "Quibe", Key: "quibe", Tags: []string{"pode conter lactose", "vegano"}}},
 		{"Lasanha (contém lactose)****", Dish{Name: "Lasanha", Key: "lasanha", Tags: []string{"contém lactose", "vegetariano"}}},

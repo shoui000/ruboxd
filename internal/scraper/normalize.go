@@ -98,14 +98,19 @@ func parseDish(raw string, marks map[int]string) (d Dish, ok bool) {
 	return d, d.Key != ""
 }
 
+const animalWords = `(?:lactose|leites?|lacte[oa]s?|laticinios?|caseina|nata|ovos?|queijos?|requeijao|iogurtes?|manteiga|mel|gelatinas?|carnes?|frangos?|peixes?|atum|camar(?:ao|oes)|frutos do mar|presunto|bacon|calabresa|linguicas?|salsichas?)`
+
 var (
-	// clauseRe finds where each statement of a folded parenthesis starts:
-	// "contém glúten e não contém lactose" has two.
-	clauseRe = regexp.MustCompile(`\b(?:(?:nao|podem?|podendo) (?:contem|conter|possui|tem)|contem|com|sem|zero|livre de|isent[ao] de)\b`)
-	animalRe = regexp.MustCompile(`\b(?:lactose|leite|laticinios?|caseina|ovos?|queijos?|requeijao|iogurte|manteiga|mel|gelatina|carnes?|frango|peixes?|atum|camar(?:ao|oes)|presunto|bacon|calabresa|linguica)\b`)
+	// clauseRe finds where each statement of a folded text starts: "contém
+	// glúten e não contém lactose" has two.
+	clauseRe = regexp.MustCompile(`\b(?:(?:nao|podem?|podendo) \w+|contem|possui|tem|leva|inclui|com|sem|zero|livre de|isent[ao] de)\b|\b0 ?%`)
+	// positives are the statements of clauseRe that say what a dish has.
+	positives = []string{"contem", "possui", "tem", "leva", "inclui", "com"}
+	animalRe  = regexp.MustCompile(`\b` + animalWords + `\b`)
 	// notAnimalRe matches what only sounds like it, and traces.
-	notAnimalRe = regexp.MustCompile(`\btracos de .*|\b(?:leite|ovo|queijo|requeijao|iogurte|manteiga|mel|carne)(?: em po| condensado)? (?:vegetal|vegan[ao]|de (?:coco|soja|aveia|arroz|amendoas?|amendoim|castanhas?|cacau|gergelim|inhame|jaca|cana))\b`)
-	veganWordRe = regexp.MustCompile(`(?i)\bvegan[ao]\b(?:\s*,|\s+e\b)?`)
+	notAnimalRe = regexp.MustCompile(`\btracos de .*|\b` + animalWords + `(?: em po| condensado)? (?:vegeta(?:l|is)|vegan[ao]s?|de (?:coco|soja|aveia|arroz|amendoas?|amendoim|castanhas?|cacau|gergelim|inhame|jaca|cana))\b`)
+	containsRe  = regexp.MustCompile(`\b(?:nao )?contem\b.*`)
+	statementRe = regexp.MustCompile(`\s*[,;]\s*|\s+(?:-|–|e|ou)\s+`)
 )
 
 // hasAnimal reports whether the text of a parenthesis says that the dish has
@@ -121,8 +126,7 @@ func hasAnimal(text string) bool {
 		if has(at[0]) {
 			return true
 		}
-		word := key[at[0]:at[1]]
-		positive, start = word == "contem" || word == "com", at[1]
+		positive, start = slices.Contains(positives, key[at[0]:at[1]]), at[1]
 	}
 	return has(len(key))
 }
@@ -132,17 +136,21 @@ func hasAnimal(text string) bool {
 // and there is no telling which one is wrong: a wrong "vegano" is worse than a
 // missing one.
 func dropFalseVegan(raw string, tags []string) (kept []string, dropped bool) {
-	if !slices.ContainsFunc(parenRe.FindAllString(raw, -1), hasAnimal) {
+	// A "contém lactose" may also be out of a (closed) parenthesis.
+	loose := containsRe.FindString(foldKey(parenRe.ReplaceAllString(raw, " ")))
+	if !slices.ContainsFunc(append(parenRe.FindAllString(raw, -1), loose), hasAnimal) {
 		return tags, false
 	}
+	isVegan := func(s string) bool { return canonicalTags[NormKey(s)] == tagVegan }
 	for _, t := range tags {
-		if veganWordRe.MatchString(t) && !strings.Contains(foldKey(t), "opcao") {
+		// "vegano, contém ovo" is one tag with two statements.
+		if all := statementRe.Split(t, -1); slices.ContainsFunc(all, isVegan) {
 			dropped = true
-			if t = strings.Trim(cleanSpace(veganWordRe.ReplaceAllString(t, "")), " ,"); t == "" {
-				continue
-			}
+			t = strings.Join(slices.DeleteFunc(all, isVegan), ", ")
 		}
-		kept = append(kept, t)
+		if t != "" {
+			kept = append(kept, t)
+		}
 	}
 	return kept, dropped
 }
