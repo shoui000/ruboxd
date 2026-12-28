@@ -113,8 +113,10 @@ var (
 	// notJustNameRe finds, before a campus, more than the name of a dish:
 	// "não disponível em Maruípe", "só em Goiabeiras", "Melancia, em …".
 	notJustNameRe = regexp.MustCompile(`(?i)(?:^|\s)(?:exceto|menos|salvo|fora|falta|n[ãa]o|indispon[ií]vel)(?:\s|$)|(?:\s(?:s[óo]|somente|apenas|servid[ao]s?|dispon[ií]vel)|[\s,;:|/–-])$`)
-	// manyDishesRe finds what may join two dishes.
-	manyDishesRe = regexp.MustCompile(`(?i)[,;|/–]|\s-|-\s|\s(?:e|ou)\s`)
+	// A dish is dropped as only for Maruípe when it is surely one dish: plain
+	// words, with tags only at the end, and none of joinRe.
+	oneDishRe = regexp.MustCompile(`^[\p{L}\s]+(?:\([^()]*\)\s*)*\**\s*$`)
+	joinRe    = regexp.MustCompile(`(?i)\s(?:e|ou|mais|por|pel[ao]|lugar|vez)\s`)
 )
 
 // goiabeirasDishes returns the dishes of a menu line that are served in
@@ -140,7 +142,7 @@ func goiabeirasDishes(line string) []string {
 		here := slices.ContainsFunc(m[2:6], isGoiabeiras)
 		switch {
 		case name == "", campusNameRe.MatchString(m[1] + m[6]), notJustNameRe.MatchString(name),
-			!here && manyDishesRe.MatchString(name): // "Caju ou Abacaxi (Maruípe)": is Caju served here?
+			!here && (!oneDishRe.MatchString(m[1]) || joinRe.MatchString(name)): // "Caju ou Abacaxi (Maruípe)": is Caju served here?
 			return []string{line}
 		case here:
 			out = append(out, m[1]+m[6])
