@@ -374,8 +374,13 @@ var sectionOrder = [][]string{
 // ("Fruta" as a dessert), so the line must be between two dishes and be just
 // the name of a section that the meal does not have, in its usual place among
 // the ones it has. "Suco" is never marked: it is a common dish of "Bebida".
+//
+// The lines come from splitLegend: just this menu, without its footnotes.
 func boldTitles(lines []bodyLine) {
 	component := func(l bodyLine) string {
+		if !l.bold && strings.ContainsAny(l.text, "*(") {
+			return "" // a dish: "Fruta (não contém lactose)"
+		}
 		c, _ := sectionComponent(l.text)
 		return c
 	}
@@ -392,32 +397,37 @@ func boldTitles(lines []bodyLine) {
 			order = o
 		}
 	}
-	isDish := func(l bodyLine) bool {
+	// skip tells the lines that ParseBody drops: blank or only for the other
+	// campus.
+	skip := func(l bodyLine) bool {
 		m := campusRe.FindStringSubmatch(l.text)
-		elsewhere := m != nil && !isGoiabeiras(m[1]) && !isGoiabeiras(m[2])
-		return l.text != "" && !l.bold && !strings.HasPrefix(l.text, "*") && !elsewhere
+		return l.blank || m != nil && !isGoiabeiras(m[1]) && !isGoiabeiras(m[2])
 	}
 
-	current := -1     // place in order of the section being read
-	var prev bodyLine // the last line that is not blank
+	current := -1      // place in order of the section being read
+	afterDish := false // whether the last line was a dish
 	for i, l := range lines {
-		if l.blank {
+		if skip(l) {
 			continue
 		}
 		c := component(l)
 		place := slices.Index(order, c)
 		if l.bold {
-			current = place
-		} else if c != "suco" && current >= 0 && place > current && !slices.Contains(seen, c) &&
-			isDish(prev) && i+1 < len(lines) && isDish(lines[i+1]) && component(lines[i+1]) == "" {
-			next := slices.IndexFunc(lines[i+1:], func(n bodyLine) bool { return n.bold })
-			if next < 0 || slices.Index(order, component(lines[i+1+next])) > place {
-				lines[i].bold = true
-				seen = append(seen, c)
-				current = place
-			}
+			current, afterDish = place, false
+			continue
 		}
-		prev = lines[i]
+		rest := lines[i+1:]
+		dish := slices.IndexFunc(rest, func(n bodyLine) bool { return !skip(n) })
+		title := slices.IndexFunc(rest, func(n bodyLine) bool { return n.bold && component(n) != "" })
+		if afterDish && c != "suco" && current >= 0 && place > current && !slices.Contains(seen, c) &&
+			dish >= 0 && !rest[dish].bold && component(rest[dish]) == "" &&
+			(title < 0 || slices.Index(order, component(rest[title])) > place) {
+			lines[i].bold = true
+			seen = append(seen, c)
+			current, afterDish = place, false
+			continue
+		}
+		afterDish = true
 	}
 }
 
@@ -450,8 +460,8 @@ func ParseBody(sel *goquery.Selection) (items []Item, notice string, unknown []s
 		return nil, strings.Join(notes, "\n"), nil
 	}
 
-	boldTitles(lines)
 	lines, legend := splitLegend(lines)
+	boldTitles(lines)
 	marks := readMarks(legend)
 	var component, title string
 	seenSection := false

@@ -359,6 +359,36 @@ func TestParseBody(t *testing.T) {
 			wantItems: []Item{item("prato_principal", "Frango"), item("opcao", "Ovo"), item("opcao", "Salada"), item("opcao", "Quibe"), item("suco", "Uva")},
 		},
 		{
+			name:      "a title without bold before a blank paragraph",
+			html:      "<p><strong>Pão</strong></p><p>Pão Francês</p><p>Complemento</p><p> </p><p>Margarina</p><p><strong>Bebida</strong></p><p>Café</p>",
+			wantItems: []Item{item("pao", "Pão Francês"), item("complemento", "Margarina"), item("bebida", "Café")},
+		},
+		{
+			name:      "a title without bold between lines for the other campus",
+			html:      "<p><strong>Guarnição</strong></p><p>Farofa</p><p>Maruípe: Purê</p><p>Sobremesa</p><p>Maruípe: Cocada</p><p>Goiabeiras: Melancia</p>",
+			wantItems: []Item{item("guarnicao", "Farofa"), item("sobremesa", "Melancia")},
+		},
+		{
+			name:      "a title without bold after the note of a dish",
+			html:      "<p><strong>Opção</strong></p><p>Tutu****</p><p>**** Será ofertada opção vegetariana da preparação.</p><p>Guarnição</p><p>***Farofa</p><p><strong>Suco</strong></p><p>Caju</p><p> </p><p>*** Preparação vegana.</p>",
+			wantItems: []Item{item("opcao", "Tutu (tem opção vegetariana)"), item("guarnicao", "Farofa (vegano)"), item("suco", "Caju")},
+		},
+		{
+			name:      "a title without bold before a bold legend",
+			html:      "<p><strong>Guarnição</strong></p><p>Farofa</p><p>Sobremesa</p><p>Laranja</p><p> </p><p><strong>*** Preparação vegana.</strong></p>",
+			wantItems: []Item{item("guarnicao", "Farofa"), item("sobremesa", "Laranja")},
+		},
+		{
+			name:      "a title without bold, with a second menu after the legend",
+			html:      "<p><strong>Salada</strong></p><p>Alface</p><p>Guarnição</p><p>Farofa</p><p> </p><p>*** Preparação vegana.</p><p><strong>Salada</strong></p><p>Couve</p><p><strong>Guarnição</strong></p><p>Purê</p>",
+			wantItems: []Item{item("salada", "Alface"), item("guarnicao", "Farofa")},
+		},
+		{
+			name:      "a dish named like a section, with tags",
+			html:      "<p><strong>Bebida</strong></p><p>Café</p><p>Fruta (não contém lactose)</p><p>Leite</p>",
+			wantItems: []Item{item("bebida", "Café"), item("bebida", "Fruta (não contém lactose)"), item("bebida", "Leite")},
+		},
+		{
 			name:      "Suco as a drink",
 			html:      "<p><strong>Pão</strong></p><p>Pão Francês</p><p><strong>Bebida</strong></p><p>Café</p><p>Suco</p><p>Leite</p><p><strong>Fruta</strong></p><p>Melancia</p>",
 			wantItems: []Item{item("pao", "Pão Francês"), item("bebida", "Café"), item("bebida", "Suco"), item("bebida", "Leite"), item("fruta", "Melancia")},
