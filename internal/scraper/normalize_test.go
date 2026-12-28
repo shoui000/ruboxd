@@ -8,6 +8,31 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
+func TestHasAnimal(t *testing.T) {
+	for tag, want := range map[string]bool{
+		"contém lactose":                      true,
+		"contém glúten e ovos":                true,
+		"não contém glúten, contém lactose":   true,
+		"com lactose":                         true,
+		"contém leite de vaca":                true,
+		"contém glúten e não contém lactose":  false,
+		"contém glúten, não contém lactose":   false,
+		"contém glúten, sem lactose":          false,
+		"não contém lactose":                  false,
+		"pode conter leite":                   false,
+		"contém traços de leite":              false,
+		"contém leite de coco":                false,
+		"contém manteiga de amendoim":         false,
+		"contém leite de coco e queijo minas": true,
+		"contém glúten":                       false,
+		"vegano":                              false,
+	} {
+		if got := hasAnimal(tag); got != want {
+			t.Errorf("hasAnimal(%q) = %v, want %v", tag, got, want)
+		}
+	}
+}
+
 func TestParseDish(t *testing.T) {
 	tests := []struct {
 		raw  string
