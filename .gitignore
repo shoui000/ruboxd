@@ -6,10 +6,13 @@
 # Dados da aplicação (banco, fotos enviadas)
 /data/
 *.db
-*.db-shm
-*.db-wal
+*.db-*
+*.db.*
 *.sqlite
 *.sqlite3
+*.tgz
+*.tar.gz
+/backups-ruboxd/
 uploads/
 
 # Build e testes Go

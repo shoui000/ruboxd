@@ -1,0 +1,43 @@
+# O que não vai para o contexto do build ("COPY . ." no Dockerfile). Segue o
+# .gitignore, mais o que o build não usa. O Docker não lê o .gitignore, e aqui
+# um padrão sem "**/" só vale na raiz.
+
+# Segredos e configuração local
+**/.env
+**/.env.*
+.claude
+
+# Dados da aplicação (banco, fotos enviadas) e as cópias de docs/deploy.md
+data
+backups-ruboxd
+**/*.db
+**/*.db-*
+**/*.db.*
+**/*.sqlite
+**/*.sqlite3
+**/*.tgz
+**/*.tar.gz
+**/uploads
+
+# Git e worktrees
+.git
+.github
+.worktrees
+
+# Build e testes Go
+bin
+dist
+ruboxd
+**/*.test
+**/*.out
+**/coverage.*
+
+# Editores e sistema
+.idea
+.vscode
+**/*.swp
+**/.DS_Store
+
+# Só documentação: mudar um texto não invalida o cache do build
+docs
+*.md
