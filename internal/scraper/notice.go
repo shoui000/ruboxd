@@ -24,18 +24,24 @@ const noticeDays = 30
 // maxNoticeTitle bounds a title, in characters: it goes on the Today page.
 const maxNoticeTitle = 200
 
+// otherCampus matches the campuses this app is not for, in folded text.
+const otherCampus = `(?:maruipe|alegre|sao mateus|jeronimo monteiro)\b`
+
 // titleCampus is the campus part of a menu title, folded by foldKey.
 const titleCampus = `\s*[-–]?\s*\(?(?:goiabeiras|maruipe)(?: e (?:goiabeiras|maruipe))?\)?`
 
 var (
-	otherCampusRe = regexp.MustCompile(`\b(maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
-	// allRUsRe matches a title about every RU, or that names a campus only as
-	// the exception ("RUs fecham em 23/12, exceto Alegre").
-	allRUsRe = regexp.MustCompile(`\btod[ao]s [ao]s (\d+ )?(rus|campi|restaurantes|unidades)\b|\b(exceto|menos|salvo|excecao|inclusive|incluindo)( ([ao]s?|d[aeo]s?|n[ao]s?|em|rus?|campus|campi|unidades?|restaurantes?|universitarios?))* (maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
+	otherCampusRe = regexp.MustCompile(`\b` + otherCampus)
+	// Even when it names another campus, a title is about Goiabeiras too if
+	// that campus is the exception ("RUs fecham em 23/12, exceto Alegre") or
+	// if it speaks of the RUs, plural, without saying which.
+	exceptionRe = regexp.MustCompile(`\b(?:(?:exceto|salvo|excecao)\b(?:\W+\w+){0,3}?|menos(?: (?:[ao]s?|d[aeo]s?|n[ao]s?|em|rus?|campus|campi|unidades?|restaurantes?))*)\W+` + otherCampus)
+	everyRURe   = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)\b`)
+	otherRUsRe  = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)(?: universitarios)?(?:\W+(?:d[aeo]s?|n[ao]s?|em|campus|campi))*\W+` + otherCampus)
 	// menuTitleRe matches the title of a menu, with nothing else to say:
 	// "Almoço (Goiabeiras e Maruipe) - 21/12/26". Another first word may be a
 	// mistyped meal, if the campus and the date are there.
-	menuTitleRe = regexp.MustCompile(`^(?:(?:desjejum|almoco|jantar)(?:` + titleCampus + `)?\s*[-–:]?\s*[\d/.]*|\S+` + titleCampus + `\s*[-–:]?\s*\d[\d/.]*)$`)
+	menuTitleRe = regexp.MustCompile(`^(?:(?:desjejum|almoco|jantar)(?: especial[^(\d]*)?(?:` + titleCampus + `)?\s*[-–:]?\s*[\d/.-]*(?:\s*[-–(]?\s*(?:retificad|corrigid|atualizad)[ao]\)?)?|\S+` + titleCampus + `\s*[-–:]?\s*\d[\d/.]*)$`)
 )
 
 // newNotice builds the notice of an RSS item. ok is false for a post about
@@ -44,7 +50,7 @@ var (
 // site.
 func newNotice(title, link, pubDate string) (n Notice, ok bool) {
 	key := foldKey(title)
-	if key == "" || otherCampusRe.MatchString(key) && !strings.Contains(key, "goiabeiras") && !allRUsRe.MatchString(key) {
+	if key == "" || !aboutGoiabeiras(key) {
 		return Notice{}, false
 	}
 	u, err := url.Parse(strings.TrimSpace(link))
@@ -61,6 +67,12 @@ func newNotice(title, link, pubDate string) (n Notice, ok bool) {
 	}
 	last := published.In(saoPaulo).AddDate(0, 0, noticeDays).Format(time.DateOnly)
 	return Notice{Title: title, URL: u.String(), Published: published, LastDay: last}, true
+}
+
+// aboutGoiabeiras tells whether a folded title may concern Goiabeiras.
+func aboutGoiabeiras(key string) bool {
+	return !otherCampusRe.MatchString(key) || strings.Contains(key, "goiabeiras") ||
+		exceptionRe.MatchString(key) || everyRURe.MatchString(key) && !otherRUsRe.MatchString(key)
 }
 
 // parsePubDate reads an RSS pubDate ("Mon, 21 Dec 2026 14:42:03 +0000").

@@ -75,6 +75,13 @@ func TestParseRSSMealNotice(t *testing.T) {
 		item("Desjejum: novo horário a partir de 04/01/27", "<p>Abre às 7h.</p>") +
 		item("Recesso", "") +
 		item("Recesso", "<p>Voltamos em janeiro.</p>") +
+		item("Jantar (Goiabeiras e Maruípe)", "<p>Não haverá jantar.</p>") +
+		item("Funcionamento do RU em 30/11/26", "<p><strong>Bebida</strong></p><p>Traga seu copo</p>") +
+		item("Almoço: novo valor", "<p><strong>Bebida</strong></p><p>Traga seu copo</p>") +
+		item("Almoço (Goiabeiras e Maruipe) 21-12-26", "") +
+		item("Almoço (Goiabeiras e Maruipe) - 21/12/26 - Retificado", "") +
+		item("Almoço especial de Natal (Goiabeiras e Maruipe) - 17/12/26", "") +
+		item("Muito fundo", strings.Repeat("<div>", 600)) +
 		item("Recesso (Goiabeiras e Maruípe)", "") +
 		item("Desjejum (novo horário)", "<p>Abre às 7h.</p>") +
 		item("Mudanças no atendimento", "<p><strong>Bebida</strong></p><p>Traga seu copo</p>") +
@@ -92,6 +99,7 @@ func TestParseRSSMealNotice(t *testing.T) {
 	}
 	want := []string{"Jantar suspenso durante o recesso", "Jantar suspenso de 22/12/26 a 30/12/26", "Jantar suspenso em todos os RUs, exceto Maruípe",
 		"Jantar suspenso de 22 a 30/12/26", "Desjejum: novo horário a partir de 04/01/27", "Recesso", "Recesso",
+		"Jantar (Goiabeiras e Maruípe)", "Funcionamento do RU em 30/11/26", "Almoço: novo valor",
 		"Recesso (Goiabeiras e Maruípe)", "Desjejum (novo horário)", "Mudanças no atendimento"}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("notices (-want +got):\n%s", diff)
@@ -141,6 +149,12 @@ func TestNewNotice(t *testing.T) {
 		{"exception of a unit", "RUs fecham, com exceção da unidade de Jerônimo Monteiro", link, date, true, "2027-01-20"},
 		{"every unit", "Todas as unidades fecham em 23/12, inclusive Alegre", link, date, true, "2027-01-20"},
 		{"every RU, counted", "Todos os 5 RUs fecham, de Alegre a São Mateus", link, date, true, "2027-01-20"},
+		{"exception with a campus code", "RUs fecham em 23/12, exceto CEUNES (São Mateus)", link, date, true, "2027-01-20"},
+		{"exception in parentheses", "RUs fecham em 23/12 (exceto: Alegre)", link, date, true, "2027-01-20"},
+		{"every RU but one, in another clause", "RUs fecham em 23/12; Alegre funciona normalmente", link, date, true, "2027-01-20"},
+		{"other RUs, plural", "RUs de Alegre e São Mateus fecham, incluindo Jerônimo Monteiro", link, date, false, ""},
+		{"other RU, inclusive", "RU de São Mateus fecha, inclusive Alegre", link, date, false, ""},
+		{"every restaurant of another campus", "Todos os Restaurantes Universitários de Alegre fecham", link, date, false, ""},
 		{"other campus with an exception", "RU de Alegre fecha em janeiro, exceto aos sábados", link, date, false, ""},
 		{"other campus with fewer seats", "RU de Maruípe com menos lugares", link, date, false, ""},
 		{"every RU", "Todos os RUs, de Goiabeiras a Alegre, fecham", link, date, true, "2027-01-20"},

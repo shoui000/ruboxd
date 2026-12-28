@@ -59,16 +59,19 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		}
 		body, err := goquery.NewDocumentFromReader(strings.NewReader(it.Description))
 		if err != nil {
-			return Feed{}, fmt.Errorf("parse rss item %q: %w", title, err)
+			feed.Skipped = append(feed.Skipped, title)
+			continue
 		}
 		items, notice, unknown := ParseBody(body.Find(".field-name-body"))
-		// Is it a menu? By its title, or by its dishes, unless the title is
-		// neither a meal nor dated: a news post may have a bold "Bebidas". The
-		// other posts are notices, some also the note of a meal ("Jantar
-		// suspenso de 22 a 30/12/26").
+		// Is it a menu? By its title or by its sections: two, since a news
+		// post may have a bold "Bebida". A text without a day to put it on is
+		// not. The other posts are notices, some also the note of a meal
+		// ("Jantar suspenso de 22 a 30/12/26").
 		kind, err := parseKind(title)
-		isMenu := menuTitleRe.MatchString(foldKey(title)) && (err == nil || notice == "") ||
-			len(items) > 0 && (err == nil || titleDate.MatchString(title))
+		date := contentDate(body.Find(".field-name-field-data"))
+		dated := date != "" || titleDate.MatchString(title)
+		isMenu := menuTitleRe.MatchString(foldKey(title)) && (notice == "" || err == nil && dated) ||
+			sections(items) > 1 && (err == nil || dated)
 		if n, ok := newNotice(title, it.Link, it.PubDate); ok && !isMenu {
 			feed.Notices = append(feed.Notices, n)
 		}
@@ -77,7 +80,6 @@ func ParseRSS(r io.Reader) (Feed, error) {
 			continue
 		}
 		// The machine-readable date wins over the title text.
-		date := contentDate(body.Find(".field-name-field-data"))
 		if date == "" {
 			if _, date, err = ParseTitle(title); err != nil {
 				feed.Skipped = append(feed.Skipped, title)
@@ -91,4 +93,15 @@ func ParseRSS(r io.Reader) (Feed, error) {
 		feed.Menus = append(feed.Menus, Menu{Date: date, Kind: kind, Items: items, Notice: notice, Unknown: unknown})
 	}
 	return feed, nil
+}
+
+// sections counts the known sections items come from.
+func sections(items []Item) int {
+	seen := map[string]bool{}
+	for _, it := range items {
+		if it.Component != "outro" {
+			seen[it.Component] = true
+		}
+	}
+	return len(seen)
 }
