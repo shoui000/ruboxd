@@ -231,6 +231,9 @@ func TestLegendMarks(t *testing.T) {
 		{"** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).", ""},
 		{"***Torta Vegana de Legumes", ""}, // a dish
 		{"***Opção Vegana", ""},
+		{"***Vegano", "3 vegano"},
+		{"*** Preparação vegana (sem ingredientes de origem animal).", "3 vegano"},
+		{"*** Preparação vegana, sem leite e ovos.", "3 vegano"},
 		{"**** Preparação vegana pode ser solicitada no balcão.", ""},
 		{"**** Será ofertado molho vegano.", ""},
 		{"*** Preparação com carne. Molho vegano disponível.", ""},
@@ -339,6 +342,41 @@ func TestParseBody(t *testing.T) {
 				{Component: "opcao", Dish: Dish{Name: "Prato Vegetariano", Key: "prato vegetariano", Unknown: []string{"***"}}},
 				{Component: "suco", Dish: Dish{Name: "Caju", Key: "caju", Unknown: []string{"***"}}},
 			},
+		},
+		{
+			name:      "a note after a blank paragraph does not cut the menu",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p> </p><p>***Preparação vegana.</p><p><strong>Suco</strong></p><p>Caju</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}, item("suco", "Caju")},
+		},
+		{
+			name:      "dishes after a note are kept with a blank paragraph before",
+			html:      "<p><strong>Salada</strong></p><p>Alface</p><p> </p><p><strong>Guarnição</strong></p><p>Tutu****</p><p>****Será ofertada opção vegetariana da preparação.</p><p>Farofa</p>",
+			wantItems: []Item{item("salada", "Alface"), {Component: "guarnicao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"tem opção vegetariana"}}}, item("guarnicao", "Farofa")},
+		},
+		{
+			name:      "a second menu that starts with a new section changes nothing",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p>*** Preparação vegana.</p><p><strong>Salada</strong></p><p>Alface</p><p><strong>Opção</strong></p><p>Lasanha</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}},
+		},
+		{
+			name:      "a bold legend",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p> </p><p><strong>*** Preparação vegana.</strong></p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}},
+		},
+		{
+			name:      "a legend above the menu",
+			html:      "<p>*** Preparação vegana.</p><p><strong>Opção</strong></p><p>Tutu***</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}},
+		},
+		{
+			name:      "a short legend without a blank paragraph",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p>Arroz****</p><p>*** Vegano</p><p>**** Vegetariano</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}, {Component: "opcao", Dish: Dish{Name: "Arroz", Key: "arroz", Tags: []string{"vegetariano"}}}},
+		},
+		{
+			name:      "a short legend without a space",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p>Arroz****</p><p> </p><p>***Vegano</p><p>****Vegetariano</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}, {Component: "opcao", Dish: Dish{Name: "Arroz", Key: "arroz", Tags: []string{"vegetariano"}}}},
 		},
 		{
 			name: "a note under its dish does not cut the menu",
