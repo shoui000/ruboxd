@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // meal dates are in America/Sao_Paulo on any host
@@ -106,7 +105,7 @@ var campusRe = regexp.MustCompile(`(?i)^(goiabeiras|maru[ií]pe)(?:\s+e\s+(goiab
 // ("* Cardápio sujeito a alterações."); otherwise "* Lasanha" is a dish.
 var (
 	footnoteRe = regexp.MustCompile(`^\*+\s`)
-	legendRe   = regexp.MustCompile(`(?i)^\*+\s*(o\s+)?(card[aá]pio|informamos|prepara[cç][aã]o|todas\s+as)`)
+	legendRe   = regexp.MustCompile(`(?i)^\*+\s*(o\s+)?(card[aá]pio|informamos|prepara[cç](?:[aã]o|[oõ]es)|todas\s+as)`)
 )
 
 var (
@@ -120,6 +119,11 @@ var (
 	// legendRemarkRe a remark that says nothing about the diet, to the end.
 	legendNotRe    = regexp.MustCompile(`\bnao\b|\bsem (?:opc|cuba|vers|prepar)`)
 	legendRemarkRe = regexp.MustCompile(`[ (,]+(?:sem|nao contem|contem|podem? conter|podendo conter) .*$`)
+	// legendDenyRe matches an option that is not served, legendMeatRe and
+	// legendAnimalRe a remark that contradicts the diet (or only "vegan").
+	legendDenyRe   = regexp.MustCompile(`\b(?:retirad|removid|substitu|cancelad|suspens)`)
+	legendMeatRe   = regexp.MustCompile(`\bcontem\b.*\b(?:carnes?|frango|peixe|bacon|calabresa|linguica|presunto)\b`)
+	legendAnimalRe = regexp.MustCompile(`\bcontem\b.*\b(?:leite|lactose|queijos?|manteiga|ovos?|mel)\b`)
 	// legendDietRe matches a legend with the diet alone: "***Vegano".
 	legendDietRe = regexp.MustCompile(`(?i)^\*+\s*(?:vegan|vegetarian)[ao]s?[.;]?$`)
 	// legendOfferRe matches an option note, also without the space.
@@ -164,6 +168,11 @@ func legendTag(text string) string {
 	if strings.Contains(key, "sem ") && legendNotRe.MatchString(key) {
 		return "" // before the remarks go, "sem opção vegana" among them
 	}
+	remarks := strings.ReplaceAll(key, "nao contem", "")
+	if legendDenyRe.MatchString(key) || legendMeatRe.MatchString(remarks) ||
+		strings.Contains(key, "vegan") && legendAnimalRe.MatchString(remarks) {
+		return ""
+	}
 	key = legendRemarkRe.ReplaceAllString(key, "")
 	if tag := dietTag(key); tag != "" {
 		return tag
@@ -200,12 +209,16 @@ func dietTag(key string) string {
 	return ""
 }
 
+// gluedRe matches a marker without a space after it.
+var gluedRe = regexp.MustCompile(`^(\*+)([^*\s])`)
+
 // readMarks collects the markers explained in the lines of a meal. One
 // explained in two different ways is left out.
 func readMarks(lines []bodyLine) map[int]string {
 	marks, conflict := map[int]string{}, map[int]bool{}
 	for _, l := range lines {
-		for _, m := range legendMarks(l.text) {
+		// These lines are known to be the legend, with a space or not.
+		for _, m := range legendMarks(gluedRe.ReplaceAllString(l.text, "$1 $2")) {
 			if old, ok := marks[m.n]; ok && old != m.tag {
 				conflict[m.n] = true
 			}
@@ -248,14 +261,14 @@ func splitLegend(lines []bodyLine) (menu, legend []bodyLine) {
 		}
 		known := legendRe.MatchString(l.text)
 		if len(marks) > 0 {
-			more, goesOn := menuGoesOn(lines[i+1:], seen)
-			if isLegendText(l.text) || hasMarker(lines[i-1:i], marks) || !more && hasMarker(menu, marks) {
+			_, goesOn := menuGoesOn(lines[i+1:], seen)
+			if isLegendText(l.text) {
 				// An option note right under its dish never closes the menu.
 				if goesOn || !known && !lines[i-1].blank {
 					legend = append(legend, l)
 					continue
 				}
-			} else if goesOn || !sawBlank {
+			} else if goesOn || !lines[i-1].blank {
 				menu = append(menu, l) // a dish: "*** Prato Vegetariano"
 				continue
 			}
@@ -270,24 +283,6 @@ func splitLegend(lines []bodyLine) (menu, legend []bodyLine) {
 		return menu, append(legend, lines[i:end]...)
 	}
 	return menu, legend
-}
-
-// markerRe finds the asterisks of a line.
-var markerRe = regexp.MustCompile(`\*+`)
-
-// hasMarker reports whether a dish in lines has one of the markers.
-func hasMarker(lines []bodyLine, marks []legendMark) bool {
-	for _, l := range lines {
-		if l.bold {
-			continue
-		}
-		for _, run := range markerRe.FindAllString(l.text, -1) {
-			if slices.ContainsFunc(marks, func(m legendMark) bool { return m.n == len(run) }) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // menuGoesOn reports whether there are more known sections in lines, and

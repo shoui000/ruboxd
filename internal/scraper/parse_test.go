@@ -232,6 +232,13 @@ func TestLegendMarks(t *testing.T) {
 		{"***Torta Vegana de Legumes", ""}, // a dish
 		{"***Opção Vegana", ""},
 		{"***Vegano", "3 vegano"},
+		{"*** Preparação vegana, contém leite.", ""},
+		{"*** Preparação vegana. Contém ovo.", ""},
+		{"*** Preparação vegetariana, contém leite.", "3 vegetariano"},
+		{"*** Preparação vegetariana, contém bacon.", ""},
+		{"*** Preparação vegana, não contém leite.", "3 vegano"},
+		{"**** Será retirada a opção vegetariana", ""},
+		{"**** Haverá substituição da opção vegetariana por ovo", ""},
 		{"*** Preparação vegana. Cardápio sujeito a alterações.", "3 vegano"},
 		{"*** Preparação vegana. Não é vegetariana.", ""},
 		{"*** Preparação vegana (sem ingredientes de origem animal).", "3 vegano"},
@@ -386,9 +393,20 @@ func TestParseBody(t *testing.T) {
 			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"tem opção vegetariana"}}}, item("guarnicao", "Farofa"), item("opcao", "Lasanha"), item("suco", "Caju")},
 		},
 		{
-			name:      "a legend of generic names without a blank paragraph",
-			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p>Arroz****</p><p>*** Prato vegano</p><p>**** Prato vegetariano</p>",
-			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}, {Component: "opcao", Dish: Dish{Name: "Arroz", Key: "arroz", Tags: []string{"vegetariano"}}}},
+			name: "a generic dish does not explain the marker of the one above",
+			html: "<p><strong>Opção</strong></p><p>Tutu***</p><p>*** Prato Vegetariano</p>",
+			wantItems: []Item{
+				{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Unknown: []string{"***"}}},
+				{Component: "opcao", Dish: Dish{Name: "Prato Vegetariano", Key: "prato vegetariano", Unknown: []string{"***"}}},
+			},
+		},
+		{
+			name: "a legend in the plural and without spaces",
+			html: "<p><strong>Opção</strong></p><p>Tutu***</p><p>Arroz****</p><p> </p><p>***Preparações veganas</p><p>****Opção vegetariana</p>",
+			wantItems: []Item{
+				{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}},
+				{Component: "opcao", Dish: Dish{Name: "Arroz", Key: "arroz", Tags: []string{"tem opção vegetariana"}}},
+			},
 		},
 		{
 			name: "a note under its dish does not cut the menu",
