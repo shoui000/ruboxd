@@ -48,17 +48,24 @@ func ParseTimeOfDay(s string) (TimeOfDay, error) {
 	return TimeOfDay(hh*60 + mm), nil
 }
 
-// String formats t as "HH:MM", as the UI shows it ("abre às 10:30").
+// String formats t as "HH:MM", as the UI shows it ("abre às 11:00").
 func (t TimeOfDay) String() string { return fmt.Sprintf("%02d:%02d", int(t)/60, int(t)%60) }
 
-// Schedule holds the opening time of each meal, in Kinds order.
+// saturdayLunch is when lunch opens on Saturdays, later than on weekdays
+// (https://ru.ufes.br/horarios-de-funcionamento).
+const saturdayLunch TimeOfDay = 11*60 + 30
+
+// Schedule holds the opening time of each meal on weekdays, in Kinds order.
+// On Saturdays lunch opens at saturdayLunch, or at its weekday time if that
+// is later.
 type Schedule struct {
 	opens [3]TimeOfDay
 }
 
-// DefaultSchedule opens breakfast at 06:30, lunch at 10:30 and dinner at 17:00.
+// DefaultSchedule holds the regular hours of the RU of Goiabeiras: breakfast
+// at 06:45, lunch at 11:00 and dinner at 17:15.
 func DefaultSchedule() Schedule {
-	return Schedule{opens: [3]TimeOfDay{6*60 + 30, 10*60 + 30, 17 * 60}}
+	return Schedule{opens: [3]TimeOfDay{6*60 + 45, 11 * 60, 17*60 + 15}}
 }
 
 // ParseSchedule reads "HH:MM,HH:MM,HH:MM" (breakfast, lunch, dinner), as in
@@ -87,10 +94,13 @@ func (s Schedule) String() string {
 	return s.opens[0].String() + "," + s.opens[1].String() + "," + s.opens[2].String()
 }
 
-// OpensAt returns the time of day kind opens.
-func (s Schedule) OpensAt(kind scraper.Kind) (TimeOfDay, error) {
+// opensOn returns the time of day kind opens on a day of the week.
+func (s Schedule) opensOn(day time.Weekday, kind scraper.Kind) (TimeOfDay, error) {
 	for i, k := range Kinds {
 		if k == kind {
+			if day == time.Saturday && kind == scraper.Almoco {
+				return max(s.opens[i], saturdayLunch), nil
+			}
 			return s.opens[i], nil
 		}
 	}
@@ -99,13 +109,13 @@ func (s Schedule) OpensAt(kind scraper.Kind) (TimeOfDay, error) {
 
 // Opens returns the instant kind opens on date (YYYY-MM-DD, local).
 func (s Schedule) Opens(date string, kind scraper.Kind) (time.Time, error) {
-	t, err := s.OpensAt(kind)
-	if err != nil {
-		return time.Time{}, err
-	}
 	d, err := time.ParseInLocation(DateLayout, date, Location)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("invalid meal date %q: %w", date, err)
+	}
+	t, err := s.opensOn(d.Weekday(), kind)
+	if err != nil {
+		return time.Time{}, err
 	}
 	return time.Date(d.Year(), d.Month(), d.Day(), int(t)/60, int(t)%60, 0, 0, Location), nil
 }
@@ -126,8 +136,9 @@ func (s Schedule) Current(now time.Time) scraper.Kind {
 	local := now.In(Location)
 	minutes := TimeOfDay(local.Hour()*60 + local.Minute())
 	cur := Kinds[0]
-	for i, k := range Kinds {
-		if minutes >= s.opens[i] {
+	for _, k := range Kinds {
+		// Kinds are all known, so opensOn cannot fail.
+		if t, err := s.opensOn(local.Weekday(), k); err == nil && minutes >= t {
 			cur = k
 		}
 	}

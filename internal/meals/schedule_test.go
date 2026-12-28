@@ -46,7 +46,7 @@ func TestParseSchedule(t *testing.T) {
 			}
 		})
 	}
-	if got := DefaultSchedule().String(); got != "06:30,10:30,17:00" {
+	if got := DefaultSchedule().String(); got != "06:45,11:00,17:15" {
 		t.Errorf("DefaultSchedule = %s, want the SPEC §4 defaults", got)
 	}
 }
@@ -57,8 +57,8 @@ func TestOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 10:30 in Brasília is 13:30 UTC (no daylight saving since 2019).
-	if want := time.Date(2026, 12, 1, 13, 30, 0, 0, time.UTC); !got.Equal(want) {
+	// 11:00 in Brasília is 14:00 UTC (no daylight saving since 2019).
+	if want := time.Date(2026, 12, 1, 14, 0, 0, 0, time.UTC); !got.Equal(want) {
 		t.Errorf("Opens = %v, want %v", got, want)
 	}
 	if _, err := s.Opens("2026-12-01", "ceia"); err == nil {
@@ -78,14 +78,17 @@ func TestIsOpen(t *testing.T) {
 		kind scraper.Kind
 		want bool
 	}{
-		{"lunch a minute before it opens", sp("2026-12-01", 10, 29), "2026-12-01", scraper.Almoco, false},
-		{"lunch exactly when it opens", sp("2026-12-01", 10, 30), "2026-12-01", scraper.Almoco, true},
-		{"lunch one nanosecond early", sp("2026-12-01", 10, 30).Add(-time.Nanosecond), "2026-12-01", scraper.Almoco, false},
+		{"lunch a minute before it opens", sp("2026-12-01", 10, 59), "2026-12-01", scraper.Almoco, false},
+		{"lunch exactly when it opens", sp("2026-12-01", 11, 0), "2026-12-01", scraper.Almoco, true},
+		{"lunch one nanosecond early", sp("2026-12-01", 11, 0).Add(-time.Nanosecond), "2026-12-01", scraper.Almoco, false},
 		{"dinner never closes", sp("2026-12-01", 23, 59), "2026-12-01", scraper.Jantar, true},
 		{"yesterday's dinner stays open", sp("2026-12-02", 0, 0), "2026-12-01", scraper.Jantar, true},
 		{"tomorrow's breakfast is closed", sp("2026-12-01", 23, 0), "2026-12-02", scraper.Desjejum, false},
-		{"breakfast opens at 06:30", sp("2026-12-01", 6, 30), "2026-12-01", scraper.Desjejum, true},
-		{"dinner closed in the afternoon", sp("2026-12-01", 16, 59), "2026-12-01", scraper.Jantar, false},
+		{"breakfast opens at 06:45", sp("2026-12-01", 6, 45), "2026-12-01", scraper.Desjejum, true},
+		{"dinner closed in the afternoon", sp("2026-12-01", 17, 14), "2026-12-01", scraper.Jantar, false},
+		{"Saturday lunch before 11:30", sp("2026-12-05", 11, 29), "2026-12-05", scraper.Almoco, false},
+		{"Saturday lunch opens at 11:30", sp("2026-12-05", 11, 30), "2026-12-05", scraper.Almoco, true},
+		{"Sunday follows the weekdays", sp("2026-12-06", 11, 0), "2026-12-06", scraper.Almoco, true},
 		// 01:00 UTC on Dec 2 is still Dec 1, 22:00 in Brasília.
 		{"time zone: UTC instant of the previous local day", time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC), "2026-12-02", scraper.Desjejum, false},
 	}
@@ -109,19 +112,37 @@ func TestCurrent(t *testing.T) {
 		want scraper.Kind
 	}{
 		{sp("2026-12-01", 0, 0), scraper.Desjejum}, // nothing opened yet
-		{sp("2026-12-01", 6, 29), scraper.Desjejum},
-		{sp("2026-12-01", 6, 30), scraper.Desjejum},
-		{sp("2026-12-01", 10, 29), scraper.Desjejum},
-		{sp("2026-12-01", 10, 30), scraper.Almoco},
-		{sp("2026-12-01", 16, 59), scraper.Almoco},
-		{sp("2026-12-01", 17, 0), scraper.Jantar},
+		{sp("2026-12-01", 6, 44), scraper.Desjejum},
+		{sp("2026-12-01", 6, 45), scraper.Desjejum},
+		{sp("2026-12-01", 10, 59), scraper.Desjejum},
+		{sp("2026-12-01", 11, 0), scraper.Almoco},
+		{sp("2026-12-01", 17, 14), scraper.Almoco},
+		{sp("2026-12-01", 17, 15), scraper.Jantar},
 		{sp("2026-12-01", 23, 59), scraper.Jantar},
-		{time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC), scraper.Jantar},   // 17:00 in Brasília
+		{sp("2026-12-05", 11, 15), scraper.Desjejum}, // Saturday: lunch opens at 11:30
+		{sp("2026-12-05", 11, 30), scraper.Almoco},
+		{time.Date(2026, 12, 1, 20, 15, 0, 0, time.UTC), scraper.Jantar},  // 17:15 in Brasília
 		{time.Date(2026, 12, 1, 13, 0, 0, 0, time.UTC), scraper.Desjejum}, // 10:00 in Brasília, 13:00 in UTC
 	}
 	for _, tt := range tests {
 		if got := s.Current(tt.now); got != tt.want {
 			t.Errorf("Current(%v) = %s, want %s", tt.now, got, tt.want)
+		}
+	}
+}
+
+// A site that sets a later lunch keeps it on Saturdays too.
+func TestSaturdayLunchOfCustomSchedule(t *testing.T) {
+	for in, want := range map[string]time.Time{
+		"06:45,12:00,17:15": sp("2026-12-05", 12, 0),
+		"06:45,10:00,17:15": sp("2026-12-05", 11, 30),
+	} {
+		s, err := ParseSchedule(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.Opens("2026-12-05", scraper.Almoco); err != nil || !got.Equal(want) {
+			t.Errorf("%s: Saturday lunch opens %v (%v), want %v", in, got, err, want)
 		}
 	}
 }

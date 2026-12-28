@@ -42,11 +42,11 @@ func TestTodayPage(t *testing.T) {
 		"Frango grelhado", `<span class="tag">sem lactose</span>`,
 		"média de 1 avaliação", "você deu 3,5", `<a class="score-action" href="/avaliar/1">Editar</a>`,
 		"Na fila disseram…", "<strong>ana.l</strong>", "★ 3,5",
-		"Não haverá jantar hoje.", "abre às 17:00",
+		"Não haverá jantar hoje.",
 		// The same dash as on Pratos and the dish page (#170).
 		`aria-label="sem média">—</span>`, `<div class="score-number">—</div>`,
 		`<a href="/" aria-current="page">Hoje</a>`,
-		`<span class="menu-time">a partir das 10:30</span>`,
+		`<span class="menu-time">a partir das 11:00</span>`,
 		`<strong>ana.l</strong><span class="review-meal">· almoço</span>`,
 	} {
 		if !strings.Contains(body, want) {
@@ -69,14 +69,28 @@ func TestTodayPage(t *testing.T) {
 	if strings.Contains(body, "Ninguém avaliou as refeições deste dia ainda.") {
 		t.Error("a day with a review says nobody reviewed it")
 	}
-	// The breakfast has no menu yet; it is already open (06:30) but has no
+	// The breakfast has no menu yet; it is already open (06:45) but has no
 	// meal to review, so no Avaliar button for it.
 	if n := strings.Count(body, `class="score-action" href=`); n != 1 {
 		t.Errorf("%d Avaliar buttons, want 1 (lunch)", n)
 	}
-	if !strings.Contains(body, "O cardápio ainda não foi publicado.") {
+	if !strings.Contains(body, "Sem cardápio publicado para esta refeição.") {
 		t.Error("the empty breakfast has no message")
 	}
+
+	// Only a meal with a menu shows when it opens: the cancelled dinner will
+	// not open at all (#194).
+	if n := strings.Count(body, "a partir das"); n != 1 || strings.Contains(body, "abre às") {
+		t.Errorf("%d cards with an opening time, want only the lunch's; 'abre às' shown = %v", n, strings.Contains(body, "abre às"))
+	}
+	at0 := time.Date(2026, 12, 1, 14, 0, 0, 0, time.UTC)
+	f.exec(`INSERT INTO menu_versions (id, meal_id, version_no, content_hash, source, created_at, last_seen_at, is_current) VALUES (9, 2, 1, ?, 'html', ?, ?, 1)`, make([]byte, 32), at0, at0)
+	f.exec(`INSERT INTO menu_items (menu_version_id, component, dish_id, position, tags) VALUES (9, 'prato_principal', 1, 0, '[]')`)
+	if body := f.get(t, cookie, "/").Body.String(); !strings.Contains(body, "abre às 17:15") || !strings.Contains(body, "a partir das 17:15") {
+		t.Error("a dinner with a menu does not say when it opens")
+	}
+	f.exec(`DELETE FROM menu_items WHERE menu_version_id = 9`)
+	f.exec(`DELETE FROM menu_versions WHERE id = 9`)
 
 	// Frango has 1 dish rating, below N (3): no average, as on Pratos.
 	frango := regexp.MustCompile(`Frango grelhado</span>\s*<span class="leader" aria-hidden="true"></span><span class="avg[^"]*" aria-label="([^"]+)">`)
