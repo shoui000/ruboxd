@@ -14,6 +14,7 @@ import (
 
 	"github.com/shoui000/ruboxd/internal/db/dbq"
 	"github.com/shoui000/ruboxd/internal/meals"
+	"github.com/shoui000/ruboxd/internal/notices"
 	"github.com/shoui000/ruboxd/internal/scraper"
 	"github.com/shoui000/ruboxd/internal/stats"
 )
@@ -57,6 +58,9 @@ type Day struct {
 	Date    string // YYYY-MM-DD, local
 	Meals   []Meal // always the three meals, in order; missing ones have no menu
 	Current scraper.Kind
+	// Notices are announcements of the RU, on today and later days: they
+	// say nothing about the past.
+	Notices []notices.Notice
 }
 
 // Meal is one meal of the day.
@@ -157,6 +161,11 @@ func (r *Reader) Load(ctx context.Context, date string, now time.Time, viewerID 
 			return Day{}, fmt.Errorf("load day %s %s: %w", date, kind, err)
 		}
 		day.Meals = append(day.Meals, m)
+	}
+	if date >= meals.Today(now) {
+		if day.Notices, err = notices.Active(ctx, r.db, now); err != nil {
+			return Day{}, fmt.Errorf("load day %s: %w", date, err)
+		}
 	}
 	return day, nil
 }

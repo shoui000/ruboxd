@@ -21,6 +21,7 @@ import (
 	"github.com/shoui000/ruboxd/internal/clock"
 	"github.com/shoui000/ruboxd/internal/db"
 	"github.com/shoui000/ruboxd/internal/db/dbq"
+	"github.com/shoui000/ruboxd/internal/notices"
 	"github.com/shoui000/ruboxd/internal/scraper"
 )
 
@@ -48,14 +49,15 @@ func dish(raw string) scraper.Dish {
 // missing answer 404; cancel, if set, is called on the first day page.
 type fakeFetcher struct {
 	calls   []string
+	feed    scraper.Feed
 	fail    bool
 	missing map[string]bool
 	cancel  context.CancelFunc
 }
 
-func (f *fakeFetcher) RSS(context.Context) ([]scraper.Menu, []string, error) {
+func (f *fakeFetcher) RSS(context.Context) (scraper.Feed, error) {
 	f.calls = append(f.calls, "rss")
-	return nil, nil, nil
+	return f.feed, nil
 }
 
 func (f *fakeFetcher) Day(_ context.Context, date string) ([]scraper.Menu, []string, error) {
@@ -179,8 +181,8 @@ func TestRunFullWithFixtures(t *testing.T) {
 // cancelFetcher simulates shutdown arriving while a page is being fetched.
 type cancelFetcher struct{ cancel context.CancelFunc }
 
-func (f cancelFetcher) RSS(ctx context.Context) ([]scraper.Menu, []string, error) {
-	return nil, nil, nil
+func (f cancelFetcher) RSS(ctx context.Context) (scraper.Feed, error) {
+	return scraper.Feed{}, nil
 }
 
 func (f cancelFetcher) Day(ctx context.Context, _ string) ([]scraper.Menu, []string, error) {
@@ -343,13 +345,13 @@ func TestRunFullClosesStaleRuns(t *testing.T) {
 // weekFetcher returns many menus and cancels ctx while returning them.
 type weekFetcher struct{ cancel context.CancelFunc }
 
-func (f weekFetcher) RSS(context.Context) ([]scraper.Menu, []string, error) {
+func (f weekFetcher) RSS(context.Context) (scraper.Feed, error) {
 	f.cancel()
 	var out []scraper.Menu
 	for d := 1; d <= 5; d++ {
 		out = append(out, scraper.Menu{Date: fmt.Sprintf("2026-12-0%d", d), Kind: scraper.Almoco, Items: []scraper.Item{{Component: "salada", Dish: dish("Alface")}}})
 	}
-	return out, nil, nil
+	return scraper.Feed{Menus: out}, nil
 }
 
 func (f weekFetcher) Day(context.Context, string) ([]scraper.Menu, []string, error) {
@@ -359,7 +361,7 @@ func (f weekFetcher) Day(context.Context, string) ([]scraper.Menu, []string, err
 func TestImportStopsSavingWhenCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	im, _, conn := newImporter(t, weekFetcher{cancel}, at(12, 0))
-	err := im.importOne(ctx, "rss", "/rss.xml", im.fetch.RSS)
+	err := im.importOne(ctx, "rss", "/rss.xml", im.fetchRSS)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
@@ -393,11 +395,43 @@ func TestNoticeIsLogged(t *testing.T) {
 
 type noticeFetcher struct{}
 
-func (noticeFetcher) RSS(context.Context) ([]scraper.Menu, []string, error) { return nil, nil, nil }
+func (noticeFetcher) RSS(context.Context) (scraper.Feed, error) { return scraper.Feed{}, nil }
 
 func (noticeFetcher) Day(_ context.Context, date string) ([]scraper.Menu, []string, error) {
 	return []scraper.Menu{
 		{Date: date, Kind: scraper.Jantar, Notice: "Não haverá jantar devido à greve."},
 		{Date: date, Kind: scraper.Almoco, Items: []scraper.Item{{Component: "salada", Dish: dish("Farofa**")}}},
 	}, nil, nil
+}
+
+func TestRunFullStoresNotices(t *testing.T) {
+	f := &fakeFetcher{feed: scraper.Feed{
+		Menus:   []scraper.Menu{{Date: "2026-12-07", Kind: scraper.Jantar, Items: []scraper.Item{{Component: "salada", Dish: dish("Pepino")}}}},
+		Notices: []scraper.Notice{{Title: "Recesso", URL: "https://ru.ufes.br/conteudo/recesso", Published: at(8, 0), LastDay: "2026-12-30"}},
+	}}
+	im, fc, conn := newImporter(t, f, at(12, 0))
+	ctx := context.Background()
+	if err := im.RunFull(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err := notices.Active(ctx, conn, fc.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]notices.Notice{{Title: "Recesso", URL: "https://ru.ufes.br/conteudo/recesso"}}, got); diff != "" {
+		t.Errorf("notices (-want +got):\n%s", diff)
+	}
+
+	// A failure to store the notices is recorded, but the menus still come in.
+	if _, err := conn.Exec(`DROP TABLE ru_notices`); err != nil {
+		t.Fatal(err)
+	}
+	f.feed.Menus[0].Date = "2026-12-08"
+	if err := im.RunFull(ctx); err == nil {
+		t.Error("RunFull hid the failure to store the notices")
+	}
+	var n int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM meals WHERE date = '2026-12-08' AND kind = 'jantar'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("the feed's dinner was not imported: %d, %v", n, err)
+	}
 }

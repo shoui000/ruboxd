@@ -17,6 +17,14 @@
     </nav>
   </div>
 </div>
+{{- with .Day.Notices}}
+<aside class="ru-notices" aria-label="Avisos do RU">
+  <span class="label">{{if eq (len .) 1}}Aviso do RU{{else}}Avisos do RU{{end}}</span>
+  {{- range .}}
+  <a href="{{.URL}}" rel="noopener">{{.Title}}</a>
+  {{- end}}
+</aside>
+{{- end}}
 {{- $d := .}}
 <nav class="meal-tabs" aria-label="Refeições">
   {{- range .Day.Meals}}

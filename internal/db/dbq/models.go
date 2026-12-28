@@ -145,6 +145,13 @@ type ReviewServedItem struct {
 	RatingX2  sql.NullInt64
 }
 
+type RuNotice struct {
+	Url         string
+	Title       string
+	PublishedAt time.Time
+	LastDay     string
+}
+
 type ScrapeRun struct {
 	ID              int64
 	StartedAt       time.Time

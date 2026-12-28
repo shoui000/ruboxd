@@ -95,14 +95,14 @@ func TestClientDayAndRSS(t *testing.T) {
 	if len(skipped) != 0 {
 		t.Errorf("day page skipped %q, want none", skipped)
 	}
-	feed, skipped, err := c.RSS(ctx)
+	feed, err := c.RSS(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(feed) != 9 {
-		t.Errorf("RSS returned %d menus, want 9 (the 10th item is a notice)", len(feed))
+	if len(feed.Menus) != 9 {
+		t.Errorf("RSS returned %d menus, want 9 (the 10th item is a notice)", len(feed.Menus))
 	}
-	if len(skipped) != 1 || !strings.HasPrefix(skipped[0], "Funcionamento do desjejum") {
+	if skipped = feed.Skipped; len(skipped) != 1 || !strings.HasPrefix(skipped[0], "Funcionamento do desjejum") {
 		t.Errorf("RSS skipped = %q, want the breakfast notice", skipped)
 	}
 
@@ -120,7 +120,7 @@ func TestClientRateLimit(t *testing.T) {
 	_, srv := newFakeSite(t)
 	c, waits := testClient(srv.URL)
 	for range 3 {
-		if _, _, err := c.RSS(context.Background()); err != nil {
+		if _, err := c.RSS(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,7 +130,7 @@ func TestClientRateLimit(t *testing.T) {
 	}
 	// After a long pause there is nothing to wait for.
 	c.Clock.(*clock.Fake).Advance(time.Minute)
-	if _, _, err := c.RSS(context.Background()); err != nil {
+	if _, err := c.RSS(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(*waits) != 2 {
@@ -285,19 +285,19 @@ func TestClientCancelledWaitGivesSlotBack(t *testing.T) {
 	fc := c.Clock.(*clock.Fake)
 	sleep := c.Sleep
 	ctx := context.Background()
-	if _, _, err := c.RSS(ctx); err != nil {
+	if _, err := c.RSS(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// Ten requests cancelled while waiting must not push the next slot ahead.
 	c.Sleep = func(context.Context, time.Duration) error { return context.Canceled }
 	for range 10 {
-		if _, _, err := c.RSS(ctx); !errors.Is(err, context.Canceled) {
+		if _, err := c.RSS(ctx); !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v, want context.Canceled", err)
 		}
 	}
 	c.Sleep = sleep
 	fc.Advance(time.Second)
-	if _, _, err := c.RSS(ctx); err != nil {
+	if _, err := c.RSS(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if len(*waits) != 0 {

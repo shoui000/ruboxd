@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fixture: https://ru.ufes.br/rss.xml, salva em 2026-12-22. Única alteração: o conteúdo de <dc:creator> (login de funcionários do RU) foi trocado por "redigido". -->
+<rss version="2.0" xml:base="https://ru.ufes.br"  xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+ <title>Restaurante Universitário</title>
+ <link>https://ru.ufes.br</link>
+ <description></description>
+ <language>pt-br</language>
+<item>
+ <title>RU realiza semana de formação no fim de ano e adotam horário especial de recesso</title>
+ <link>https://ru.ufes.br/conteudo/ru-realiza-semana-de-formacao-no-fim-de-ano-e-adotam-horario-especial-de-recesso</link>
+ <description>&lt;div class=&quot;field field-name-field-image field-type-image field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;img typeof=&quot;foaf:Image&quot; src=&quot;https://ru.ufes.br/sites/restaurante.ufes.br/files/styles/imagem_conteudo/public/field/image/gemini_generated_image_c08865ebb50bb4af.jpeg?itok=j6__s2tU&quot; width=&quot;360&quot; height=&quot;203&quot; alt=&quot;&quot; /&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;!-- Caso o portal já possua campos separados para título e linha-fina, remova o &lt;h1&gt; e o parágrafo abaixo --&gt;&lt;p class=&quot;rtejustify&quot;&gt;Durante as semanas de Natal e Ano Novo, entre os dias &lt;strong&gt;22 e 30 de dezembro&lt;/strong&gt;, será realizada a &lt;strong&gt;Semana de Formação Profissional&lt;/strong&gt; voltada aos colaboradores dos Restaurantes Universitários (RUs) de todos os campi. A iniciativa busca aprimorar a qualidade do serviço prestado à comunidade acadêmica e fortalecer o ambiente de trabalho, reunindo atividades presenciais e transmissões híbridas para o interior.&lt;/p&gt;
+&lt;p class=&quot;rtejustify&quot;&gt;A programação contempla oficinas práticas, dinâmicas de integração, alinhamento sobre funções contratuais e debates sobre bem-estar, acolhimento, equidade de gênero, maternidade e prevenção às violências, conduzidos por profissionais da DAS/PROGEP, do Fordan, do Atlas das Mulheres do ES e da equipe técnica da contratada.&lt;/p&gt;
+&lt;div&gt;
+&lt;p class=&quot;rtejustify&quot;&gt;Após a pausa de fim de ano, o atendimento nos Restaurantes Universitários será retomado na segunda-feira, &lt;strong&gt;4 de janeiro de 2027&lt;/strong&gt;, em &lt;strong&gt;horário especial de recesso (férias)&lt;/strong&gt;. O funcionamento regular, incluindo o retorno do jantar e a ampliação das faixas de atendimento, será restabelecido no dia &lt;strong&gt;8 de março de 2027&lt;/strong&gt;, acompanhando o início do período letivo.&lt;/p&gt;
+&lt;/div&gt;
+&lt;h2&gt;Horário Especial de Recesso (a partir de 04/01/2027)&lt;/h2&gt;
+&lt;div&gt;
+&lt;table cellspacing=&quot;0&quot; style=&quot;width:100%&quot;&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;col&quot;&gt;Unidade&lt;/th&gt;
+&lt;th scope=&quot;col&quot;&gt;Café da Manhã&lt;/th&gt;
+&lt;th scope=&quot;col&quot;&gt;Almoço (seg. a sex.)&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Campus de Goiabeiras&lt;/th&gt;
+&lt;td&gt;07h00 às 08h00&lt;/td&gt;
+&lt;td&gt;11h00 às 12h30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Campus de Maruípe&lt;/th&gt;
+&lt;td&gt;07h00 às 08h00&lt;/td&gt;
+&lt;td&gt;11h30 às 12h30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Campus de Alegre&lt;/th&gt;
+&lt;td&gt;07h00 às 08h00&lt;/td&gt;
+&lt;td&gt;11h00 às 12h30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Unidade de Jerônimo Monteiro&lt;/th&gt;
+&lt;td&gt;07h00 às 08h00&lt;/td&gt;
+&lt;td&gt;11h30 às 12h30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Campus de São Mateus&lt;/th&gt;
+&lt;td&gt;07h00 às 08h00&lt;/td&gt;
+&lt;td&gt;11h00 às 12h30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;/div&gt;
+&lt;h2&gt;Horário Regular (a partir de 08/03/2027 – Período Letivo)&lt;/h2&gt;
+&lt;div&gt;
+&lt;table cellspacing=&quot;0&quot; style=&quot;width:100%&quot;&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;col&quot;&gt;Unidade&lt;/th&gt;
+&lt;th scope=&quot;col&quot;&gt;Café da Manhã&lt;/th&gt;
+&lt;th scope=&quot;col&quot;&gt;Almoço (seg. a sex.)&lt;/th&gt;
+&lt;th scope=&quot;col&quot;&gt;Almoço (sábado)&lt;/th&gt;
+&lt;th scope=&quot;col&quot;&gt;Jantar&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Campus de Goiabeiras&lt;/th&gt;
+&lt;td&gt;06h45 às 08h00&lt;/td&gt;
+&lt;td&gt;11h00 às 13h30&lt;/td&gt;
+&lt;td&gt;11h30 às 12h30&lt;/td&gt;
+&lt;td&gt;17h15 às 19h00&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Campus de Maruípe&lt;/th&gt;
+&lt;td&gt;06h45 às 08h00&lt;/td&gt;
+&lt;td&gt;11h00 às 13h30&lt;/td&gt;
+&lt;td&gt;11h30 às 12h30&lt;/td&gt;
+&lt;td&gt;17h00 às 18h30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Campus de Alegre&lt;/th&gt;
+&lt;td&gt;06h45 às 08h00&lt;/td&gt;
+&lt;td&gt;11h00 às 13h30&lt;/td&gt;
+&lt;td&gt;11h00 às 12h30&lt;/td&gt;
+&lt;td&gt;17h15 às 19h30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Unidade de Jerônimo Monteiro&lt;/th&gt;
+&lt;td&gt;07h00 às 08h00&lt;/td&gt;
+&lt;td&gt;11h30 às 13h00&lt;/td&gt;
+&lt;td&gt;11h30 às 12h30&lt;/td&gt;
+&lt;td&gt;17h15 às 18h30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;th scope=&quot;row&quot;&gt;Campus de São Mateus&lt;/th&gt;
+&lt;td&gt;07h00 às 08h00&lt;/td&gt;
+&lt;td&gt;11h00 às 13h30&lt;/td&gt;
+&lt;td&gt;—&lt;/td&gt;
+&lt;td&gt;17h00 às 19h00&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;/div&gt;
+&lt;p class=&quot;rtejustify&quot;&gt;A recomendação aos usuários é que se atentem aos horários específicos de cada unidade durante o recesso e programem suas refeições com antecedência.&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-field-tags field-type-taxonomy-term-reference field-label-inline clearfix&quot;&gt;&lt;div class=&quot;field-label&quot;&gt;Tags:&amp;nbsp;&lt;/div&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; rel=&quot;dc:subject&quot;&gt;&lt;a href=&quot;/tags/destaque&quot; typeof=&quot;skos:Concept&quot; property=&quot;rdfs:label skos:prefLabel&quot; datatype=&quot;&quot;&gt;Destaque&lt;/a&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Mon, 21 Dec 2026 14:42:03 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9703 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>Almoço (Goiabeiras e Maruipe) - 21/12/26</title>
+ <link>https://ru.ufes.br/conteudo/almoco-goiabeiras-e-maruipe-211226</link>
+ <description>&lt;div class=&quot;field field-name-field-data field-type-date field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;span class=&quot;date-display-single&quot; property=&quot;dc:date&quot; datatype=&quot;xsd:dateTime&quot; content=&quot;2026-12-21T00:00:00-03:00&quot;&gt;21/12/2026&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p&gt;&lt;strong&gt;Salada&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Mix de Folhas&lt;/p&gt;
+&lt;p&gt;Beterraba e Cenoura Ralada&lt;/p&gt;
+&lt;p&gt;Chuchu Cozido&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Prato Principal&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Sassami de Frango Acebolado (não contém glúten / não contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Opção &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Moqueca de Grão de Bico (não contém glúten / não contém lactose)***&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Acompanhamento&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Arroz Branco, Arroz Integral e Feijão &lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Guarnição &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Purê de Macaxeira (não contém glúten / contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Sobremesa&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Laranja&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Suco&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Caju&lt;/p&gt;
+&lt;p&gt; &lt;/p&gt;
+&lt;p&gt;* Cardápio sujeito a alterações.&lt;/p&gt;
+&lt;p&gt;** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).&lt;/p&gt;
+&lt;p&gt;*** Preparação vegana.&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Sun, 20 Dec 2026 15:05:09 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9702 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>Desjejum (Goiabeiras e Maruipe) - 21/12/26</title>
+ <link>https://ru.ufes.br/conteudo/desjejum-goiabeiras-e-maruipe-211226</link>
+ <description>&lt;div class=&quot;field field-name-field-data field-type-date field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;span class=&quot;date-display-single&quot; property=&quot;dc:date&quot; datatype=&quot;xsd:dateTime&quot; content=&quot;2026-12-21T00:00:00-03:00&quot;&gt;21/12/2026&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p&gt;&lt;strong&gt;Pão &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Pão Doce (contém glúten)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Complemento&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Margarina com Sal&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Bebidas&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Café &lt;/p&gt;
+&lt;p&gt;Café com Leite Integral (contém lactose)&lt;/p&gt;
+&lt;p&gt;Suco de Graviola&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Fruta&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Melancia&lt;/p&gt;
+&lt;p&gt; &lt;/p&gt;
+&lt;p&gt;* O cardápio poderá sofrer alterações sem comunicação prévia, de acordo com as necessidades do Setor de Nutrição.&lt;/p&gt;
+&lt;p&gt;** Informamos que todas as nossas preparações podem conter traços de glúten e lactose (contaminação cruzada).&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Sun, 20 Dec 2026 13:39:42 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9701 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>RESTAURANTE UNIVERSITÁRIO DE MARUÍPE - AJUSTE NO HORÁRIO NESSA SEXTA-FEIRA, DIA 18/12/2026.</title>
+ <link>https://ru.ufes.br/conteudo/restaurante-universitario-de-maruipe-ajuste-no-horario-nessa-sexta-feira-dia-18122026</link>
+ <description>&lt;div class=&quot;field field-name-field-image field-type-image field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;img typeof=&quot;foaf:Image&quot; src=&quot;https://ru.ufes.br/sites/restaurante.ufes.br/files/styles/imagem_conteudo/public/field/image/whatsapp_image_2026-12-18_at_10.05.13.jpeg?itok=xdqqoogv&quot; width=&quot;270&quot; height=&quot;360&quot; alt=&quot;&quot; /&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p class=&quot;rtejustify&quot;&gt;Informamos que, por conta da falta de energia na região, o Restaurante Universitário (RU) do campus de Maruípe terá abertura tardia para o almoço de hoje, sexta-feira (18/12), provavelmente às 12h.  &lt;br /&gt;
+ Confira os detalhes da situação e os próximos passos:&lt;/p&gt;
+&lt;p class=&quot;rteindent1 rtejustify&quot;&gt;* Motivo e reparo: um transformador apresentou mau funcionamento na rede da Escelsa, afetando toda a região. A concessionária já está atuando na correção, com acompanhamento da equipe de manutenção da UFES em Maruípe.&lt;/p&gt;
+&lt;p class=&quot;rteindent1 rtejustify&quot;&gt;* Previsão de retorno: a previsão é que a energia seja restabelecida às 11h.&lt;/p&gt;
+&lt;p class=&quot;rteindent1 rtejustify&quot;&gt;* Testes dos equipamentos: assim que a energia voltar, a empresa fará a ligação e os testes dos equipamentos do RU para garantir que tudo esteja operando adequadamente antes do envio das refeições.&lt;/p&gt;
+&lt;p class=&quot;rteindent1 rtejustify&quot;&gt;* Refeições prontas: as 300 refeições planejadas para o almoço de hoje já estão prontas e aguardando no RU de Goiabeiras (modalidade transportada).&lt;/p&gt;
+&lt;p class=&quot;rteindent1 rtejustify&quot;&gt;* Segurança alimentar: por precaução, o envase e o transporte para Maruípe estão aguar• Refeições prontas: as 300 refeições planejadas para o almoço de hoje já estão prontas e aguardando no RU de Goiabeiras (modalidade transportada).&lt;/p&gt;
+&lt;p class=&quot;rteindent1 rtejustify&quot;&gt;* Segurança alimentar: por precaução, o envase e o transporte para Maruípe estão aguardando a confirmação do retorno da energia e dos testes técnicos, evitando perda de temperatura e garantindo a segurança alimentar.  &lt;/p&gt;
+&lt;p class=&quot;rtejustify&quot;&gt;Assim que os equipamentos forem validados, as refeições serão transportadas e a distribuição terá início. Novas atualizações sobre o horário exato de abertura serão divulgadas por aqui.Agradecemos a compreensão de todos!&lt;/p&gt;
+&lt;p class=&quot;rtejustify&quot;&gt;Atenciosamente,&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-field-tags field-type-taxonomy-term-reference field-label-inline clearfix&quot;&gt;&lt;div class=&quot;field-label&quot;&gt;Tags:&amp;nbsp;&lt;/div&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; rel=&quot;dc:subject&quot;&gt;&lt;a href=&quot;/tags/destaque&quot; typeof=&quot;skos:Concept&quot; property=&quot;rdfs:label skos:prefLabel&quot; datatype=&quot;&quot;&gt;Destaque&lt;/a&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Fri, 18 Dec 2026 13:26:51 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9700 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>Jantar (Goiabeiras e Maruipe) - 18/12/26</title>
+ <link>https://ru.ufes.br/conteudo/jantar-goiabeiras-e-maruipe-181226</link>
+ <description>&lt;div class=&quot;field field-name-field-data field-type-date field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;span class=&quot;date-display-single&quot; property=&quot;dc:date&quot; datatype=&quot;xsd:dateTime&quot; content=&quot;2026-12-18T00:00:00-03:00&quot;&gt;18/12/2026&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p&gt;&lt;strong&gt;Salada&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Cenoura Cozida&lt;/p&gt;
+&lt;p&gt;Rúcula com Manga&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Prato Principal&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Peixe Desfiado (não contém glúten / não contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Opção &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Lentilha Refogada comAzeitona (contém glúten / não contém lactose)***&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Acompanhamento&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Arroz Branco, Arroz Integral e Feijão &lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Guarnição &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Purê Misto (Batata e Abóbora) (não contém glúten / não contém lactose)***&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Sobremesa&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Abacaxi ou Doce de Goiabada&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Suco&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Acerola&lt;/p&gt;
+&lt;p&gt; &lt;/p&gt;
+&lt;p&gt;* Cardápio sujeito a alterações.&lt;/p&gt;
+&lt;p&gt;** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).&lt;/p&gt;
+&lt;p&gt;*** Preparação vegana.&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Thu, 17 Dec 2026 20:01:21 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9699 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>Almoço (Goiabeiras e Maruipe) - 18/12/26 </title>
+ <link>https://ru.ufes.br/conteudo/almoco-goiabeiras-e-maruipe-181226</link>
+ <description>&lt;div class=&quot;field field-name-field-data field-type-date field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;span class=&quot;date-display-single&quot; property=&quot;dc:date&quot; datatype=&quot;xsd:dateTime&quot; content=&quot;2026-12-18T00:00:00-03:00&quot;&gt;18/12/2026&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p&gt;&lt;strong&gt;Salada&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Alface com Laranja&lt;/p&gt;
+&lt;p&gt;Repolhonese&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Prato Principal&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Carré ao Molho de Abacaxi (não contém glúten / não contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Opção &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Torta de Proteína de Soja com Queijo (contém glúten / contém lactose)***&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Acompanhamento&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Arroz Branco, Arroz Integral e Feijão &lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Guarnição &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Farofa Natalina (não contém glúten / não contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Sobremesa&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Melancia ou Bombom Serenata&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Suco&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Limão&lt;/p&gt;
+&lt;p&gt; &lt;/p&gt;
+&lt;p&gt;* Cardápio sujeito a alterações.&lt;/p&gt;
+&lt;p&gt;** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).&lt;/p&gt;
+&lt;p&gt;*** Preparação vegetariana.&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Thu, 17 Dec 2026 19:57:29 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9698 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>Desjejum (Goiabeiras e Maruipe) - 18/12/26</title>
+ <link>https://ru.ufes.br/conteudo/desjejum-goiabeiras-e-maruipe-181226</link>
+ <description>&lt;div class=&quot;field field-name-field-data field-type-date field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;span class=&quot;date-display-single&quot; property=&quot;dc:date&quot; datatype=&quot;xsd:dateTime&quot; content=&quot;2026-12-18T00:00:00-03:00&quot;&gt;18/12/2026&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p&gt;&lt;strong&gt;Pão &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Pão Doce (contém glúten)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Complemento&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Margarina com Sal&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Bebida&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Café &lt;/p&gt;
+&lt;p&gt;Café com Leite Integral (contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Suco&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Morango&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Fruta&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Laranja&lt;/p&gt;
+&lt;p&gt;* O cardápio poderá sofrer alterações sem comunicação prévia, de acordo com as necessidades do Setor de Nutrição.&lt;/p&gt;
+&lt;p&gt;** Informamos que todas as nossas preparações podem conter traços de glúten e lactose (contaminação cruzada).&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Thu, 17 Dec 2026 19:50:26 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9697 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>Jantar (Goiabeiras e Maruipe) - 17/12/26</title>
+ <link>https://ru.ufes.br/conteudo/jantar-goiabeiras-e-maruipe-171226</link>
+ <description>&lt;div class=&quot;field field-name-field-data field-type-date field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;span class=&quot;date-display-single&quot; property=&quot;dc:date&quot; datatype=&quot;xsd:dateTime&quot; content=&quot;2026-12-17T00:00:00-03:00&quot;&gt;17/12/2026&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p&gt;&lt;strong&gt;Salada&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Beterraba Ralada&lt;/p&gt;
+&lt;p&gt;Tabule&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Prato Principal&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Cubos Suíno Acebolado (não contém glúten / não contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Opção &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Almôndega de Soja (contém glúten / não contém lactose)***&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Acompanhamento&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Arroz Branco, Arroz Integral e Feijão &lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Guarnição &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Tutu de Feijão (não contém glúten / não contém lactose)****&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Sobremesa&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Melão&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Suco&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Limão&lt;/p&gt;
+&lt;p&gt; &lt;/p&gt;
+&lt;p&gt;* Cardápio sujeito a alterações.&lt;/p&gt;
+&lt;p&gt;** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).&lt;/p&gt;
+&lt;p&gt;*** Preparação vegana.&lt;/p&gt;
+&lt;p&gt;**** Será ofertada opção vegetariana da preparação.&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Wed, 16 Dec 2026 18:28:08 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9696 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>Almoço (Goiabeiras e Maruipe) - 17/12/26</title>
+ <link>https://ru.ufes.br/conteudo/almoco-goiabeiras-e-maruipe-171226</link>
+ <description>&lt;div class=&quot;field field-name-field-data field-type-date field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;span class=&quot;date-display-single&quot; property=&quot;dc:date&quot; datatype=&quot;xsd:dateTime&quot; content=&quot;2026-12-17T00:00:00-03:00&quot;&gt;17/12/2026&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p&gt;&lt;strong&gt;Salada&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Almeirão com Manga&lt;/p&gt;
+&lt;p&gt;Abobrinha Refogada&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Prato Principal&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Isca Bovina Acebolada (não contém glúten / não contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Opção&lt;/strong&gt; &lt;/p&gt;
+&lt;p&gt;Grãos com Couve Flor e Brócolis (contém glúten / não contém lactose)***&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Acompanhamento&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Arroz Branco, Arroz Integral e Feijão &lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Guarnição &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Legumes Sauté (não contém glúten / não contém lactose)***&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Sobremesa&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Maça ou Laranja&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Suco&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Goiaba&lt;/p&gt;
+&lt;p&gt; &lt;/p&gt;
+&lt;p&gt;* Cardápio sujeito a alterações.&lt;/p&gt;
+&lt;p&gt;** Informamos que todas as nossas preparações podem conter traços de glúten e leite (contaminação cruzada).&lt;/p&gt;
+&lt;p&gt;*** Preparação vegana.&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Wed, 16 Dec 2026 18:24:17 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9695 at https://ru.ufes.br</guid>
+</item>
+<item>
+ <title>Desjejum (Goiabeiras e Maruipe) - 17/12/26</title>
+ <link>https://ru.ufes.br/conteudo/desjejum-goiabeiras-e-maruipe-171226</link>
+ <description>&lt;div class=&quot;field field-name-field-data field-type-date field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;span class=&quot;date-display-single&quot; property=&quot;dc:date&quot; datatype=&quot;xsd:dateTime&quot; content=&quot;2026-12-17T00:00:00-03:00&quot;&gt;17/12/2026&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-body field-type-text-with-summary field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot; property=&quot;content:encoded&quot;&gt;&lt;p&gt;&lt;strong&gt;Pão &lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Pão Francês (contém glúten)&lt;/p&gt;
+&lt;p&gt;Complemento&lt;/p&gt;
+&lt;p&gt;Margarina com Sal&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Bebida&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Café &lt;/p&gt;
+&lt;p&gt;Café com Leite Integral (contém lactose)&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Suco&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Acerola&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Fruta&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Melancia&lt;/p&gt;
+&lt;p&gt; &lt;/p&gt;
+&lt;p&gt;* O cardápio poderá sofrer alterações sem comunicação prévia, de acordo com as necessidades do Setor de Nutrição.&lt;/p&gt;
+&lt;p&gt;** Informamos que todas as nossas preparações podem conter traços de glúten e lactose (contaminação cruzada).&lt;/p&gt;
+&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+ <pubDate>Wed, 16 Dec 2026 18:19:32 +0000</pubDate>
+ <dc:creator>redigido</dc:creator>
+ <guid isPermaLink="false">9694 at https://ru.ufes.br</guid>
+</item>
+</channel>
+</rss>

@@ -16,10 +16,11 @@ func TestParseRSS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	menus, skipped, err := ParseRSS(f)
+	feed, err := ParseRSS(f)
 	if err != nil {
 		t.Fatal(err)
 	}
+	menus, skipped := feed.Menus, feed.Skipped
 	if len(skipped) != 1 || !strings.HasPrefix(skipped[0], "Funcionamento do desjejum") {
 		t.Errorf("skipped = %q, want the breakfast notice", skipped)
 	}
@@ -56,7 +57,7 @@ func TestParseRSS(t *testing.T) {
 }
 
 func TestParseRSSInvalid(t *testing.T) {
-	if _, _, err := ParseRSS(strings.NewReader("<rss><channel><item>")); err == nil {
+	if _, err := ParseRSS(strings.NewReader("<rss><channel><item>")); err == nil {
 		t.Error("expected an error for truncated XML")
 	}
 }
@@ -106,18 +107,18 @@ func TestParseRSSItems(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			menus, skipped, err := ParseRSS(bytes.NewReader(tt.xml))
+			feed, err := ParseRSS(bytes.NewReader(tt.xml))
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}
 			var got []string
-			for _, m := range menus {
+			for _, m := range feed.Menus {
 				got = append(got, m.Date+" "+string(m.Kind))
 			}
 			if diff := cmp.Diff(tt.want, got); diff != "" {
 				t.Errorf("menus (-want +got):\n%s", diff)
 			}
-			if diff := cmp.Diff(tt.wantSkipped, skipped); diff != "" {
+			if diff := cmp.Diff(tt.wantSkipped, feed.Skipped); diff != "" {
 				t.Errorf("skipped (-want +got):\n%s", diff)
 			}
 		})
