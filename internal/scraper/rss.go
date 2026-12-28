@@ -62,12 +62,14 @@ func ParseRSS(r io.Reader) (Feed, error) {
 			return Feed{}, fmt.Errorf("parse rss item %q: %w", title, err)
 		}
 		items, notice, unknown := ParseBody(body.Find(".field-name-body"))
-		// A post with dishes is a menu, whatever its title says, and so is one
-		// with the title of a menu. The other posts may be both a notice and
-		// the note of a meal: "Jantar suspenso de 22 a 30/12/26".
+		// Is it a menu? By its title, or by its dishes, unless the title is
+		// neither a meal nor dated: a news post may have a bold "Bebidas". The
+		// other posts are notices, some also the note of a meal ("Jantar
+		// suspenso de 22 a 30/12/26").
 		kind, err := parseKind(title)
-		isMenuTitle := menuTitleRe.MatchString(foldKey(title)) && (err == nil || notice == "")
-		if n, ok := newNotice(title, it.Link, it.PubDate); ok && len(items) == 0 && !isMenuTitle {
+		isMenu := menuTitleRe.MatchString(foldKey(title)) && (err == nil || notice == "") ||
+			len(items) > 0 && (err == nil || titleDate.MatchString(title))
+		if n, ok := newNotice(title, it.Link, it.PubDate); ok && !isMenu {
 			feed.Notices = append(feed.Notices, n)
 		}
 		if err != nil {

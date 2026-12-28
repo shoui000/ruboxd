@@ -24,14 +24,18 @@ const noticeDays = 30
 // maxNoticeTitle bounds a title, in characters: it goes on the Today page.
 const maxNoticeTitle = 200
 
+// titleCampus is the campus part of a menu title, folded by foldKey.
+const titleCampus = `\s*[-–]?\s*\(?(?:goiabeiras|maruipe)(?: e (?:goiabeiras|maruipe))?\)?`
+
 var (
 	otherCampusRe = regexp.MustCompile(`\b(maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
 	// allRUsRe matches a title about every RU, or that names a campus only as
 	// the exception ("RUs fecham em 23/12, exceto Alegre").
-	allRUsRe = regexp.MustCompile(`\btodos os (rus|campi|restaurantes)\b|\b(exceto|menos|salvo|excecao)( ([ao]s?|d[aeo]s?|n[ao]s?|em|rus?|campus|campi|unidades?|restaurantes?|universitarios?))* (maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
+	allRUsRe = regexp.MustCompile(`\btod[ao]s [ao]s (\d+ )?(rus|campi|restaurantes|unidades)\b|\b(exceto|menos|salvo|excecao|inclusive|incluindo)( ([ao]s?|d[aeo]s?|n[ao]s?|em|rus?|campus|campi|unidades?|restaurantes?|universitarios?))* (maruipe|alegre|sao mateus|jeronimo monteiro)\b`)
 	// menuTitleRe matches the title of a menu, with nothing else to say:
-	// "Almoço (Goiabeiras e Maruipe) - 21/12/26", also mistyped.
-	menuTitleRe = regexp.MustCompile(`^(\S+\s*\([^)]*\)|desjejum|almoco|jantar)\s*[-–:]?\s*[\d/.]*$`)
+	// "Almoço (Goiabeiras e Maruipe) - 21/12/26". Another first word may be a
+	// mistyped meal, if the campus and the date are there.
+	menuTitleRe = regexp.MustCompile(`^(?:(?:desjejum|almoco|jantar)(?:` + titleCampus + `)?\s*[-–:]?\s*[\d/.]*|\S+` + titleCampus + `\s*[-–:]?\s*\d[\d/.]*)$`)
 )
 
 // newNotice builds the notice of an RSS item. ok is false for a post about
