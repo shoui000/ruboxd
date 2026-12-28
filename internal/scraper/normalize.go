@@ -94,45 +94,57 @@ func parseDish(raw string, marks map[int]string) (d Dish, ok bool) {
 	s = cleanSpace(asterisks.ReplaceAllString(s, " "))
 
 	d = Dish{Name: s, Key: NormKey(s), Tags: dedupTags(tags), Unknown: unknown}
-	d.Tags, d.NotVegan = dropFalseVegan(d.Tags)
+	d.Tags, d.NotVegan = dropFalseVegan(raw, d.Tags)
 	return d, d.Key != ""
 }
 
 var (
-	// clauseRe finds where each statement of a folded tag starts: "contém
-	// glúten e não contém lactose" has two.
-	clauseRe = regexp.MustCompile(`\b(?:nao contem|podem? conter|podendo conter|contem|com|sem)\b`)
-	animalRe = regexp.MustCompile(`\b(?:lactose|leite|ovos?|queijos?|manteiga|mel)\b`)
+	// clauseRe finds where each statement of a folded parenthesis starts:
+	// "contém glúten e não contém lactose" has two.
+	clauseRe = regexp.MustCompile(`\b(?:(?:nao|podem?|podendo) (?:contem|conter|possui|tem)|contem|com|sem|zero|livre de|isent[ao] de)\b`)
+	animalRe = regexp.MustCompile(`\b(?:lactose|leite|laticinios?|caseina|ovos?|queijos?|requeijao|iogurte|manteiga|mel|gelatina|carnes?|frango|peixes?|atum|camar(?:ao|oes)|presunto|bacon|calabresa|linguica)\b`)
 	// notAnimalRe matches what only sounds like it, and traces.
-	notAnimalRe = regexp.MustCompile(`\btracos de .*|\b(?:leite|queijo|manteiga) (?:vegetal|vegan[ao]|de (?:coco|soja|aveia|arroz|amendoas?|amendoim|castanhas?|cacau))\b`)
+	notAnimalRe = regexp.MustCompile(`\btracos de .*|\b(?:leite|ovo|queijo|requeijao|iogurte|manteiga|mel|carne)(?: em po| condensado)? (?:vegetal|vegan[ao]|de (?:coco|soja|aveia|arroz|amendoas?|amendoim|castanhas?|cacau|gergelim|inhame|jaca|cana))\b`)
+	veganWordRe = regexp.MustCompile(`(?i)\bvegan[ao]\b(?:\s*,|\s+e\b)?`)
 )
 
-// hasAnimal reports whether a tag says that the dish has something of animal
-// origin.
-func hasAnimal(tag string) bool {
-	key := foldKey(tag)
-	starts := clauseRe.FindAllStringIndex(key, -1)
-	for i, at := range starts {
-		end := len(key)
-		if i+1 < len(starts) {
-			end = starts[i+1][0]
-		}
-		word := key[at[0]:at[1]]
-		if (word == "contem" || word == "com") && animalRe.MatchString(notAnimalRe.ReplaceAllString(key[at[1]:end], "")) {
+// hasAnimal reports whether the text of a parenthesis says that the dish has
+// something of animal origin. A statement goes on until the next one, so
+// "contém glúten / lactose" does and "não contém glúten / lactose" does not.
+func hasAnimal(text string) bool {
+	key := foldKey(text)
+	positive, start := true, 0
+	has := func(end int) bool {
+		return positive && animalRe.MatchString(notAnimalRe.ReplaceAllString(key[start:end], ""))
+	}
+	for _, at := range clauseRe.FindAllStringIndex(key, -1) {
+		if has(at[0]) {
 			return true
 		}
+		word := key[at[0]:at[1]]
+		positive, start = word == "contem" || word == "com", at[1]
 	}
-	return false
+	return has(len(key))
 }
 
-// dropFalseVegan removes "vegano" from a dish that also "contém lactose" or
-// "contém ovo". The RU site publishes both at times, and there is no telling
-// which one is wrong: a wrong "vegano" is worse than a missing one.
-func dropFalseVegan(tags []string) (kept []string, dropped bool) {
-	if !slices.Contains(tags, tagVegan) || !slices.ContainsFunc(tags, hasAnimal) {
+// dropFalseVegan removes "vegano" from the tags of a dish whose raw line also
+// says "contém lactose" or "contém ovo". The RU site publishes both at times,
+// and there is no telling which one is wrong: a wrong "vegano" is worse than a
+// missing one.
+func dropFalseVegan(raw string, tags []string) (kept []string, dropped bool) {
+	if !slices.ContainsFunc(parenRe.FindAllString(raw, -1), hasAnimal) {
 		return tags, false
 	}
-	return slices.DeleteFunc(tags, func(t string) bool { return t == tagVegan }), true
+	for _, t := range tags {
+		if veganWordRe.MatchString(t) && !strings.Contains(foldKey(t), "opcao") {
+			dropped = true
+			if t = strings.Trim(cleanSpace(veganWordRe.ReplaceAllString(t, "")), " ,"); t == "" {
+				continue
+			}
+		}
+		kept = append(kept, t)
+	}
+	return kept, dropped
 }
 
 // extractTags removes the dietary tags in parentheses from s and returns the
