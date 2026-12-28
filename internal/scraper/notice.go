@@ -33,38 +33,41 @@ const titleCampus = `\s*[-–]?\s*\(?(?:goiabeiras|maruipe)(?:(?: e |/)(?:goiabe
 
 var (
 	// "Alegre" is also a plain word: "Um Natal mais alegre no RU".
-	otherCampusRe = regexp.MustCompile(`\b(?:maruipe|sao mateus|jeronimo monteiro|ceunes|ccae|ccens|ccs)\b|(?:^|\b(?:d[eo]|em|campus|rus?|unidades?|restaurantes?|universitarios?|exceto|salvo|menos|excecao|inclusive) |[(:,;/–-] ?)alegre\b`)
+	otherCampusRe = regexp.MustCompile(`\b(?:maruipe|sao mateus|jeronimo monteiro|ceunes|ccae|ccens|ccs)\b|(?:^|\b(?:d[eo]|em|ufes|campus|campi|rus?|unidades?|restaurantes?|universitarios?|exceto|salvo|menos|excecao|inclusive) |[(:,;/–-] ?)alegre\b`)
 	// Even when it names another campus, a title is about Goiabeiras too if
 	// that campus is the exception ("RUs fecham em 23/12, exceto Alegre") or
 	// if it speaks of the RUs, plural, without saying which.
 	exceptionRe = regexp.MustCompile(`\b(?:(?:exceto|salvo|excecao)\b(?:\W+\w+){0,3}?|menos(?: (?:[ao]s?|d[aeo]s?|n[ao]s?|em|rus?|campus|campi|unidades?|restaurantes?))*)\W+` + otherCampus)
-	everyRURe   = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)\b`)
+	everyRURe   = regexp.MustCompile(`\b(?:rus|campi|restaurantes universitarios)\b|^(?:unidades|restaurantes)\b`)
 	otherRUsRe  = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)(?: universitarios)?(?:[ (:–-]+(?:d[aeo]s?|n[ao]s?|em|campus|campi|(?:interior|sul|norte),?))*[ (:–-]+` + otherCampus)
 	allRUsRe    = regexp.MustCompile(`\btod[ao]s [ao]s (?:\d+ )?(?:rus|campi|unidades|restaurantes)\b`)
 	// farRUsRe is otherRUsRe with words between: "RUs fecham em Alegre".
-	farRUsRe = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)(?:[ (:–-]+[\w/]+){0,5}?[ (:–-]+` + otherCampus)
+	farRUsRe = regexp.MustCompile(`\b(?:rus|campi|unidades|restaurantes)(?:[ (:]+[\w/-]*\w){0,5}?[ (:]+` + otherCampus)
 	// menuTitleRe matches the title of a menu, with nothing else to say:
 	// "Almoço (Goiabeiras e Maruipe) - 21/12/26". A mistyped meal ("Amoço")
 	// counts if the campus and the date are there.
-	menuTitleRe = regexp.MustCompile(`^(?:(?:desjejum|almoco|jantar)(?:` + titleCampus + `)?\s*[-–:]?\s*[\d/.-]*|(?:al?m|al\S*co|jan?t|ja\S*tar|des?j)\S*` + titleCampus + `\s*[-–:]?\s*\d[\d/.]*)$`)
+	menuTitleRe  = regexp.MustCompile(`^(?:(?:desjejum|almoco|jantar)(?:` + titleCampus + `)?\s*[-–:]?\s*[\d/.-]*|(?:al?m|al\S*co|jan?t|ja\S*tar|des?j)\S*` + titleCampus + `\s*[-–:]?\s*\d[\d/.]*)$`)
+	menuCampusRe = regexp.MustCompile(`\b(?:goiabeiras|maruipe)\b`)
 	// closureRe matches what makes a dated meal title an announcement.
 	closureRe = regexp.MustCompile(`\b(?:suspens|cancelad|fech|recesso|nao|sem\b|horario|encerr|interromp|antecipad|adiad|atras|alterac|mudanc|comeca|as \d|a partir)`)
 )
 
-// isMenuPost tells the menus of the feed from its notices. A post is a menu by
-// its sections: two, since a news post may have a bold "Bebida". With a text
-// instead, it is the note of a meal if the title says just which one. With
-// neither, it is a menu not filled in yet, unless the title announces something.
+// isMenuPost tells the menus of the feed from its notices. A post titled like a
+// meal is a menu by its sections: two, since a news post may have a bold
+// "Bebida". With a text instead, it is the note of a meal if the title says
+// just which one. With neither, it is a menu not filled in yet if the title
+// has the campus and the date and announces nothing.
 func isMenuPost(title string, isMeal, dated bool, items []Item, notice string) bool {
 	key := foldKey(title)
 	plain := menuTitleRe.MatchString(key)
+	menuLike := isMeal || plain || strings.HasPrefix(key, "cardapio")
 	switch {
 	case sections(items) > 1:
-		return true
+		return menuLike
 	case notice != "":
 		return plain && isMeal && dated
 	default:
-		return plain || (isMeal || strings.HasPrefix(key, "cardapio")) && dated && !closureRe.MatchString(key)
+		return plain || menuLike && dated && menuCampusRe.MatchString(key) && !closureRe.MatchString(key)
 	}
 }
 

@@ -87,6 +87,9 @@ func TestParseRSSMealNotice(t *testing.T) {
 		item("Desjejum começa às 7h em 04/01/27", "") +
 		item("Cardápio do Natal", "<p><strong>Salada</strong></p><p>Alface</p><p><strong>Suco</strong></p><p>Caju</p>") +
 		item("Cardápio (Goiabeiras) - 21/12/26", "") +
+		item("Jantar apenas para bolsistas em 22/12/26", "") +
+		item("Cardápio: nova empresa assume em 04/01/27", "") +
+		item("Mudanças nas refeições a partir de 04/01/27", "<p><strong>Salada</strong></p><p>Self-service</p><p><strong>Suco</strong></p><p>Traga seu copo</p>") +
 		item("Almoço de Natal", "") +
 		item("Almoço (Goiabeiras e Maruipe) - 21/12/26 (Retificação)", "") +
 		item("Recesso (Goiabeiras) - 22/12/26", "") +
@@ -110,7 +113,8 @@ func TestParseRSSMealNotice(t *testing.T) {
 	}
 	want := []string{"Jantar suspenso durante o recesso", "Jantar suspenso de 22/12/26 a 30/12/26", "Jantar suspenso em todos os RUs, exceto Maruípe",
 		"Jantar suspenso de 22 a 30/12/26", "Desjejum: novo horário a partir de 04/01/27", "Recesso", "Recesso",
-		"Jantar (Goiabeiras e Maruípe)", "Funcionamento do RU em 30/11/26", "Almoço: novo valor", "Jantar não será servido em 22/12/26", "Almoço atrasado para 12h em 18/12/26", "Desjejum começa às 7h em 04/01/27", "Almoço de Natal",
+		"Jantar (Goiabeiras e Maruípe)", "Funcionamento do RU em 30/11/26", "Almoço: novo valor", "Jantar não será servido em 22/12/26", "Almoço atrasado para 12h em 18/12/26", "Desjejum começa às 7h em 04/01/27",
+		"Jantar apenas para bolsistas em 22/12/26", "Cardápio: nova empresa assume em 04/01/27", "Mudanças nas refeições a partir de 04/01/27", "Almoço de Natal",
 		"Recesso (Goiabeiras) - 22/12/26", "Jantar especial suspenso", "Recesso (Goiabeiras e Maruípe)", "Desjejum (novo horário)", "Mudanças no atendimento"}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("notices (-want +got):\n%s", diff)
@@ -194,6 +198,10 @@ func TestNewNotice(t *testing.T) {
 		{"other restaurants", "Funcionamento de restaurantes no recesso em Maruípe", link, date, false, ""},
 		{"every RU, with a verb before the other", "Todos os RUs fecham em 23/12 inclusive Alegre", link, date, true, "2027-01-20"},
 		{"other campus by its acronym", "RU do CEUNES fechado", link, date, false, ""},
+		{"every RU, another in a clause after a dash", "RUs fecham em 23/12 - Alegre não abre em 24/12", link, date, true, "2027-01-20"},
+		{"other campus after Ufes", "RU Ufes Alegre fechado", link, date, false, ""},
+		{"units of something else", "RU de Maruípe distribui 200 unidades de copos", link, date, false, ""},
+		{"other restaurants, not RUs", "RU de Maruípe fecha; procure outros restaurantes", link, date, false, ""},
 		{"alegre as a plain word", "Um Natal mais alegre no RU", link, date, true, "2027-01-20"},
 		{"other RUs by region", "RUs do sul (Alegre e Jerônimo Monteiro) fecham", link, date, false, ""},
 		{"other RUs, plural", "RUs de Alegre e São Mateus fecham, incluindo Jerônimo Monteiro", link, date, false, ""},
