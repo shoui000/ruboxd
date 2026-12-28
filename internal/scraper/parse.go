@@ -121,7 +121,7 @@ var (
 	// legendRemarkRe matches the remarks that do not contradict a diet, and
 	// legendDairyRe those that contradict only "vegan". Any other "contém"
 	// gives no tag.
-	legendRemarkRe = regexp.MustCompile(`[ (,.]+(?:(?:sem|nao contem|podem? conter|podendo conter) [^.,)]*|contem gluten\b)\)?`)
+	legendRemarkRe = regexp.MustCompile(`[ (,.]+(?:(?:sem|nao contem|podem? conter|podendo conter) ` + allergen + `(?:(?:, | e | ou )` + allergen + `)*|contem gluten)\b\)?`)
 	legendDairyRe  = regexp.MustCompile(`[ (,.]+contem (?:leite|lactose|ovos?|queijo)(?: e (?:leite|lactose|ovos?|queijo))*\b\)?`)
 	// legendNotRe matches a legend that denies the diet or the option.
 	legendNotRe = regexp.MustCompile(`\b(?:nao|contem)\b`)
@@ -132,6 +132,9 @@ var (
 	// legendOfferRe matches an option note, also without the space.
 	legendOfferRe = regexp.MustCompile(`(?i)^\*+\s*(?:ser[aá]|ser[aã]o|haver[aá]|prepara[cç][oõ]es)\s`)
 )
+
+// allergen matches what a remark of the legend may name, in folded text.
+const allergen = `(?:tracos de )?(?:gluten|lactose|leite|ovos?|queijos?|soja|amendoim|castanhas?|ingredientes de origem animal)`
 
 // legendMark is what a marker of n asterisks means in a meal.
 type legendMark struct {
@@ -183,7 +186,7 @@ func legendTag(text string) string {
 	}
 	// "Preparação vegana. Cardápio sujeito a alterações."
 	first, rest, _ := strings.Cut(key, ". ")
-	if namesDiet(rest) {
+	if strings.Trim(rest, " .") != "cardapio sujeito a alteracoes" {
 		return ""
 	}
 	return dietTag(first)
@@ -276,7 +279,7 @@ func splitLegend(lines []bodyLine) (menu, legend []bodyLine) {
 			_, goesOn := menuGoesOn(lines[i+1:], seen)
 			if isLegendText(l.text) {
 				// An option note right under its dish never closes the menu.
-				if goesOn || !known && !lines[i-1].blank {
+				if goesOn && atSection(lines[i+1:]) || !known && !lines[i-1].blank {
 					legend = append(legend, l)
 					continue
 				}
@@ -308,6 +311,16 @@ func menuGoesOn(lines []bodyLine, seen map[string]bool) (more, same bool) {
 		}
 	}
 	return more, more && same
+}
+
+// atSection reports whether the next line, legend apart, is a known section.
+func atSection(lines []bodyLine) bool {
+	for _, l := range lines {
+		if !l.blank && len(legendMarks(l.text)) == 0 {
+			return hasSection([]bodyLine{l})
+		}
+	}
+	return false
 }
 
 // hasSection reports whether a known section starts in lines.
