@@ -232,6 +232,8 @@ func TestLegendMarks(t *testing.T) {
 		{"***Torta Vegana de Legumes", ""}, // a dish
 		{"***Opção Vegana", ""},
 		{"***Vegano", "3 vegano"},
+		{"*** Preparação vegana. Cardápio sujeito a alterações.", "3 vegano"},
+		{"*** Preparação vegana. Não é vegetariana.", ""},
 		{"*** Preparação vegana (sem ingredientes de origem animal).", "3 vegano"},
 		{"*** Preparação vegana, sem leite e ovos.", "3 vegano"},
 		{"**** Preparação vegana pode ser solicitada no balcão.", ""},
@@ -376,6 +378,16 @@ func TestParseBody(t *testing.T) {
 		{
 			name:      "a short legend without a space",
 			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p>Arroz****</p><p> </p><p>***Vegano</p><p>****Vegetariano</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}, {Component: "opcao", Dish: Dish{Name: "Arroz", Key: "arroz", Tags: []string{"vegetariano"}}}},
+		},
+		{
+			name:      "an option note does not close a menu that repeats a section",
+			html:      "<p><strong>Opção</strong></p><p>Tutu****</p><p>**** Será ofertada opção vegetariana da preparação.</p><p><strong>Guarnição</strong></p><p>Farofa</p><p><strong>Opção</strong></p><p>Lasanha</p><p><strong>Suco</strong></p><p>Caju</p>",
+			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"tem opção vegetariana"}}}, item("guarnicao", "Farofa"), item("opcao", "Lasanha"), item("suco", "Caju")},
+		},
+		{
+			name:      "a legend of generic names without a blank paragraph",
+			html:      "<p><strong>Opção</strong></p><p>Tutu***</p><p>Arroz****</p><p>*** Prato vegano</p><p>**** Prato vegetariano</p>",
 			wantItems: []Item{{Component: "opcao", Dish: Dish{Name: "Tutu", Key: "tutu", Tags: []string{"vegano"}}}, {Component: "opcao", Dish: Dish{Name: "Arroz", Key: "arroz", Tags: []string{"vegetariano"}}}},
 		},
 		{

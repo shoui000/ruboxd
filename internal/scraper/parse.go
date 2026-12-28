@@ -165,6 +165,19 @@ func legendTag(text string) string {
 		return "" // before the remarks go, "sem opção vegana" among them
 	}
 	key = legendRemarkRe.ReplaceAllString(key, "")
+	if tag := dietTag(key); tag != "" {
+		return tag
+	}
+	// "Preparação vegana. Cardápio sujeito a alterações."
+	first, rest, _ := strings.Cut(key, ". ")
+	if strings.Contains(rest, "vegan") || strings.Contains(rest, "vegetarian") || legendNotRe.MatchString(rest) {
+		return ""
+	}
+	return dietTag(first)
+}
+
+// dietTag is legendTag for a folded text without remarks.
+func dietTag(key string) string {
 	key = strings.TrimSuffix(strings.Trim(key, " .;,:=/|-–"), " e")
 	// "Vegana ou vegetariana" only guarantees vegetarian.
 	vegetarian, vegan := strings.Contains(key, "vegetarian"), strings.Contains(key, "vegan")
@@ -236,10 +249,9 @@ func splitLegend(lines []bodyLine) (menu, legend []bodyLine) {
 		known := legendRe.MatchString(l.text)
 		if len(marks) > 0 {
 			more, goesOn := menuGoesOn(lines[i+1:], seen)
-			if isLegendText(l.text) || hasMarker(lines[i-1], marks) {
-				// With no section left, dishes may still follow a note that is
-				// right under one.
-				if goesOn || !more && !known && !lines[i-1].blank {
+			if isLegendText(l.text) || hasMarker(lines[i-1:i], marks) || !more && hasMarker(menu, marks) {
+				// An option note right under its dish never closes the menu.
+				if goesOn || !known && !lines[i-1].blank {
 					legend = append(legend, l)
 					continue
 				}
@@ -263,14 +275,16 @@ func splitLegend(lines []bodyLine) (menu, legend []bodyLine) {
 // markerRe finds the asterisks of a line.
 var markerRe = regexp.MustCompile(`\*+`)
 
-// hasMarker reports whether l is a dish with one of the markers.
-func hasMarker(l bodyLine, marks []legendMark) bool {
-	if l.bold {
-		return false
-	}
-	for _, run := range markerRe.FindAllString(l.text, -1) {
-		if slices.ContainsFunc(marks, func(m legendMark) bool { return m.n == len(run) }) {
-			return true
+// hasMarker reports whether a dish in lines has one of the markers.
+func hasMarker(lines []bodyLine, marks []legendMark) bool {
+	for _, l := range lines {
+		if l.bold {
+			continue
+		}
+		for _, run := range markerRe.FindAllString(l.text, -1) {
+			if slices.ContainsFunc(marks, func(m legendMark) bool { return m.n == len(run) }) {
+				return true
+			}
 		}
 	}
 	return false
